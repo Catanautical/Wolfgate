@@ -26,6 +26,7 @@ once (`GhostGui`), and `ghostrespawn` doesn't check their timer (`GhostRespawnCo
   - as above
   - dying again while a death's timer runs, as a reviver implant loops, doesn't restart it
   - the respawn time each player's last death set
+  - only a death records itself again, after setting its timer
 - [`Content.Server/_NF/Commands/GhostRespawnCommand.cs`](../../../Content.Server/_NF/Commands/GhostRespawnCommand.cs): admins skip the respawn timer
 
 <!-- WOLFGATE-GENERATED END -->

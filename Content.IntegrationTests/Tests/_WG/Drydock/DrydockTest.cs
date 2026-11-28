@@ -1663,6 +1663,43 @@ public sealed class DrydockTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// #1390: a repair's ship stays berthed only while some of its own tiles are in the berth, on the berth's map, so a
+    /// ship passing through doesn't matter and a ship that left, or jumped away, does.
+    /// </summary>
+    [Test]
+    public async Task RepairBerthNeedsOwnTilesOnTheMap()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var other = await pair.CreateTestMap();
+        var drydock = server.System<WGDrydockSystem>();
+        var xforms = server.System<SharedTransformSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var yard = SpawnShipyard(pair, map.MapId);
+            var comp = em.GetComponent<WGDrydockConsoleComponent>(yard.Console);
+            Assert.That(drydock.TryGetBerth(yard.Console, comp, out var berth), "The host's crane should make a berth.");
+
+            var ship = CreateDamagedShip(pair, map.MapId);
+            PlaceOver(pair, ship, yard.Grid, berth.Area.Center);
+            Assert.That(drydock.HasTilesInBerth(yard.Console, comp, ship), Is.True, "A ship over the berth should be in it.");
+
+            var at = xforms.GetWorldPosition(ship);
+            xforms.SetCoordinates(ship, new EntityCoordinates(other.MapUid, at));
+            Assert.That(drydock.HasTilesInBerth(yard.Console, comp, ship), Is.False,
+                "A ship on another map at the same coordinates should not be in the berth.");
+
+            xforms.SetCoordinates(ship, new EntityCoordinates(map.MapUid, at + new Vector2(200f, 0f)));
+            Assert.That(drydock.HasTilesInBerth(yard.Console, comp, ship), Is.False, "A ship that left should not be in the berth.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>Powers a host from a debug generator off the arm column, so the column stays clear for a blocker.</summary>
     private static void PowerHostAside(TestPair pair, EntityUid host)
     {

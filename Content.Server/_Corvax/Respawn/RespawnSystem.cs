@@ -203,6 +203,7 @@ public sealed partial class RespawnSystem : EntitySystem
     {
         data.RespawnTime = nextSpawn;
         data.LastCryoSleep = cryoTime;
+        _wgDeathDeadlines.Remove(user); // WOLFGATE(Respawn): only a death records itself again, after setting its timer
 
         if (_player.TryGetSessionById(user, out var session)) // Frontier: try first, if no valid session, nothing to do.
             RaiseNetworkEvent(new RespawnResetEvent(nextSpawn), session);

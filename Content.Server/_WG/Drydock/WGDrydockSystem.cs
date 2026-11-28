@@ -137,7 +137,7 @@ public sealed partial class WGDrydockSystem : EntitySystem
     }
 
     /// <summary>Whether any of a ship's tiles lie in the console's berth area, whatever other grids pass through it.</summary>
-    private bool HasTilesInBerth(EntityUid console, WGDrydockConsoleComponent comp, EntityUid ship)
+    public bool HasTilesInBerth(EntityUid console, WGDrydockConsoleComponent comp, EntityUid ship)
     {
         if (!TryGetBerth(console, comp, out var berth) || !TryComp<MapGridComponent>(ship, out var grid)
             || Transform(ship).MapID != Transform(berth.Grid).MapID)
