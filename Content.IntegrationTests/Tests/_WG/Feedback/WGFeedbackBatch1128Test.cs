@@ -139,15 +139,18 @@ public sealed class WGFeedbackBatch1128Test
                 Assert.That(proto.Index<EntityPrototype>("ActionSleep").TryGetComponent<InstantActionComponent>(out var sleep, factory)
                     && sleep.CheckConsciousness, Is.True, "#1363: the dead and critical can still fall asleep.");
 
-                Assert.That(proto.Index<EntityPrototype>("ClothingOuterHardsuitCybersunStealth").HasComponent<ContrabandComponent>(factory),
+                Assert.That(proto.Index<EntityPrototype>("ClothingOuterHardsuitCybersunStealth").Components
+                    .ContainsKey(factory.GetComponentName<ContrabandComponent>()),
                     Is.True, "#1455: the stealth hardsuit has no contraband value.");
 
                 var biofab = proto.Index<LatheRecipePackPrototype>("MedicalSynthLimbsStatic").Recipes;
                 Assert.That(biofab, Does.Contain(new ProtoId<LatheRecipePrototype>("WGSynthKidneys")), "#1558: no kidneys.");
                 Assert.That(biofab, Does.Contain(new ProtoId<LatheRecipePrototype>("WGSynthStomach")), "#1558: no stomach.");
 
-                Assert.That(proto.Index<EntityPrototype>("DoorRemoteCommand").TryGetComponent<AccessComponent>(out var remote, factory)
-                    && remote.Groups.Contains("Caelestinus"), Is.True, "#1575: the command door remote can't open Caelestinus.");
+                Assert.That(proto.Index<EntityPrototype>("DoorRemoteCommand").TryGetComponent<AccessComponent>(out var remote, factory),
+                    Is.True);
+                Assert.That(remote?.Groups, Does.Contain(new ProtoId<AccessGroupPrototype>("Caelestinus")),
+                    "#1575: the command door remote can't open Caelestinus.");
 
                 Assert.That(proto.Index<JobPrototype>("TsfInfantry").Access, Does.Contain(new ProtoId<AccessLevelPrototype>("Tsfmc")),
                     "#1364: TSF infantry IDs can't open their garrison.");

@@ -171,7 +171,7 @@ public sealed partial class WGContractSystem
     /// </summary>
     private void HandParcel(EntityUid parcel, EntityUid mob)
     {
-        if (!_hands.TryPickupAnyHand(mob, parcel, checkActionBlocker: false))
+        if (!_hands.TryPickupAnyHand(mob, parcel, checkActionBlocker: false) && !_hands.TryGetEmptyHand(mob, out _))
             _popup.PopupEntity(Loc.GetString("wg-contract-parcel-hands-full"), parcel, mob, PopupType.Medium);
     }
 

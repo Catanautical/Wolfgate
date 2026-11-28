@@ -5,7 +5,6 @@ using Content.Server.GameTicking;
 using Content.Server.Players.PlayTimeTracking;
 using Content.Server.Preferences.Managers;
 using Content.Shared._WG.Companies;
-using Content.Shared._WG.Prototypes;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost;
 using Content.Shared.Mobs;
@@ -211,8 +210,7 @@ public sealed partial class WGCompanySystem : EntitySystem
             }
             company.Ledger.AddRange(entry.Ledger);
             foreach (var licence in entry.Licences)
-                // Licences bought before the WF to WG rename still name the old vessel id.
-                company.Licences.Add(new Licence { Id = licence.Id, Vessel = WGLegacyPrototypeIds.Prefix(licence.Vessel), ShipName = licence.ShipName });
+                company.Licences.Add(new Licence { Id = licence.Id, Vessel = CurrentVesselId(licence.Vessel), ShipName = licence.ShipName });
             foreach (var application in entry.Applications)
             {
                 company.Applications[application.ProfileId] = new Applicant(new NetUserId(application.UserId), application.CharacterName,
