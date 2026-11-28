@@ -98,6 +98,8 @@ public sealed class MentorHelpWindowWorkflowTest
         {
             Check(ButtonNamed(window, loc.GetString("wg-mhelp-rate-up"), required: false) != null, "the asker can rate it");
             Check(ButtonNamed(window, loc.GetString("wg-mhelp-reopen"), required: false) != null, "the asker can reopen it");
+            Check(LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-reply-reopen-placeholder"), required: false) != null,
+                "the asker can reply, which reopens it");
         });
 
         await client.WaitPost(() => Click(ButtonNamed(window, loc.GetString("wg-mhelp-reopen"))));
@@ -245,6 +247,11 @@ public sealed class MentorHelpWindowWorkflowTest
             {
                 Check(ButtonNamed(window, loc.GetString(key), required: false) != null, $"staff get \"{loc.GetString(key)}\"");
             }
+
+            Check(Find<OptionButton>(window).Any(o => o.VisibleInTree && o.ItemCount > 0
+                    && Enumerable.Range(0, o.ItemCount).Any(i => o.GetItemMetadata(i) as string == theirs.ClaimerName) == false
+                    && Enumerable.Range(0, o.ItemCount).Any(i => o.GetItemMetadata(i) is string)),
+                "Hand over offers a list of who else can take it, not whoever holds it");
         });
         await client.WaitPost(() => Click(ButtonNamed(window, loc.GetString("wg-mhelp-unclaim-staff"))));
         await pair.RunTicksSync(10);

@@ -140,7 +140,9 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     private readonly BoxContainer _takeOverRow = Row();
     private readonly LineEdit _note = new() { HorizontalExpand = true };
     private readonly BoxContainer _transferRow = Row();
-    private readonly LineEdit _target = new() { HorizontalExpand = true };
+    private readonly WGShipAdminDropdown _handTo = new() { HorizontalExpand = true };
+    private readonly Button _handToButton = new();
+    private readonly Label _handToNone = new() { HorizontalExpand = true, FontColorOverride = Color.Gray };
     private readonly BoxContainer _ticketReplyRow = Row();
     private readonly LineEdit _ticketReply = new() { HorizontalExpand = true };
 
@@ -427,13 +429,18 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         }));
         detail.AddChild(_takeOverRow);
 
-        _target.PlaceHolder = Loc.GetString("wg-mhelp-transfer-placeholder");
-        _transferRow.AddChild(_target);
-        _transferRow.AddChild(Button("wg-mhelp-transfer", () =>
+        // Hand it on: a pick of who else may answer it, as the server lists them; nobody to pick says so.
+        _transferRow.AddChild(new Label { Text = Loc.GetString("wg-mhelp-transfer-label") });
+        _transferRow.AddChild(_handTo);
+        _handToNone.Text = Loc.GetString("wg-mhelp-transfer-none");
+        _transferRow.AddChild(_handToNone);
+        _handToButton.Text = Loc.GetString("wg-mhelp-transfer");
+        _handToButton.OnPressed += _ =>
         {
-            if (SelectedTicket() is { } ticket && _target.Text.Trim().Length > 0)
-                Act(ticket, MentorHelpAction.Transfer, target: _target.Text.Trim());
-        }));
+            if (SelectedTicket() is { } ticket && _handTo.ItemCount > 0 && _handTo.SelectedMetadata is string target)
+                Act(ticket, MentorHelpAction.Transfer, target: target);
+        };
+        _transferRow.AddChild(_handToButton);
         detail.AddChild(_transferRow);
 
         detail.AddChild(BuildTools());
@@ -540,7 +547,9 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         if (open && own.ResponderTyping)
             _ownLines.AddChild(new Label { Text = $"✎ {Loc.GetString("wg-mhelp-sender-mentor")}", FontColorOverride = Color.Gray });
 
-        _ownReplyRow.Visible = open;
+        // A reply to a question closed in the last few minutes reopens it, as in most help desks.
+        _ownReplyRow.Visible = open || own.ReopenUntil != null;
+        _ownReply.PlaceHolder = Loc.GetString(open ? "wg-mhelp-reply-placeholder" : "wg-mhelp-reply-reopen-placeholder");
         _end.Visible = open;
         _rateBox.Visible = !open && own.Answered && !own.Rated;
 
@@ -672,7 +681,7 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     {
         var key = ticket == null
             ? string.Empty
-            : $"{ticket.Id}|{ticket.Status}|{ticket.ClaimedBy}|{ticket.ClaimedByMe}|{ticket.Mine}|{ticket.ReopenUntil != null}|{_state.Staff}|{VisitKey(ticket)}";
+            : $"{ticket.Id}|{ticket.Status}|{ticket.ClaimedBy}|{ticket.ClaimedByMe}|{ticket.Mine}|{ticket.ReopenUntil != null}|{_state.Staff}|{string.Join(",", ticket.HandTo)}|{VisitKey(ticket)}";
 
         if (key == _actionsKey)
             return;
@@ -707,6 +716,7 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         {
             _ticketActions.AddChild(Confirm("wg-mhelp-resolve", "wg-mhelp-resolve-confirm", () => Act(ticket, MentorHelpAction.Resolve)));
             _ticketActions.AddChild(Confirm("wg-mhelp-escalate", "wg-mhelp-escalate-confirm", () => Act(ticket, MentorHelpAction.Escalate)));
+            FillHandTo(ticket);
             _transferRow.Visible = true;
         }
 
@@ -715,6 +725,28 @@ public sealed partial class MentorHelpWindow : DefaultWindow
 
         FillVisitActions(ticket);
         _visitActions.Visible = _visitActions.ChildCount > 0;
+    }
+
+    /// <summary>The names the ticket can go to, keeping the one picked if it is still there.</summary>
+    private void FillHandTo(MentorHelpTicketView ticket)
+    {
+        // SelectedMetadata throws on an empty list.
+        var picked = _handTo.ItemCount > 0 ? _handTo.SelectedMetadata as string : null;
+        _handTo.Clear();
+        for (var i = 0; i < ticket.HandTo.Count; i++)
+        {
+            _handTo.AddItem(ticket.HandTo[i], i);
+            _handTo.SetItemMetadata(i, ticket.HandTo[i]);
+        }
+
+        var any = ticket.HandTo.Count > 0;
+        var keep = picked != null ? ticket.HandTo.IndexOf(picked) : -1;
+        if (any)
+            _handTo.SelectId(keep >= 0 ? keep : 0);
+
+        _handTo.Visible = any;
+        _handToButton.Visible = any;
+        _handToNone.Visible = !any;
     }
 
     private void FillLines(BoxContainer box, List<MentorHelpLine> lines)
@@ -902,7 +934,6 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         _selected = id;
         _ticketReply.Text = _drafts.Remove(id, out var draft) ? draft : string.Empty;
         _note.Text = string.Empty;
-        _target.Text = string.Empty;
     }
 
     private MentorHelpTicketView? SelectedTicket()
@@ -1003,7 +1034,6 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     {
         ActionPressed?.Invoke(ticket.Id, action, note, target);
         _note.Text = string.Empty;
-        _target.Text = string.Empty;
     }
 
     #endregion

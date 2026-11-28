@@ -53,7 +53,7 @@ escalations and fallbacks.
 
 Leaderboard (`MentorBoard`, `WGMentorBoardSystem`): this week, this month and all time, cached five minutes, in the
 mentor window and the staff tab. The mentor holding the claim at close gets the resolve and every other mentor who
-posted an assist; a ticket the asker ended after an answer counts as resolved. Ranked by helpful resolves, then
+posted an assist; staff who answer are credited and listed the same way; a ticket the asker ended after an answer counts as resolved. Ranked by helpful resolves, then
 resolves, then the faster median first answer; the rating share shows from five ratings. Watches and critter visits
 are counted from the ticket's `watch` and `critter` rows. Reports per mentor aren't counted: a report isn't stored on
 the ticket.

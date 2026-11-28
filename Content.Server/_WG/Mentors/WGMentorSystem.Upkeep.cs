@@ -94,7 +94,7 @@ public sealed partial class WGMentorSystem
             MentorRows.AddHistory(row, DateTime.UtcNow, user.UserId, MentorRows.StateResigned);
             await _db.SaveMentorAsync(row);
 
-            _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"{Name(user)} resigned as a mentor");
+            _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"Mentor roster: {Who(user):player} resigned as a mentor");
             Notify(user, Loc.GetString("wg-mentor-resigned"));
             Commit(user, row);
             return true;
@@ -115,7 +115,7 @@ public sealed partial class WGMentorSystem
             MentorRows.AddHistory(row, row.LastActiveAt, user.UserId, "reactivated");
             await _db.SaveMentorAsync(row);
 
-            _adminLog.Add(LogType.WGMentor, LogImpact.Low, $"{Name(user)} reactivated as a mentor");
+            _adminLog.Add(LogType.WGMentor, LogImpact.Low, $"Mentor roster: {Who(user):player} reactivated as a mentor");
             Notify(user, Loc.GetString("wg-mentor-restored"));
             Commit(user, row);
             return true;
@@ -133,7 +133,7 @@ public sealed partial class WGMentorSystem
 
             row.StaffNotes = notes;
             await _db.SaveMentorAsync(row);
-            _adminLog.Add(LogType.WGMentor, LogImpact.Low, $"{Name(actor)} changed the mentor notes of {Name(user)}");
+            _adminLog.Add(LogType.WGMentor, LogImpact.Low, $"Mentor roster: {Who(actor):actor} changed the mentor notes of {Who(user):player}");
             Commit(user, row);
             return true;
         });
@@ -191,7 +191,7 @@ public sealed partial class WGMentorSystem
                 MentorRows.AddHistory(row, now, null, "promoted mentor", $"{resolved} resolved, {helpful} of {rated} rated helpful");
                 await _db.SaveMentorAsync(row);
 
-                _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"{Name(user)} was promoted to Mentor");
+                _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"Mentor roster: {Who(user):player} was promoted to Mentor");
                 Notify(user, Loc.GetString("wg-mentor-promoted"));
                 Commit(user, row);
                 return true;
@@ -262,7 +262,7 @@ public sealed partial class WGMentorSystem
         MentorRows.AddHistory(row, DateTime.UtcNow, actor?.UserId, what, reason);
         await _db.SaveMentorAsync(row);
 
-        _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"{Name(actor)} set the mentor {Name(user)} {to}: {reason}");
+        _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"Mentor roster: {Who(actor):actor} set the mentor {Who(user):player} {to}: {reason}");
         if (notice != null)
             Notify(user, Loc.GetString(notice));
 

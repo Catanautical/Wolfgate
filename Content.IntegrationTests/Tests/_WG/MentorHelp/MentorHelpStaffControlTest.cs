@@ -57,6 +57,13 @@ public sealed class MentorHelpStaffControlTest
                 Assert.That(mine.Lines.Select(l => l.Sender), Has.None.EqualTo(answerer.Name), "The asker sees only \"Mentor\".");
                 Assert.That(mine.ClaimedBy, Is.Not.EqualTo(answerer.Name));
                 Assert.That(help.ResponderView(own, answerer).Mine, Is.False);
+
+                // The claimer may hand it to staff, not back to the asker or to themselves.
+                var handTo = help.ResponderView(own, answerer).HandTo;
+                Assert.That(handTo, Does.Contain(staff.Name));
+                Assert.That(handTo, Does.Not.Contain(asker.Name));
+                Assert.That(handTo, Does.Not.Contain(answerer.Name));
+                Assert.That(mine.HandTo, Is.Empty, "The asker hands nothing on.");
             });
 
             // The claimer resolves, then reopens it; the asker can't reopen it as a responder.
@@ -78,6 +85,12 @@ public sealed class MentorHelpStaffControlTest
             Assert.That(help.ReopenAsResponder(answerer, ticket.Id), Is.False);
             Assert.That(help.ReopenAsResponder(staff, ticket.Id), "Staff may.");
             Assert.That(ticket.Closed, Is.False);
+
+            // A reply from the asker reopens a question marked answered.
+            Assert.That(help.Resolve(staff, ticket.Id));
+            Assert.That(help.PostAsPlayer(player, "Wait, where is it on the map?"));
+            Assert.That(ticket.Closed, Is.False, "The reply reopened it.");
+            Assert.That(ticket.Lines.Last().Text, Is.EqualTo("Wait, where is it on the map?"));
 
             // Asking again drops the closed question, so there is nothing left to reopen.
             Assert.That(help.Resolve(staff, ticket.Id));

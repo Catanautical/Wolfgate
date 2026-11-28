@@ -117,7 +117,7 @@ public sealed partial class WGMentorSystem : EntitySystem
             return true;
 
         _adminLog.Add(LogType.WGMentor, LogImpact.Low,
-            $"{session.Name} went {(onDuty ? "on" : "off")} duty as a mentor");
+            $"Mentor roster: {session:player} went {(onDuty ? "on" : "off")} duty as a mentor");
         Changed(session);
         return true;
     }
@@ -154,7 +154,7 @@ public sealed partial class WGMentorSystem : EntitySystem
         await _db.SaveMentorAsync(row);
 
         _adminLog.Add(LogType.WGMentor, LogImpact.Medium,
-            $"{Name(actor)} {(wasActive ? "changed the mentor tier of" : "granted mentor to")} {Name(user)}: {row.Tier}");
+            $"Mentor roster: {Who(actor):actor} {(wasActive ? "changed the mentor tier of" : "granted mentor to")} {Who(user):player}: {row.Tier}");
 
         if (notify)
         {
@@ -182,7 +182,7 @@ public sealed partial class WGMentorSystem : EntitySystem
         await _db.SaveMentorAsync(row);
 
         _adminLog.Add(LogType.WGMentor, LogImpact.Medium,
-            $"{Name(actor)} changed the mentor tier of {Name(user)}: {row.Tier}");
+            $"Mentor roster: {Who(actor):actor} changed the mentor tier of {Who(user):player}: {row.Tier}");
 
         Notify(user, Loc.GetString("wg-mentor-tier-changed", ("tier", MentorRows.TierName(tier))));
         Commit(user, row);
@@ -199,7 +199,7 @@ public sealed partial class WGMentorSystem : EntitySystem
         MentorRows.AddHistory(row, DateTime.UtcNow, actor?.UserId, "revoked", reason);
         await _db.SaveMentorAsync(row);
 
-        _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"{Name(actor)} revoked mentor from {Name(user)}: {reason}");
+        _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"Mentor roster: {Who(actor):actor} revoked mentor from {Who(user):player}: {reason}");
 
         Notify(user, Loc.GetString("wg-mentor-revoked", ("reason", reason)));
         Commit(user, row);
@@ -217,7 +217,7 @@ public sealed partial class WGMentorSystem : EntitySystem
         MentorRows.AddHistory(row, row.LastActiveAt, actor?.UserId, "restored");
         await _db.SaveMentorAsync(row);
 
-        _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"{Name(actor)} restored mentor to {Name(user)}");
+        _adminLog.Add(LogType.WGMentor, LogImpact.Medium, $"Mentor roster: {Who(actor):actor} restored mentor to {Who(user):player}");
 
         Notify(user, Loc.GetString("wg-mentor-restored"));
         Commit(user, row);
@@ -440,6 +440,15 @@ public sealed partial class WGMentorSystem : EntitySystem
     {
         if (_players.TryGetSessionById(user, out var session) && session.Status != SessionStatus.Disconnected)
             _chat.DispatchServerMessage(session, message);
+    }
+
+    /// <summary>
+    /// Who a roster log names: the session when they're online, so the entry is attached to that player, else their
+    /// name or id.
+    /// </summary>
+    private object Who(NetUserId? user)
+    {
+        return user is { } id && _players.TryGetSessionById(id, out var session) ? session : Name(user);
     }
 
     private string Name(NetUserId? user)

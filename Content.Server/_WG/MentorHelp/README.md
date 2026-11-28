@@ -17,15 +17,17 @@ On the client, `WGClientMentorHelpSystem` holds what the server sends, and `Ment
 `MentorHelpWindow` from the menu bar button, the lobby menu and Shift+F1 (`WGMentorHelpKeys`). Its tabs: the player's
 own question (ask with a topic and the secret-role box, reply, end, rate, reopen); for responders, the queue; and for
 mentors and staff, Settings (duty, starting off duty, the crown, the sound). In the queue, mentors claim, unclaim,
-take over with a note, hand a question to another mentor, mark it answered, send it to staff, reply, and reopen a
-closed one they held. Staff can do all of that on any ticket, including one another mentor holds, and reopen any
+take over with a note, hand a question to another responder picked from those who can answer it, mark it answered,
+send it to staff, reply, and reopen a closed one they held. The asker reopens a question closed in the last 10
+minutes (answered, ended or idle) with Reopen or just by replying to it. Staff can do all of that on any ticket, including one another mentor holds, and reopen any
 ticket closed in the last 10 minutes but for the round's end. A responder's own question is listed in their queue,
 marked as theirs, so they see it is open, but only someone else can answer it (`CanList` against `CanSee`). The
 menu button turns red when a reply or a new question arrives while the window is closed.
 
 Every Mentor Help admin log entry starts "Mentor Help:" and names whoever acted with their role (Staff, Trainee
 Mentor, Mentor, Senior Mentor, or the asker), and carries their session, so it shows when the logs are filtered by
-player.
+player. Roster entries (duty, grant, tier, revoke, restore, resign, promotion, applications) start "Mentor roster:"
+and carry the session of each player named who is online.
 
 Helping the player find answers:
 
@@ -47,7 +49,7 @@ With the Admin Help:
   (`AHelpUIController.MentorHelp.cs`).
 - Staff: **Send to Mentor Help** in the staff ahelp panel opens a ticket from the player's last ahelp line, tells
   both sides and resolves the ahelp. When it can't (the player left, wrote nothing since the last resolve, or is
-  locked out of Mentor Help), the staffer is told why in chat. The player list shows `(Mentor)` before mentors and `?` before players with an
+  locked out of Mentor Help), a staff-only line in that player's ahelp says why. The player list shows `(Mentor)` before mentors and `?` before players with an
   open question, and the **Mentor Help** button opens the queue (`BwoinkControl.MentorHelp.cs`).
 - Mentors: **Send to Staff** closes a ticket and puts it in the player's ahelp as a Gameplay issue, tagged
   `(MENTOR #n)`, with the conversation. The asker's **Report this Mentor** does the same as a Player issue.

@@ -133,6 +133,9 @@ public sealed class MentorHelpTicketView
     /// <summary>Until when the receiver may reopen this closed ticket, or null.</summary>
     public DateTime? ReopenUntil;
 
+    /// <summary>Who the receiver may hand this ticket to, by username; empty when they may not hand it on.</summary>
+    public List<string> HandTo = new();
+
     public List<MentorHelpLine> Lines = new();
 
     /// <summary>Who is typing in it now, as the receiver may name them.</summary>

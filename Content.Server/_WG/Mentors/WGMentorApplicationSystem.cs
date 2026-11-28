@@ -265,7 +265,7 @@ public sealed class WGMentorApplicationSystem : EntitySystem
 
         var applicationId = await _db.AddMentorApplicationAsync(application);
         _adminLog.Add(LogType.WGMentor, LogImpact.Low,
-            $"{NameOf(user, session)} applied to be a mentor (#{applicationId}, {(auto ? "approved at once" : "queued")})");
+            $"Mentor roster: {Who(user, session):player} applied to be a mentor (#{applicationId}, {(auto ? "approved at once" : "queued")})");
 
         if (auto)
         {
@@ -323,7 +323,7 @@ public sealed class WGMentorApplicationSystem : EntitySystem
         }
 
         _adminLog.Add(LogType.WGMentor, LogImpact.Medium,
-            $"{NameOf(actor, null)} {(approve ? "approved" : "denied")} the mentor application #{id} of {NameOf(user, null)}{(approve ? "" : $": {reason}")}");
+            $"Mentor roster: {Who(actor, null):actor} {(approve ? "approved" : "denied")} the mentor application #{id} of {Who(user, null):player}{(approve ? "" : $": {reason}")}");
 
         ApplicationsChanged?.Invoke();
         return null;
@@ -436,6 +436,15 @@ public sealed class WGMentorApplicationSystem : EntitySystem
     {
         if (_players.TryGetSessionById(user, out var session) && session.Status != SessionStatus.Disconnected)
             _chat.DispatchServerMessage(session, message);
+    }
+
+    /// <summary>Who a log names: the session when they're online, so the entry is attached to that player.</summary>
+    private object Who(NetUserId? user, ICommonSession? session)
+    {
+        if (session != null)
+            return session;
+
+        return user is { } id && _players.TryGetSessionById(id, out var found) ? found : NameOf(user, null);
     }
 
     private string NameOf(NetUserId? user, ICommonSession? session)
