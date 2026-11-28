@@ -59,6 +59,13 @@ public sealed class WGDroneFireGuardTest
             Assert.That(guard.Fouled(drone, from, through), Is.True, "The carrier commanding it is in the line.");
             Assert.That(guard.Fouled(drone, from, clear), Is.False, "A line clear of the carrier is open.");
 
+            // An aim just over the carrier's hull, then 0.4 m lower so the line clips it: a cached clear line isn't reused.
+            var overHull = new MapCoordinates(new Vector2(7f, 2.9f), map.MapId);
+            var clipsHull = new MapCoordinates(new Vector2(7f, 2.5f), map.MapId);
+            Assert.That(guard.HoldsFire(drone, drone, overHull), Is.False, "A line passing over the carrier's hull is open.");
+            Assert.That(guard.HoldsFire(drone, drone, clipsHull), Is.True,
+                "A small move of the aim onto the carrier reused the clear line it had a moment before.");
+
             devices.UpdateDeviceList(console, Array.Empty<EntityUid>());
             em.EnsureComponent<CompanyComponent>(droneGrid).CompanyName = "TSF";
             em.EnsureComponent<CompanyComponent>(carrier).CompanyName = "TSF";
