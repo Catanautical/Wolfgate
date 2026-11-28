@@ -152,8 +152,11 @@ public sealed class WGFeedbackBatch1128Test
                 Assert.That(remote?.Groups, Does.Contain(new ProtoId<AccessGroupPrototype>("Caelestinus")),
                     "#1575: the command door remote can't open Caelestinus.");
 
-                Assert.That(proto.Index<JobPrototype>("TsfInfantry").Access, Does.Contain(new ProtoId<AccessLevelPrototype>("Tsfmc")),
+                var infantry = proto.Index<JobPrototype>("TsfInfantry");
+                Assert.That(infantry.AccessGroups, Does.Contain(new ProtoId<AccessGroupPrototype>("GeneralTsfmcAccess")),
                     "#1364: TSF infantry IDs can't open their garrison.");
+                Assert.That(infantry.AccessGroups, Does.Not.Contain(new ProtoId<AccessGroupPrototype>("AllAccess")),
+                    "#1364: TSF infantry still hold command access.");
             });
         });
 
