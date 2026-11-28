@@ -14,6 +14,8 @@ critter (the body is the [MentorCritters module](../MentorCritters/README.md)).
   an antagonist role, or within 30 seconds of the last step-out.
 - **Back:** Return to body (an action, Shift+F3 `WGMentorReturn`, or the button), and on its own when
   `wg.mentor.step_out_minutes` (10) runs out, the body takes damage or falls, the ticket closes, or the asker stops it.
+- **Staff** also get Watch now and Join now, which skip the asker's prompt and the step-out limits; the asker is
+  told a member of Staff came, and the alert and log say it was without asking.
 - Staff get an admin alert when a visit starts and ends; both go to the admin log (`WGMentor`) and the ticket's
   stored rows (roles `watch` and `critter`), which the leaderboard counts.
 

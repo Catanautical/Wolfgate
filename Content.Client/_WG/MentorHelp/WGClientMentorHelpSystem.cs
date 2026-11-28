@@ -133,7 +133,8 @@ public sealed class WGClientMentorHelpSystem : EntitySystem
     private void OnTicket(WGMentorHelpTicketEvent ev)
     {
         _tickets[ev.Ticket.Id] = ev.Ticket;
-        if (ev.Alert && ev.Ticket.Lines.LastOrDefault() is { Own: false })
+        // A responder's own question already sounds through OwnReply.
+        if (ev.Alert && !ev.Ticket.Mine && ev.Ticket.Lines.LastOrDefault() is { Own: false })
             QueueAlert?.Invoke();
 
         Changed?.Invoke();

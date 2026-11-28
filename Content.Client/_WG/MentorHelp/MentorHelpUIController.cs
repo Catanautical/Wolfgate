@@ -162,13 +162,13 @@ public sealed class MentorHelpUIController : UIController,
             _window.PlayerActionPressed += (action, up, comment) => _help?.PlayerAct(action, up, comment);
             _window.AskStaffPressed += () => UIManager.GetUIController<AHelpUIController>().Open();
             _window.DutyToggled += onDuty => _mentors?.RequestDuty(onDuty);
-            _window.StartOffDutyToggled += off => _cfg.SetCVar(MentorCVars.StartOffDuty, off);
-            _window.CrownToggled += show => _cfg.SetCVar(MentorCVars.ShowCrown, show);
-            _window.SoundToggled += on => _cfg.SetCVar(MentorHelpCVars.Sound, on);
+            _window.StartOffDutyToggled += off => SaveCVar(MentorCVars.StartOffDuty, off);
+            _window.CrownToggled += show => SaveCVar(MentorCVars.ShowCrown, show);
+            _window.SoundToggled += on => SaveCVar(MentorHelpCVars.Sound, on);
             _window.TypingChanged += (ticket, typing) => _help?.SetTyping(ticket, typing);
             _window.CannedSaved += answer => _help?.SaveCanned(answer);
             _window.CannedDeleted += id => _help?.DeleteCanned(id);
-            _window.VisitRequested += (ticket, kind, critter) => _observe?.Request(ticket, kind, critter);
+            _window.VisitRequested += (ticket, kind, critter, force) => _observe?.Request(ticket, kind, critter, force);
             _window.VisitAnswered += allow => _observe?.Answer(allow);
             _window.VisitsEnded += takeOutOnly => _observe?.EndVisits(takeOutOnly);
             _window.ReturnPressed += () => _observe?.Return();
@@ -180,6 +180,13 @@ public sealed class MentorHelpUIController : UIController,
         GameButton?.StyleClasses.Remove(MenuButton.StyleClassRedTopButton);
         _help.Refresh();
         Refresh();
+    }
+
+    /// <summary>Sets a client setting and writes it to disk, so it lasts past this session.</summary>
+    private void SaveCVar(CVarDef<bool> cvar, bool value)
+    {
+        _cfg.SetCVar(cvar, value);
+        _cfg.SaveToFile();
     }
 
     /// <summary>Opens the window with a how-to question the player had typed into the ahelp.</summary>

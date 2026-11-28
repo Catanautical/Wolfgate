@@ -103,12 +103,16 @@ public sealed class MentorStaffTab : Control
         row.AddChild(go);
         page.AddChild(row);
 
-        var split = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, VerticalExpand = true, SeparationOverride = 6 };
+        // A split the reader can drag, so long ticket rows can be read in full.
+        var split = new SplitContainer { Orientation = SplitContainer.SplitOrientation.Horizontal, VerticalExpand = true };
         var list = Scroll(_tickets);
-        list.MinWidth = 260;
+        list.MinWidth = 220;
+        list.HorizontalExpand = true;
+        list.SizeFlagsStretchRatio = 1;
         split.AddChild(list);
         var transcript = Scroll(_transcript);
         transcript.HorizontalExpand = true;
+        transcript.SizeFlagsStretchRatio = 1.5f;
         split.AddChild(transcript);
         page.AddChild(split);
         return page;
@@ -236,13 +240,16 @@ public sealed class MentorStaffTab : Control
                 _ => "",
             };
 
+            var text = Loc.GetString("wg-mentor-tab-ticket-row",
+                ("id", ticket.Id), ("date", ticket.OpenedAt.ToString("yyyy-MM-dd HH:mm")),
+                ("player", ticket.Player), ("character", ticket.Character),
+                ("mentor", ticket.Mentor.Length > 0 ? ticket.Mentor : "-"),
+                ("reason", ticket.CloseReason.Length > 0 ? ticket.CloseReason : "-")) + rating;
+
             var button = new Button
             {
-                Text = Loc.GetString("wg-mentor-tab-ticket-row",
-                    ("id", ticket.Id), ("date", ticket.OpenedAt.ToString("yyyy-MM-dd HH:mm")),
-                    ("player", ticket.Player), ("character", ticket.Character),
-                    ("mentor", ticket.Mentor.Length > 0 ? ticket.Mentor : "-"),
-                    ("reason", ticket.CloseReason.Length > 0 ? ticket.CloseReason : "-")) + rating,
+                Text = text,
+                ToolTip = text,
                 HorizontalExpand = true,
                 ClipText = true,
             };

@@ -14,7 +14,8 @@ Mentor tier and up while `wg.mentor.critters` is on. The visit itself (asking, t
   take it out; the asker can, from their Mentor Help window. From a pocket it can only talk and point.
 - **Talking** (D7): plain speech, no language or accent. By default only the asker hears it (and ghosts, which hear
   direct speech, so watching Mentors and Staff do); Speak aloud switches to local chat.
-- **Point it out:** a marker only the asker sees, for a few seconds.
+- **Point it out:** a marker and a "Look here!" popup that only the asker and the critter's Mentor see, for a few
+  seconds.
 - Brought back to the asker when it ends up in a container, in space, on another grid or far away.
 
 <!-- WOLFGATE-GENERATED START -->

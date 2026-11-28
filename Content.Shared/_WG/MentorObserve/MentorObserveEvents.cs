@@ -22,6 +22,9 @@ public sealed class WGMentorVisitRequestEvent : EntityEventArgs
 
     /// <summary>For a critter: the <c>wgMentorCritter</c> prototype picked.</summary>
     public string? Critter;
+
+    /// <summary>Staff only: start at once, without the asker's answer or the step-out limits.</summary>
+    public bool Force;
 }
 
 /// <summary>Server to the asker: a mentor asks to watch or join them. Answered with <see cref="WGMentorVisitAnswerEvent"/>.</summary>
@@ -81,7 +84,7 @@ public sealed class WGMentorVisitStateEvent : EntityEventArgs
     public List<int> Pending = new();
 }
 
-/// <summary>Server to the asker: a mentor critter points something out; only they see it.</summary>
+/// <summary>Server to the asker and the critter's mentor: a mentor critter points something out; only they see it.</summary>
 [Serializable, NetSerializable]
 public sealed class WGMentorPingEvent : EntityEventArgs
 {

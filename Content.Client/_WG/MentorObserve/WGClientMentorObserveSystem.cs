@@ -1,4 +1,5 @@
 using Content.Shared._WG.MentorObserve;
+using Content.Shared.Popups;
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Timing;
 
@@ -11,6 +12,7 @@ namespace Content.Client._WG.MentorObserve;
 public sealed class WGClientMentorObserveSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
 
     public const string PingMarker = "WGMentorPingMarker";
 
@@ -51,10 +53,14 @@ public sealed class WGClientMentorObserveSystem : EntitySystem
     private void OnState(WGMentorVisitStateEvent ev)
     {
         State = ev;
+        // Staff who came without asking leave the earlier prompt with nothing to answer.
+        if (ev.Watched || ev.CritterWithMe)
+            Prompt = null;
+
         Changed?.Invoke();
     }
 
-    /// <summary>Shows where the critter pointed, for this player alone, for a few seconds.</summary>
+    /// <summary>Shows where the critter pointed, to the asker and the mentor alone, for a few seconds.</summary>
     private void OnPing(WGMentorPingEvent ev)
     {
         var coords = GetCoordinates(ev.Coordinates);
@@ -62,6 +68,7 @@ public sealed class WGClientMentorObserveSystem : EntitySystem
             return;
 
         _markers.Add((Spawn(PingMarker, coords), _timing.CurTime + MentorObserveRules.PingTime));
+        _popup.PopupCoordinates(Loc.GetString("wg-mentor-critter-pinged"), coords, PopupType.Medium);
     }
 
     public override void FrameUpdate(float frameTime)
@@ -78,9 +85,10 @@ public sealed class WGClientMentorObserveSystem : EntitySystem
         }
     }
 
-    public void Request(int ticket, MentorVisitKind kind, string? critter)
+    /// <summary>Asks to watch or join the asker of a ticket; staff may go without asking.</summary>
+    public void Request(int ticket, MentorVisitKind kind, string? critter, bool force = false)
     {
-        RaiseNetworkEvent(new WGMentorVisitRequestEvent { TicketId = ticket, Kind = kind, Critter = critter });
+        RaiseNetworkEvent(new WGMentorVisitRequestEvent { TicketId = ticket, Kind = kind, Critter = critter, Force = force });
     }
 
     public void Answer(bool allow)

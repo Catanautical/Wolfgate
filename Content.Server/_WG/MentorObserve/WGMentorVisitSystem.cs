@@ -151,10 +151,34 @@ public sealed class WGMentorVisitSystem : EntitySystem
     /// <summary>A responder asks the asker of a ticket to let them watch or join. Returns a refusal, or null once the asker is asked.</summary>
     public string? RequestVisit(ICommonSession mentor, WGMentorVisitRequestEvent ev)
     {
+        // Staff going at once replace a request still waiting on the asker, theirs or another mentor's.
+        var force = ev.Force && _help.IsStaff(mentor);
+        Pending? replaced = null;
+        if (force && _pending.Remove(ev.TicketId, out var waiting))
+            replaced = waiting;
+
         if (Refusal(mentor, ev) is { } refusal)
+        {
+            if (replaced != null)
+                _pending[ev.TicketId] = replaced;
+
             return refusal;
+        }
+
+        if (replaced != null && replaced.Mentor != mentor.UserId)
+            SendState(replaced.Mentor);
 
         var ticket = _help.Tickets[ev.TicketId];
+        if (force)
+        {
+            // Staff go at once: no prompt for the asker, who is told who came.
+            if (!_players.TryGetSessionById(ticket.Player, out var forced))
+                return Loc.GetString("wg-mentor-watch-refused-asker");
+
+            Start(mentor, forced, ticket, new Pending(mentor.UserId, ev.Kind, ev.Critter), forcedByStaff: true);
+            return null;
+        }
+
         _pending[ev.TicketId] = new Pending(mentor.UserId, ev.Kind, ev.Critter);
 
         var animal = ev.Kind == MentorVisitKind.Critter && ev.Critter != null && _proto.TryIndex<WGMentorCritterPrototype>(ev.Critter, out var critter)
@@ -203,7 +227,8 @@ public sealed class WGMentorVisitSystem : EntitySystem
         }
 
         // A ghost only orbits; stepping out of a living body has the D10 limits, and Trainees orbit only (D4).
-        if (HasComp<GhostComponent>(body))
+        // Staff forcing a visit skip the limits.
+        if (HasComp<GhostComponent>(body) || ev.Force && _help.IsStaff(mentor))
             return null;
 
         if (ev.Kind == MentorVisitKind.Watch && !senior)
@@ -275,7 +300,7 @@ public sealed class WGMentorVisitSystem : EntitySystem
 
     #region Starting
 
-    private void Start(ICommonSession mentor, ICommonSession asker, MentorTicket ticket, Pending pending)
+    private void Start(ICommonSession mentor, ICommonSession asker, MentorTicket ticket, Pending pending, bool forcedByStaff = false)
     {
         var askerBody = asker.AttachedEntity!.Value;
         var body = mentor.AttachedEntity!.Value;
@@ -293,15 +318,26 @@ public sealed class WGMentorVisitSystem : EntitySystem
             : StartCritter(mentor, body, visit, pending.Critter!, ticket);
 
         if (!ok)
+        {
+            Notify(mentor, Loc.GetString("wg-mentor-visit-failed"));
+            SendState(mentor.UserId);
             return;
+        }
 
         _visits[mentor.UserId] = visit;
         var kind = pending.Kind == MentorVisitKind.Watch ? "watch" : "critter";
-        var staffText = Loc.GetString("wg-mentor-watch-staff-start", ("mentor", mentor.Name), ("character", ticket.CharacterName));
+        var staffText = Loc.GetString(forcedByStaff ? "wg-mentor-watch-staff-start-forced" : "wg-mentor-watch-staff-start",
+            ("mentor", mentor.Name), ("character", ticket.CharacterName), ("kind", kind),
+            ("staff", _help.IsStaff(mentor) ? "yes" : "no"));
         _chat.SendAdminAlert(staffText);
         _help.RecordVisit(ticket, mentor.UserId, kind, staffText);
         _adminLog.Add(LogType.WGMentor, LogImpact.Low,
-            $"{mentor.Name} started a mentor {kind} of {asker.Name} from ticket #{ticket.Id}");
+            $"Mentor visit: {(forcedByStaff ? "Staff" : "Mentor")} {mentor:player} started a mentor {kind} of {asker:asker} from ticket #{ticket.Id}{(forcedByStaff ? " without asking" : "")}");
+
+        if (forcedByStaff)
+        {
+            Notify(asker, Loc.GetString(pending.Kind == MentorVisitKind.Watch ? "wg-mentor-forced-watch" : "wg-mentor-forced-critter"));
+        }
 
         if (pending.Kind == MentorVisitKind.Watch)
             Notify(mentor, Loc.GetString("wg-mentor-watch-started", ("character", ticket.CharacterName), ("key", ReturnKey)));
@@ -566,9 +602,19 @@ public sealed class WGMentorVisitSystem : EntitySystem
 
         var character = _help.Tickets.TryGetValue(visit.Ticket, out var ticket) ? ticket.CharacterName : "";
         _chat.SendAdminAlert(Loc.GetString("wg-mentor-watch-staff-end",
-            ("mentor", mentor?.Name ?? visit.Mentor.ToString()), ("character", character)));
-        _adminLog.Add(LogType.WGMentor, LogImpact.Low,
-            $"{mentor?.Name ?? visit.Mentor.ToString()} ended a mentor visit to ticket #{visit.Ticket}{(reason != null ? $" ({reason})" : "")}");
+            ("mentor", mentor?.Name ?? visit.Mentor.ToString()), ("character", character),
+            ("kind", visit.Kind == MentorVisitKind.Watch ? "watch" : "critter"),
+            ("staff", mentor != null && _help.IsStaff(mentor) ? "yes" : "no")));
+        if (mentor != null)
+        {
+            _adminLog.Add(LogType.WGMentor, LogImpact.Low,
+                $"Mentor visit: {mentor:player} ended a mentor visit to ticket #{visit.Ticket}{(reason != null ? $" ({reason})" : "")}");
+        }
+        else
+        {
+            _adminLog.Add(LogType.WGMentor, LogImpact.Low,
+                $"Mentor visit: {visit.Mentor.ToString()} ended a mentor visit to ticket #{visit.Ticket}{(reason != null ? $" ({reason})" : "")}");
+        }
 
         SendState(visit.Mentor);
         SendState(visit.Asker);

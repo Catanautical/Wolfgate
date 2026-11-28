@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._WG.MentorHelp;
 using Content.Shared._WG.MentorObserve;
 using Robust.Client.UserInterface;
@@ -9,7 +10,8 @@ namespace Content.Client._WG.MentorHelp;
 /// <summary>Watching and critters in the Mentor Help window: the asker's prompt and controls, the mentor's buttons.</summary>
 public sealed partial class MentorHelpWindow
 {
-    public event Action<int, MentorVisitKind, string?>? VisitRequested;
+    /// <summary>Ticket, kind, critter, and whether staff go without asking.</summary>
+    public event Action<int, MentorVisitKind, string?, bool>? VisitRequested;
     public event Action<bool>? VisitAnswered;
     public event Action<bool>? VisitsEnded;
     public event Action? ReturnPressed;
@@ -53,7 +55,17 @@ public sealed partial class MentorHelpWindow
         _visitButtons.AddChild(Button("wg-mentor-watch-stop", () => VisitsEnded?.Invoke(false)));
     }
 
-    /// <summary>The mentor's side on the selected ticket: watch, join as a critter, or go back.</summary>
+    /// <summary>What the visit buttons depend on, so the action rows are rebuilt only when it changes.</summary>
+    private string VisitKey(MentorHelpTicketView ticket)
+    {
+        var visits = _state.Visits;
+        return $"{visits.VisitingTicket}|{visits.VisitingAsGhost}|{visits.Pending.Contains(ticket.Id)}|{string.Join(",", _state.Critters.Select(c => c.Id))}";
+    }
+
+    /// <summary>
+    /// The mentor's side on the selected ticket: watch, join as a critter, or go back. Staff can also go at once,
+    /// without waiting for the asker.
+    /// </summary>
     private void FillVisitActions(MentorHelpTicketView ticket)
     {
         _critterPick.Orphan();
@@ -63,14 +75,24 @@ public sealed partial class MentorHelpWindow
         var visits = _state.Visits;
         if (visits.VisitingTicket == ticket.Id)
         {
-            _ticketActions.AddChild(Button(visits.VisitingAsGhost ? "wg-mentor-unbind" : "wg-mentor-action-return", () => ReturnPressed?.Invoke()));
+            _visitActions.AddChild(Button(visits.VisitingAsGhost ? "wg-mentor-unbind" : "wg-mentor-action-return", () => ReturnPressed?.Invoke()));
             return;
         }
 
-        if (visits.VisitingTicket != null || visits.Pending.Contains(ticket.Id))
+        if (visits.VisitingTicket != null)
             return;
 
-        _ticketActions.AddChild(Button("wg-mentor-watch", () => VisitRequested?.Invoke(ticket.Id, MentorVisitKind.Watch, null)));
+        // While the asker hasn't answered, only staff's go-now buttons are offered.
+        var waiting = visits.Pending.Contains(ticket.Id);
+        if (waiting && !_state.Staff)
+            return;
+
+        if (!waiting)
+            _visitActions.AddChild(Button("wg-mentor-watch", () => VisitRequested?.Invoke(ticket.Id, MentorVisitKind.Watch, null, false)));
+
+        if (_state.Staff)
+            _visitActions.AddChild(Button("wg-mentor-watch-force", () => VisitRequested?.Invoke(ticket.Id, MentorVisitKind.Watch, null, true)));
+
         if (_state.Critters.Count == 0)
             return;
 
@@ -83,8 +105,21 @@ public sealed partial class MentorHelpWindow
 
         _critterPick.SelectId(selected >= 0 && selected < _state.Critters.Count ? selected : 0);
         _critterPick.ToolTip = Loc.GetString("wg-mentor-critter-pick");
-        _ticketActions.AddChild(_critterPick);
-        _ticketActions.AddChild(Button("wg-mentor-critter", () =>
-            VisitRequested?.Invoke(ticket.Id, MentorVisitKind.Critter, _state.Critters[_critterPick.SelectedId].Id)));
+        _visitActions.AddChild(_critterPick);
+        if (!waiting)
+            _visitActions.AddChild(Button("wg-mentor-critter", () => RequestCritter(ticket.Id, false)));
+
+        if (_state.Staff)
+            _visitActions.AddChild(Button("wg-mentor-critter-force", () => RequestCritter(ticket.Id, true)));
+    }
+
+    /// <summary>Asks to join as the picked critter, if the list still has it.</summary>
+    private void RequestCritter(int ticket, bool force)
+    {
+        var index = _critterPick.SelectedId;
+        if (index < 0 || index >= _state.Critters.Count)
+            return;
+
+        VisitRequested?.Invoke(ticket, MentorVisitKind.Critter, _state.Critters[index].Id, force);
     }
 }

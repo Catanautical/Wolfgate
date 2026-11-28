@@ -40,6 +40,9 @@ public enum MentorHelpAction : byte
     Transfer,
     Resolve,
     Escalate,
+
+    /// <summary>The claimer or staff reopen a closed ticket within the reopen window.</summary>
+    Reopen,
 }
 
 /// <summary>What the asker does to their own ticket.</summary>
@@ -123,6 +126,13 @@ public sealed class MentorHelpTicketView
     public DateTime OpenedAt;
     public string? ClaimedBy;
     public bool ClaimedByMe;
+
+    /// <summary>The receiver asked it: listed so they see it is open, but they can't act on it.</summary>
+    public bool Mine;
+
+    /// <summary>Until when the receiver may reopen this closed ticket, or null.</summary>
+    public DateTime? ReopenUntil;
+
     public List<MentorHelpLine> Lines = new();
 
     /// <summary>Who is typing in it now, as the receiver may name them.</summary>

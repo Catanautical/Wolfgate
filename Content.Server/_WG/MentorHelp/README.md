@@ -14,11 +14,18 @@ claims an unclaimed ticket. The fallback puts the player's question into their a
 `BwoinkSystem.SendFromMentorHelp` (a partial here). Players can also use `mhelp <question>`.
 
 On the client, `WGClientMentorHelpSystem` holds what the server sends, and `MentorHelpUIController` opens
-`MentorHelpWindow` from the menu bar button, the lobby menu and Shift+F1 (`WGMentorHelpKeys`). The window has two tabs:
-the player's own question (ask with a topic and the secret-role box, reply, end, rate, reopen) and, for responders,
-the queue. In the queue, mentors claim, unclaim, take over with a note, hand a question to another mentor, resolve
-and reply, and switch their duty. The menu button turns red when a reply or a new question arrives while the window
-is closed.
+`MentorHelpWindow` from the menu bar button, the lobby menu and Shift+F1 (`WGMentorHelpKeys`). Its tabs: the player's
+own question (ask with a topic and the secret-role box, reply, end, rate, reopen); for responders, the queue; and for
+mentors and staff, Settings (duty, starting off duty, the crown, the sound). In the queue, mentors claim, unclaim,
+take over with a note, hand a question to another mentor, mark it answered, send it to staff, reply, and reopen a
+closed one they held. Staff can do all of that on any ticket, including one another mentor holds, and reopen any
+ticket closed in the last 10 minutes but for the round's end. A responder's own question is listed in their queue,
+marked as theirs, so they see it is open, but only someone else can answer it (`CanList` against `CanSee`). The
+menu button turns red when a reply or a new question arrives while the window is closed.
+
+Every Mentor Help admin log entry starts "Mentor Help:" and names whoever acted with their role (Staff, Trainee
+Mentor, Mentor, Senior Mentor, or the asker), and carries their session, so it shows when the logs are filtered by
+player.
 
 Helping the player find answers:
 
@@ -27,7 +34,7 @@ Helping the player find answers:
 - Mentors link a page by searching for it under a ticket; the reply carries a `{guide:ENTRYID}` token, which every
   window shows as the page name, clickable (`WGGuideLinkTag`, `[wgguide=ID/]`). Tokens are plain text, so they
   survive the server's markup strip.
-- Canned answers (`WGMentorHelpCannedSystem`, `wolfgate_mentor_canned`) are inserted from a list under a ticket;
+- Canned answers (`WGMentorHelpCannedSystem`, `wolfgate_mentor_canned`) are inserted from a searchable list under a ticket;
   Senior Mentors and staff with Adminhelp add, change and delete them there.
 - Typing shows as `✎` in the queue and under the conversation, on both sides, and lapses after 10 seconds.
 - A sound plays on a reply to the player's own question, and for responders on a new question or message unless
@@ -39,7 +46,8 @@ With the Admin Help:
   (`MentorHelpAHelpHeader`). Text sent under the How do I…? topic opens Mentor Help with the question filled in
   (`AHelpUIController.MentorHelp.cs`).
 - Staff: **Send to Mentor Help** in the staff ahelp panel opens a ticket from the player's last ahelp line, tells
-  both sides and resolves the ahelp. The player list shows `(Mentor)` before mentors and `?` before players with an
+  both sides and resolves the ahelp. When it can't (the player left, wrote nothing since the last resolve, or is
+  locked out of Mentor Help), the staffer is told why in chat. The player list shows `(Mentor)` before mentors and `?` before players with an
   open question, and the **Mentor Help** button opens the queue (`BwoinkControl.MentorHelp.cs`).
 - Mentors: **Send to Staff** closes a ticket and puts it in the player's ahelp as a Gameplay issue, tagged
   `(MENTOR #n)`, with the conversation. The asker's **Report this Mentor** does the same as a Player issue.
@@ -101,7 +109,9 @@ Read and written through `ServerDbManager.MentorHelp.cs`.
 - [`Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpDbTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpDbTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpExtrasTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpExtrasTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpRoutingTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpRoutingTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpStaffControlTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpStaffControlTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpTicketTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpTicketTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpWindowWorkflowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MentorHelp/MentorHelpWindowWorkflowTest.cs)
 
 ### Prototypes
 

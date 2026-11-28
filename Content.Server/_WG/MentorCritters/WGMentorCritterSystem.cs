@@ -1,3 +1,4 @@
+using Content.Server._WG.MentorHelp;
 using Content.Server.Chat.Systems;
 using Content.Server.Popups;
 using Content.Shared._Common.Consent;
@@ -14,6 +15,7 @@ using Content.Shared.Inventory.Events;
 using Content.Shared.Item;
 using Content.Shared.Throwing;
 using Content.Shared.UserInterface;
+using Robust.Server.Player;
 using Robust.Shared.Containers;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
@@ -33,6 +35,8 @@ public sealed class WGMentorCritterSystem : EntitySystem
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private WGMentorHelpSystem _help = default!;
+    [Dependency] private IPlayerManager _players = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedItemSystem _item = default!;
     [Dependency] private MetaDataSystem _meta = default!;
@@ -296,11 +300,23 @@ public sealed class WGMentorCritterSystem : EntitySystem
 
     private void OnPing(EntityUid uid, WGMentorCritterComponent comp, WGMentorCritterPingActionEvent args)
     {
-        if (args.Handled || comp.Asker is not { } asker || !TryComp<ActorComponent>(asker, out var actor))
+        if (args.Handled || comp.Asker is not { } asker)
             return;
 
         args.Handled = true;
-        RaiseNetworkEvent(new WGMentorPingEvent { Coordinates = GetNetCoordinates(args.Target) }, actor.PlayerSession);
+
+        // The asker and the mentor both see it, so the mentor knows what they pointed at.
+        // The asker by their ticket, not the body the critter came to, in case they changed bodies since.
+        var filter = Filter.Empty();
+        if (_help.Tickets.TryGetValue(comp.Ticket, out var ticket) && _players.TryGetSessionById(ticket.Player, out var askerSession))
+            filter.AddPlayer(askerSession);
+        else if (TryComp<ActorComponent>(asker, out var askerActor))
+            filter.AddPlayer(askerActor.PlayerSession);
+
+        if (TryComp<ActorComponent>(args.Performer, out var mentorActor))
+            filter.AddPlayer(mentorActor.PlayerSession);
+
+        RaiseNetworkEvent(new WGMentorPingEvent { Coordinates = GetNetCoordinates(args.Target) }, filter);
     }
 
     #endregion
