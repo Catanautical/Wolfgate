@@ -501,14 +501,11 @@ public sealed partial class WGDrydockSystem
     }
 
     /// <summary>
-    /// Whether a job's ship is still in its berth. A hull being broken only has to overlap the berth, since peeling it
-    /// moves its centre.
+    /// Whether a job's ship is still in its berth: its bounds still overlap it. A break peels the hull and moves its
+    /// centre, and another ship passing through the berth doesn't take a repair's place.
     /// </summary>
     private bool StillBerthed(EntityUid console, WGDrydockConsoleComponent comp, WGDrydockJobComponent job)
     {
-        if (!job.Break)
-            return GetBerthedShip(console, comp) == job.Ship;
-
         if (!TryGetBerth(console, comp, out var berth) || !TryComp<MapGridComponent>(job.Ship, out var grid))
             return false;
 

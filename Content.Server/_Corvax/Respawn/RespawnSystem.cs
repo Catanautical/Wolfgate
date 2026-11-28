@@ -101,6 +101,10 @@ public sealed partial class RespawnSystem : EntitySystem
             return;
 
         var respawnData = GetRespawnData(session.UserId);
+        // WOLFGATE(Respawn): dying again while the timer runs, as a reviver implant loops, doesn't restart it
+        if (respawnData.RespawnTime > _timing.CurTime)
+            return;
+
         SetRespawnTime(session.UserId, ref respawnData, _timing.CurTime + TimeSpan.FromSeconds(_respawnTime));
     }
 

@@ -27,6 +27,7 @@
   - AllAccess
   access:
   - TsfmcEngineering
+  - Tsfmc # WOLFGATE: the planetary garrison's doors read Tsfmc, which AllAccess lacks
   guides:
   - TSFMC_Entry
   special:
