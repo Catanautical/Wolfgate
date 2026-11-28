@@ -587,6 +587,7 @@ public sealed partial class StationJobsSystem : EntitySystem
             stationJobInformationList.Add(stationNetEntity, stationJobInformation);
             // End Frontier: overwrite station/vessel information generation
         }
+        EntityManager.System<Content.Server._WG.Underground.WGUndergroundBaseSystem>().AddJoinEntries(stationJobInformationList); // WOLFGATE(Underground): the safehouse is listed as a place of its own to join
         return new TickerJobsAvailableEvent(stationJobInformationList); // Frontier: changed param type
     }
 

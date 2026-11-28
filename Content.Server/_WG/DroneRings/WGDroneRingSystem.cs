@@ -1,4 +1,6 @@
 using System.Linq;
+using System.Numerics;
+using Content.Server.Worldgen;
 using Content.Server.Worldgen.Components;
 using Content.Server.Worldgen.Components.Debris;
 using Content.Server.Worldgen.Prototypes;
@@ -38,15 +40,7 @@ public sealed partial class WGDroneRingSystem : EntitySystem
     /// </summary>
     public List<float> Rings(IEnumerable<string> biomeIds)
     {
-        var sources = new HashSet<string>();
-        foreach (var list in _proto.EnumeratePrototypes<WGDroneSourcesPrototype>())
-        {
-            foreach (var spawner in list.Spawners)
-            {
-                sources.Add(spawner);
-            }
-        }
-
+        var sources = Sources();
         var biomes = new List<(BiomePrototype Biome, HashSet<string> Drones)>();
         var edges = new SortedSet<float> { 0f };
         foreach (var id in biomeIds)
@@ -79,6 +73,61 @@ public sealed partial class WGDroneRingSystem : EntitySystem
         }
 
         return radii;
+    }
+
+    /// <summary>
+    /// Whether world generation can spawn drones in the chunk at a point on a map: past a drone ring, or in a patch
+    /// pinned to a block of chunks such as the Wilds. A biome limited by noise counts wherever it is in range.
+    /// </summary>
+    public bool HasDrones(EntityUid map, Vector2 position)
+    {
+        if (!TryComp<BiomeSelectionComponent>(map, out var selection))
+            return false;
+
+        var sources = Sources();
+        var chunk = WorldGen.WorldToChunkCoords(position).Floored();
+        var distance = WorldGen.ChunkToWorldCoordsCentered(chunk).Length();
+        var biomes = new List<BiomePrototype>();
+        foreach (var id in selection.Biomes)
+        {
+            if (_proto.TryIndex<BiomePrototype>(id, out var biome))
+                biomes.Add(biome);
+        }
+
+        // A stable sort, so equal priorities keep their listed order as biome selection does.
+        foreach (var biome in biomes.OrderByDescending(entry => entry.Priority))
+        {
+            if (biome.DistanceRange is { } range && (distance < range.X || distance > range.Y))
+                continue;
+
+            var pinned = biome.MinX != null && biome.MaxX != null && biome.MinY != null && biome.MaxY != null;
+            if (pinned && (chunk.X < biome.MinX || chunk.X > biome.MaxX || chunk.Y < biome.MinY || chunk.Y > biome.MaxY))
+                continue;
+
+            if (Drones(biome, sources).Count > 0)
+                return true;
+
+            // A pinned biome, or one with no noise limits, takes the chunk outright.
+            if (pinned || biome.NoiseRanges.Count == 0)
+                return false;
+        }
+
+        return false;
+    }
+
+    /// <summary>The debris-table entries that spawn drones.</summary>
+    private HashSet<string> Sources()
+    {
+        var sources = new HashSet<string>();
+        foreach (var list in _proto.EnumeratePrototypes<WGDroneSourcesPrototype>())
+        {
+            foreach (var spawner in list.Spawners)
+            {
+                sources.Add(spawner);
+            }
+        }
+
+        return sources;
     }
 
     /// <summary>The drone spawners a chunk at this distance can roll.</summary>

@@ -43,7 +43,11 @@ armed during one; when it closes, armed turrets come back up with the usual warn
 everyone on the station or docked to it gets 30 seconds' warning before they come up (`wg.underground.turret_warning`),
 and a ship that docks while they are up is told the station is closed and to undock (`Docked`). That is how the
 market truce's guests get clear: nothing exempts a guest the turrets can see, a docked ship's crew included. A safehouse ship is parked
-6 to 9 km away as part of the station, with spawn markers on its seats, so a raid can't hold everyone who joins.
+6 to 9 km away as part of the station, so a raid can't hold everyone who joins. It only parks where no drones spawn,
+`wg.underground.safehouse_drone_margin` metres clear of the nearest drone zone (`WGDroneRingSystem.HasDrones`), and
+looks further in towards the middle of the sector when nowhere at that distance is clear. Nobody is put aboard by
+chance: the safehouse is listed in the join menu as a place of its own (`AddJoinEntries`) with the station's Fugitive
+and Fixer slots, a join aimed at it becomes one for the station (`ResolveJoin`), and that player wakes on one of its seats.
 Fugitive slots grow by one for every 15 players in the round, up to five more. Once an hour the Godfather can jump
 the station (`TryHop`): after a minute's warning it goes through FTL to a new place 18 to 25 km out, at least 10 km
 from where it was and clear of other grids, and is refused at no cost when no such place turns up. Docked ships with
@@ -75,6 +79,7 @@ pay is the Godfather's payroll verb.
 - [`Content.Server/_WG/Underground/WGHereticMarkSystem.cs`](WGHereticMarkSystem.cs)
 - [`Content.Server/_WG/Underground/WGShipJammerSystem.cs`](WGShipJammerSystem.cs)
 - [`Content.Server/_WG/Underground/WGUndergroundBaseSystem.cs`](WGUndergroundBaseSystem.cs)
+- [`Content.Server/_WG/Underground/WGUndergroundBaseSystem.Safehouse.cs`](WGUndergroundBaseSystem.Safehouse.cs)
 - [`Content.Server/_WG/Underground/WGUndergroundComponents.cs`](WGUndergroundComponents.cs)
 - [`Content.Server/_WG/Underground/WGUndergroundEvents.cs`](WGUndergroundEvents.cs)
 - [`Content.Server/_WG/Underground/WGUndergroundHeatSystem.cs`](WGUndergroundHeatSystem.cs)
@@ -119,9 +124,11 @@ pay is the Godfather's payroll verb.
   - the pallet's currency decides which prisoners it takes
   - a heretic's body pays half
   - which prisoners and bodies a pallet takes is the Underground module's call
+- [`Content.Server/GameTicking/Commands/JoinGameCommand.cs`](../../GameTicking/Commands/JoinGameCommand.cs): a join aimed at the safehouse is one for its station
 - [`Content.Server/PDA/PdaSystem.cs`](../../PDA/PdaSystem.cs)
   - refresh PDAs when the Underground's Heat changes
   - Heat line under the DEFCON
+- [`Content.Server/Station/Systems/StationJobsSystem.cs`](../../Station/Systems/StationJobsSystem.cs): the safehouse is listed as a place of its own to join
 - [`Resources/Locale/en-US/_Mono/job/department.ftl`](../../../Resources/Locale/en-US/_Mono/job/department.ftl): the Underground is a faction with work to do
 - [`Resources/Locale/en-US/_Mono/job/job-description.ftl`](../../../Resources/Locale/en-US/_Mono/job/job-description.ftl): the Underground is a neutral faction under the Godfather; fugitives are wanted alive
 - [`Resources/Locale/en-US/_Mono/poi/stations.ftl`](../../../Resources/Locale/en-US/_Mono/poi/stations.ftl): a neutral faction, not just enemies of the TSF

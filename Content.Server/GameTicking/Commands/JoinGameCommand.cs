@@ -66,6 +66,7 @@ namespace Content.Server.GameTicking.Commands
                 }
 
                 var station = _entManager.GetEntity(new NetEntity(sid));
+                station = _entManager.System<Content.Server._WG.Underground.WGUndergroundBaseSystem>().ResolveJoin(player.UserId, station); // WOLFGATE(Underground): a join aimed at the safehouse is one for its station
                 var jobPrototype = _prototypeManager.Index<JobPrototype>(id);
                 if(stationJobs.TryGetJobSlot(station, jobPrototype, out var slots) == false || slots == 0)
                 {

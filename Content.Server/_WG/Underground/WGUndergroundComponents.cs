@@ -1,4 +1,5 @@
 using Content.Shared._NF.Shipyard.Prototypes;
+using Content.Shared.Roles;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
@@ -82,13 +83,9 @@ public sealed partial class WGUndergroundBaseComponent : Component
     [DataField]
     public ProtoId<VesselPrototype> SafehouseVessel = "WGLurker";
 
-    /// <summary>Spawn markers put on the safehouse's seats.</summary>
+    /// <summary>The jobs that can pick the safehouse in the join menu and wake up aboard it.</summary>
     [DataField]
-    public List<EntProtoId> SafehouseSpawns = new() { "SpawnPointFugitive", "WGSpawnPointUndergroundFixer" };
-
-    /// <summary>The most seats that get spawn markers.</summary>
-    [DataField]
-    public int SafehouseSeats = 4;
+    public List<ProtoId<JobPrototype>> SafehouseJobs = new() { "Fugitive", "WGUndergroundFixer" };
 
     /// <summary>Whether the safehouse has been tried this round.</summary>
     [ViewVariables]

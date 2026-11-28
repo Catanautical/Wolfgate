@@ -42,6 +42,8 @@ wg-heretic-marked-popup = The Sultanate has marked you a heretic.
 
 # Station
 wg-underground-safehouse-name = Underground Safehouse
+wg-underground-safehouse-subtext = A hidden Underground ship, parked away from the station and clear of the drones.
+wg-underground-safehouse-description = Start aboard the Underground's safehouse instead of its station. It is a small ship hidden a few kilometres out, where no drones spawn and a raid on the station won't find you. Only Fugitives and Fixers can start here, and they take the same slots as on the station.
 wg-underground-turrets-armed = The station's turrets are armed. They fire on anyone without our access.
 wg-underground-turrets-warning = The station's turrets come up in {$seconds} seconds. They fire on anyone without Underground access. Guests, leave now.
 wg-underground-turrets-closed = This station's turrets are up. They fire on anyone without Underground access that they can see, in a docked ship too. Undock and stand off.

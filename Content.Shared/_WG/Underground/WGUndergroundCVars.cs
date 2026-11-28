@@ -138,6 +138,10 @@ public sealed class WGUndergroundCVars
     public static readonly CVarDef<float> SafehouseMax =
         CVarDef.Create("wg.underground.safehouse_max", 9000f, CVar.SERVERONLY);
 
+    /// <summary>How far the safehouse keeps from space where drones spawn, in metres.</summary>
+    public static readonly CVarDef<float> SafehouseDroneMargin =
+        CVarDef.Create("wg.underground.safehouse_drone_margin", 1500f, CVar.SERVERONLY);
+
     /// <summary>Seconds of warning everyone aboard gets before the station's turrets come up.</summary>
     public static readonly CVarDef<float> TurretWarning =
         CVarDef.Create("wg.underground.turret_warning", 30f, CVar.SERVERONLY);

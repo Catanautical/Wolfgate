@@ -3,11 +3,11 @@ using System.Numerics;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Events;
 using Content.Server.Shuttles.Systems;
+using Content.Server.Spawners.EntitySystems;
 using Content.Server.Station.Systems;
 using Content.Shared._Mono.Company;
 using Content.Shared._NF.Shipyard.Prototypes;
 using Content.Shared._WG.Underground;
-using Content.Shared.Buckle.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Popups;
 using Content.Shared.Shuttles.Components;
@@ -26,7 +26,8 @@ namespace Content.Server._WG.Underground;
 
 /// <summary>
 /// Looks after the Underground's station: arms its turrets on the Godfather's word outside a raid, locks its vend in a
-/// lockdown, parks a safehouse ship away from it as a second place to wake up, and adds Fugitive slots as the round fills.
+/// lockdown, parks a safehouse ship away from it as a second place members can choose to wake up, and adds Fugitive
+/// slots as the round fills.
 /// </summary>
 public sealed partial class WGUndergroundBaseSystem : EntitySystem
 {
@@ -82,6 +83,8 @@ public sealed partial class WGUndergroundBaseSystem : EntitySystem
         SubscribeLocalEvent<DockEvent>(OnDock);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnCleanup);
         SubscribeLocalEvent<BoundUserInterfaceMessageAttempt>(OnUiMessageAttempt);
+        SubscribeLocalEvent<PlayerSpawningEvent>(OnPlayerSpawning,
+            before: new[] { typeof(ContainerSpawnPointSystem), typeof(SpawnPointSystem) });
     }
 
     /// <summary>During a raid window and the lockdown after it, the UndergroundVend sells nothing.</summary>
@@ -276,6 +279,7 @@ public sealed partial class WGUndergroundBaseSystem : EntitySystem
         Armed = false;
         _deployAt = null;
         _closedTold.Clear();
+        _safehouseChoice.Clear();
         _nextStep = TimeSpan.Zero;
     }
 
@@ -404,48 +408,4 @@ public sealed partial class WGUndergroundBaseSystem : EntitySystem
             home.BonusSlots = wanted;
     }
 
-    /// <summary>
-    /// Parks one of the Underground's ships well away from the station, as part of the station, with spawn markers on
-    /// its seats. A raid on the station then can't hold everyone who joins.
-    /// </summary>
-    private void ParkSafehouse(EntityUid home, EntityUid station, WGUndergroundBaseComponent component)
-    {
-        var min = _cfg.GetCVar(WGUndergroundCVars.SafehouseMin);
-        var max = Math.Max(min, _cfg.GetCVar(WGUndergroundCVars.SafehouseMax));
-        if (min <= 0 || !_proto.TryIndex(component.SafehouseVessel, out var vessel))
-            return;
-
-        var xform = Transform(home);
-        var offset = _transform.GetWorldPosition(xform) + _random.NextAngle().ToVec() * _random.NextFloat(min, max);
-        if (!_mapLoader.TryLoadGrid(xform.MapID, vessel.ShuttlePath, out var grid, offset: offset))
-        {
-            Log.Error($"Failed to load the Underground safehouse {vessel.ShuttlePath}");
-            return;
-        }
-
-        var ship = grid.Value.Owner;
-        component.Safehouse = ship;
-        _station.AddGridToStation(station, ship, name: Loc.GetString("wg-underground-safehouse-name"));
-        var company = EnsureComp<CompanyComponent>(ship);
-        company.CompanyName = WGUndergroundHeatSystem.Company;
-        Dirty(ship, company);
-        _shuttle.AddIFFFlag(ship, IFFFlags.HideLabel);
-
-        var seated = 0;
-        var seats = EntityQueryEnumerator<StrapComponent, TransformComponent>();
-        while (seated < component.SafehouseSeats && seats.MoveNext(out _, out _, out var seat))
-        {
-            if (seat.GridUid != ship)
-                continue;
-
-            seated++;
-            foreach (var marker in component.SafehouseSpawns)
-            {
-                Spawn(marker, seat.Coordinates);
-            }
-        }
-
-        if (seated == 0)
-            Log.Warning($"The Underground safehouse {vessel.ShuttlePath} has no seats to wake up on");
-    }
 }

@@ -6,23 +6,31 @@ using Content.IntegrationTests.Tests._WG.TradeGoods;
 using Content.Server._Mono.PDV.Components;
 using Content.Server._NF.SectorServices;
 using Content.Server._WG.CargoSales;
+using Content.Server._WG.DroneRings;
 using Content.Server._WG.TradeGoods.Systems;
 using Content.Server._WG.Underground;
 using Content.Server.Access.Components;
+using Content.Server.Maps;
 using Content.Server.Radio;
 using Content.Server.Power.EntitySystems;
 using Content.Server.Shuttles.Systems;
+using Content.Server.Station.Systems;
 using Content.Server.Storage.EntitySystems;
+using Content.Server.Worldgen.Components;
+using Content.Server.Worldgen.Prototypes;
 using Content.Shared._Mono.Company;
 using Content.Shared._NF.Contraband.Events;
 using Content.Shared._NF.Shipyard.Components;
+using Content.Shared._WG.DroneRings;
 using Content.Shared._WG.Newbie;
 using Content.Shared._WG.RoundSetup;
 using Content.Shared._WG.Underground;
 using Content.Shared.Access;
 using Content.Shared.Access.Systems;
+using Content.Shared.CCVar;
 using Content.Shared.Contraband;
 using Content.Shared.FixedPoint;
+using Content.Shared.GameTicking;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -42,6 +50,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.Underground;
@@ -52,6 +61,26 @@ public sealed class WGUndergroundTest
 {
     private const string Fixer = "WGUndergroundFixer";
     private const string Smuggling = "WGTradeGoodContraband";
+    private const string SafehouseMap = "WGTestUndergroundSafehouse";
+
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: gameMap
+  id: {SafehouseMap}
+  minPlayers: 0
+  mapName: {SafehouseMap}
+  mapPath: /Maps/Test/empty.yml
+  stations:
+    Station:
+      mapNameTemplate: {SafehouseMap}
+      stationProto: StandardNanotrasenStation
+      components:
+        - type: StationJobs
+          availableJobs:
+            Fugitive: [2, 2]
+            {Fixer}: [1, 1]
+            Godfather: [1, 1]
+";
 
     /// <summary>Heat climbs through the levels, cools all the time, opens a raid window at the top and can't reopen one straight after.</summary>
     [Test]
@@ -884,6 +913,126 @@ public sealed class WGUndergroundTest
             entMan.DeleteEntity(nested);
             entMan.DeleteEntity(boxed);
             entMan.DeleteEntity(heretic);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>The safehouse parks where no drones spawn, looking in towards the middle of the sector when it has to.</summary>
+    [Test]
+    public async Task SafehouseParksClearOfDrones()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var station = server.System<WGUndergroundBaseSystem>();
+        var rings = server.System<WGDroneRingSystem>();
+        var protos = server.ResolveDependency<IPrototypeManager>();
+        var serialization = server.ResolveDependency<ISerializationManager>();
+        var cfg = server.ResolveDependency<IConfigurationManager>();
+
+        await server.WaitAssertion(() =>
+        {
+            // A map with no world generation has no drones, so anywhere does.
+            Assert.That(station.TrySafehouseSpot(map.MapUid, new Vector2(-25000f, 0f), out _), Is.True);
+
+            // Biome selection alone is inert: nothing generates without a world controller.
+            var selection = protos.Index<WorldgenConfigPrototype>(cfg.GetCVar(CCVars.WorldgenConfig)).Components.Values
+                .Select(entry => entry.Component)
+                .OfType<BiomeSelectionComponent>()
+                .Single();
+            entMan.AddComponent(map.MapUid, serialization.CreateCopy(selection, notNullableOverride: true));
+            var first = entMan.GetComponent<WGDroneRingsComponent>(map.MapUid).Radii[0];
+            var min = cfg.GetCVar(WGUndergroundCVars.SafehouseMin);
+            Assert.That(rings.HasDrones(map.MapUid, new Vector2(-(first + 1000f), 0f)), Is.True, "No drones spawn past the first drone ring.");
+
+            // The station sits out past the first drone ring, further than the safehouse usually parks from it.
+            var home = new Vector2(-(first + min), 0f);
+            Assert.That(station.ClearOfDrones(map.MapUid, home), Is.False);
+            for (var i = 0; i < 20; i++)
+            {
+                Assert.That(station.TrySafehouseSpot(map.MapUid, home, out var spot), Is.True, "No place was found for the safehouse.");
+                Assert.That(rings.HasDrones(map.MapUid, spot), Is.False, $"The safehouse was parked among drones at {spot}.");
+                Assert.That(station.ClearOfDrones(map.MapUid, spot), Is.True, $"The safehouse was parked beside a drone zone at {spot}.");
+                Assert.That((spot - home).Length(), Is.GreaterThanOrEqualTo(min - 1f), "The safehouse was parked on top of the station.");
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// The safehouse is a place of its own in the join menu for Fugitives and Fixers, on the station's slots. A join
+    /// aimed at it becomes one for the station that wakes the player on one of its seats; nobody else is put there.
+    /// </summary>
+    [Test]
+    public async Task SafehouseIsAChoiceInTheJoinMenu()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true, Connected = false });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var protos = server.ResolveDependency<IPrototypeManager>();
+        var underground = server.System<WGUndergroundBaseSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = entMan.System<SharedMapSystem>();
+            var xforms = entMan.System<SharedTransformSystem>();
+            var stations = entMan.System<StationSystem>();
+            var jobs = entMan.System<StationJobsSystem>();
+
+            var grid = map.Grid.Owner;
+            var station = stations.InitializeNewStation(protos.Index<GameMapPrototype>(SafehouseMap).Stations["Station"], new[] { grid }, SafehouseMap);
+            var home = entMan.AddComponent<WGUndergroundBaseComponent>(grid);
+            home.SafehouseTried = true;
+
+            // A stand-in for the parked ship: one tile and a seat, gone again before a tick runs.
+            var ship = maps.CreateGridEntity(map.MapId);
+            maps.SetTile(ship.Owner, ship.Comp, Vector2i.Zero, map.Tile.Tile);
+            xforms.SetWorldPosition(ship.Owner, new Vector2(500f, 0f));
+            var chair = entMan.SpawnEntity("Chair", new EntityCoordinates(ship.Owner, new Vector2(0.5f, 0.5f)));
+            stations.AddGridToStation(station, ship.Owner);
+
+            var user = new NetUserId(Guid.NewGuid());
+            var entries = new Dictionary<NetEntity, StationJobInformation>
+            {
+                [entMan.GetNetEntity(station)] = new("Station", new Dictionary<ProtoId<JobPrototype>, int?>(), true, null, null),
+            };
+
+            // Until a safehouse is parked there is nothing to pick.
+            underground.AddJoinEntries(entries);
+            Assert.That(entries, Has.Count.EqualTo(1));
+            Assert.That(underground.ResolveJoin(user, ship.Owner), Is.EqualTo(ship.Owner));
+            Assert.That(underground.ChoseSafehouse(user), Is.False);
+
+            home.Safehouse = ship.Owner;
+            underground.AddJoinEntries(entries);
+            Assert.That(entries.TryGetValue(entMan.GetNetEntity(ship.Owner), out var entry), "A parked safehouse isn't in the join menu.");
+            Assert.That(entry!.JobsAvailable.Keys, Is.EquivalentTo(new ProtoId<JobPrototype>[] { "Fugitive", Fixer }), "The safehouse lists the wrong jobs.");
+            Assert.That(jobs.TryGetJobSlot(station, "Fugitive", out var slots));
+            Assert.That(entry.JobsAvailable["Fugitive"], Is.EqualTo(slots), "The safehouse doesn't show the station's own slots.");
+
+            // A join aimed at the station stays the station's; one aimed at the safehouse is remembered for the spawn.
+            Assert.That(underground.ResolveJoin(user, station), Is.EqualTo(station));
+            Assert.That(underground.ChoseSafehouse(user), Is.False, "A join aimed at the station was sent to the safehouse.");
+            Assert.That(underground.ResolveJoin(user, ship.Owner), Is.EqualTo(station));
+            Assert.That(underground.ChoseSafehouse(user), Is.True, "Picking the safehouse wasn't remembered.");
+
+            Assert.That(underground.TrySafehouseSeat(ship.Owner, station, "Fugitive", out var seat), Is.True);
+            Assert.That(seat.EntityId, Is.EqualTo(ship.Owner), "The seat isn't aboard the safehouse.");
+            Assert.That(underground.TrySafehouseSeat(ship.Owner, station, Fixer, out _), Is.True);
+            Assert.That(underground.TrySafehouseSeat(ship.Owner, station, "Godfather", out _), Is.False, "The Godfather can start aboard the safehouse.");
+
+            // Picking the station afterwards drops the choice, and a safehouse with no seat left takes nobody.
+            underground.ResolveJoin(user, station);
+            Assert.That(underground.ChoseSafehouse(user), Is.False, "A later pick of the station still led to the safehouse.");
+            entMan.DeleteEntity(chair);
+            Assert.That(underground.TrySafehouseSeat(ship.Owner, station, "Fugitive", out _), Is.False);
+
+            entMan.DeleteEntity(ship);
+            entMan.DeleteEntity(station);
         });
 
         await pair.CleanReturnAsync();
