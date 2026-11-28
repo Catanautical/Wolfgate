@@ -34,7 +34,7 @@ public sealed partial class WGZoneSystem
     private void InitializeAttacks()
     {
         SubscribeLocalEvent<WGCrewHullHitEvent>(OnHullHit);
-        SubscribeLocalEvent<FireControllableComponent, GunShotEvent>(OnShipGunShot);
+        SubscribeLocalEvent<WGAimedGunComponent, GunShotEvent>(OnShipGunShot);
     }
 
     /// <summary>
@@ -53,12 +53,15 @@ public sealed partial class WGZoneSystem
             if (TryGetEntity(weapon, out var gun)
                 && TryComp<FireControllableComponent>(gun.Value, out var controllable)
                 && controllable.ControllingServer == server)
+            {
                 _aims[gun.Value] = (gunner, now);
+                EnsureComp<WGAimedGunComponent>(gun.Value);
+            }
         }
     }
 
     /// <summary>Makes whoever just ordered a ship gun to fire a gunner of the ship it fired from.</summary>
-    private void OnShipGunShot(Entity<FireControllableComponent> gun, ref GunShotEvent args)
+    private void OnShipGunShot(Entity<WGAimedGunComponent> gun, ref GunShotEvent args)
     {
         var now = _timing.CurTime;
         if (!_aims.TryGetValue(gun, out var aim) || now - aim.At > AimMemory || Transform(gun).GridUid is not { } ship)
@@ -135,7 +138,11 @@ public sealed partial class WGZoneSystem
         }
 
         foreach (var gun in _staleGunners)
+        {
             _aims.Remove(gun);
+            if (!TerminatingOrDeleted(gun))
+                RemComp<WGAimedGunComponent>(gun);
+        }
 
         _staleGunners.Clear();
         var since = now - GunnerMemory;

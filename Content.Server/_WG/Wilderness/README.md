@@ -32,7 +32,9 @@ Ships and people carry their own Wilderness mark, `WGSkullComponent`:
 - **Attacks.** A ship weapon hit (`WGCrewHullHitEvent`, raised by ship rounds, ship beams and ramming) on a ship in a
   Wilderness from a ship outside one marks the attacking ship and every player who fired its guns from a gunnery
   console in the last minute, for the full time, at once. `FireControlSystem` reports each order through `NoteAim`;
-  only a gun that then takes a shot (`GunShotEvent`) counts, so guns cooling down, empty or locked don't.
+  only a gun that then takes a shot (`GunShotEvent`) counts, so guns cooling down, empty or locked don't. `NoteAim`
+  puts a `WGAimedGunComponent` on each gun for half a second and the shot is heard through that, since ship shields
+  already take `GunShotEvent` on `FireControllableComponent` and only one system may.
 
 A Wilderness is a PvP zone for everyone: anyone may fight anyone there without escalation, whatever their faction. A
 marked ship or person has no protection anywhere, Safe Zone included. The guidebook's `<WGWildernessRule/>` writes the
@@ -79,6 +81,7 @@ The zone icons are built by `Tools/_WG/Wilderness/make_icons.py` from the radar 
 
 ### Server
 
+- [`Content.Server/_WG/Wilderness/WGAimedGunComponent.cs`](WGAimedGunComponent.cs)
 - [`Content.Server/_WG/Wilderness/WGZoneCommand.cs`](WGZoneCommand.cs)
 - [`Content.Server/_WG/Wilderness/WGZoneSystem.Admin.cs`](WGZoneSystem.Admin.cs)
 - [`Content.Server/_WG/Wilderness/WGZoneSystem.Attacks.cs`](WGZoneSystem.Attacks.cs)
