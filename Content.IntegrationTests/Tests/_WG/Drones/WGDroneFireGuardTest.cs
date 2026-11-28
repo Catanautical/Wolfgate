@@ -1,10 +1,13 @@
 #nullable enable
+using System;
 using System.Numerics;
 using Content.Server._WG.Drones;
 using Content.Server.DeviceNetwork.Systems;
 using Content.Shared._Mono.Company;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Shuttles.Systems;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -75,6 +78,41 @@ public sealed class WGDroneFireGuardTest
             Assert.That(guard.Fouled(drone, from, through), Is.False, "A ship running dark shows no colours to spare.");
 
             Assert.That(guard.HoldsFire(console, console, through), Is.False, "Only drones hold fire this way.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A gun told to hold fire stops at once: the timed burst AttemptShots gave it and a burst already under way both
+    /// end, so it fires nothing more at the aim it held.
+    /// </summary>
+    [Test]
+    public async Task HeldGunEndsItsBurstTest()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var map = await pair.CreateTestMap();
+        var em = pair.Server.EntMan;
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var guns = em.System<SharedGunSystem>();
+            var gun = em.SpawnEntity("WeaponTurretHydra", map.GridCoords);
+            var comp = em.GetComponent<GunComponent>(gun);
+
+            guns.AttemptShots(gun, gun, comp, new EntityCoordinates(map.Grid.Owner, new Vector2(10f, 0f)), TimeSpan.FromSeconds(1));
+            comp.BurstActivated = true;
+            comp.BurstShotsCount = 1;
+            Assert.That(em.GetComponent<AutoShootGunComponent>(gun).RemainingTime, Is.GreaterThan(TimeSpan.Zero));
+
+            guns.WgStopShots(gun);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(em.GetComponent<AutoShootGunComponent>(gun).RemainingTime, Is.EqualTo(TimeSpan.Zero),
+                    "The timed burst kept running.");
+                Assert.That(comp.BurstActivated, Is.False, "The burst under way kept firing.");
+                Assert.That(comp.BurstShotsCount, Is.Zero);
+            }
         });
 
         await pair.CleanReturnAsync();
