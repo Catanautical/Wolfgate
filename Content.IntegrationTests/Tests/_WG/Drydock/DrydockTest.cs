@@ -1695,6 +1695,29 @@ public sealed class DrydockTest
 
             xforms.SetCoordinates(ship, new EntityCoordinates(map.MapUid, at + new Vector2(200f, 0f)));
             Assert.That(drydock.HasTilesInBerth(yard.Console, comp, ship), Is.False, "A ship that left should not be in the berth.");
+
+            // A hull that rings the berth: its bounds hold the berth, but none of its tiles lie in it.
+            var maps = server.System<SharedMapSystem>();
+            var berthWorld = xforms.GetWorldMatrix(berth.Grid).TransformBox(berth.Area);
+            var ring = maps.CreateGridEntity(map.MapId);
+            var (left, bottom) = ((int) MathF.Floor(berthWorld.Left) - 2, (int) MathF.Floor(berthWorld.Bottom) - 2);
+            var (right, top) = ((int) MathF.Ceiling(berthWorld.Right) + 2, (int) MathF.Ceiling(berthWorld.Top) + 2);
+            var frame = new List<(Vector2i, Tile)>();
+            for (var x = left; x <= right; x++)
+            {
+                frame.Add((new Vector2i(x, bottom), new Tile(Plating(pair))));
+                frame.Add((new Vector2i(x, top), new Tile(Plating(pair))));
+            }
+            for (var y = bottom + 1; y < top; y++)
+            {
+                frame.Add((new Vector2i(left, y), new Tile(Plating(pair))));
+                frame.Add((new Vector2i(right, y), new Tile(Plating(pair))));
+            }
+            maps.SetTiles(ring.Owner, ring.Comp, frame);
+            Assert.That(xforms.GetWorldMatrix(ring.Owner).TransformBox(ring.Comp.LocalAABB).Contains(berthWorld.Center), Is.True,
+                "The ring's bounds should hold the berth.");
+            Assert.That(drydock.HasTilesInBerth(yard.Console, comp, ring.Owner), Is.False,
+                "A ship whose bounds hold the berth but whose tiles don't should not be in it.");
         });
 
         await pair.CleanReturnAsync();
