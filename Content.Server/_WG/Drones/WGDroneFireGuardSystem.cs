@@ -64,7 +64,7 @@ public sealed class WGDroneFireGuardSystem : EntitySystem
         CollectFriends(drone, own);
         var ray = new CollisionRay(from.Position, offset / length, (int) (CollisionGroup.Opaque | CollisionGroup.Impassable));
         return _physics.IntersectRayWithPredicate(from.MapId, ray, (own, this),
-            static (hit, state) => !state.Item2.Friendly(state.own, hit),
+            static (hit, state) => !state.Item2.Friendly(state.Item1, hit),
             length, returnOnFirstHit: true).Any();
     }
 
