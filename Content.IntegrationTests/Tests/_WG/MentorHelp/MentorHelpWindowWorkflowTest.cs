@@ -380,9 +380,11 @@ public sealed class MentorHelpWindowWorkflowTest
         return $"{at.X:0},{at.Y:0} {control.Width:0}x{control.Height:0}";
     }
 
-    private static void Click(BaseButton button)
+    /// <summary>Clicks a button <see cref="ButtonNamed"/> found; it has already failed the test when the button is missing.</summary>
+    private static void Click(BaseButton? button)
     {
-        WGButtonTestInput.Click(button);
+        Assert.That(button, Is.Not.Null);
+        WGButtonTestInput.Click(button!);
     }
 
     private static void SelectTab(MentorHelpWindow window, string title)
