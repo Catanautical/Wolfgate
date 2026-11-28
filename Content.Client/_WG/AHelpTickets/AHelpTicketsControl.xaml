@@ -33,23 +33,23 @@
                         <OptionButton Name="Macros" />
                     </BoxContainer>
                 </BoxContainer>
-                <ScrollContainer HScrollEnabled="False" SizeFlagsStretchRatio="1" MinWidth="280">
+                <!-- The scrollbar's room is kept, so text wraps once at the width it is drawn at and never runs under buttons. -->
+                <ScrollContainer HScrollEnabled="False" ReserveScrollbarSpace="True" SizeFlagsStretchRatio="1" MinWidth="310">
                     <BoxContainer Name="InfoColumn" Orientation="Vertical" HorizontalExpand="True" Margin="4 0 0 0">
                         <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
                             <Label Text="{Loc 'wg-ahelp-tickets-section-ticket'}" StyleClasses="LabelHeading" HorizontalExpand="True" />
                             <Button Name="PopOut" Access="Public" Text="{Loc 'wg-ahelp-tickets-pop-out'}" />
                         </BoxContainer>
                         <RichTextLabel Name="Header" />
-                        <Label Name="Viewers" StyleClasses="LabelSubText" Visible="False" />
                         <GridContainer Columns="2" HorizontalExpand="True">
-                            <Button Name="ClaimButton" Text="{Loc 'wg-ahelp-tickets-claim'}" ToolTip="{Loc 'wg-ahelp-tickets-claim-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
-                            <Button Name="UnclaimButton" Text="{Loc 'wg-ahelp-tickets-unclaim'}" ToolTip="{Loc 'wg-ahelp-tickets-unclaim-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
-                            <Button Name="ResolveButton" Text="{Loc 'wg-ahelp-tickets-resolve'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
-                            <Button Name="RejectButton" Text="{Loc 'wg-ahelp-tickets-reject'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
-                            <Button Name="IcButton" Text="{Loc 'wg-ahelp-tickets-ic'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
-                            <Button Name="ReopenButton" Text="{Loc 'wg-ahelp-tickets-reopen'}" ToolTip="{Loc 'wg-ahelp-tickets-reopen-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
-                            <Button Name="AssistButton" Text="{Loc 'wg-ahelp-tickets-assist'}" ToolTip="{Loc 'wg-ahelp-tickets-assist-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
-                            <Button Name="ExportButton" Text="{Loc 'wg-ahelp-tickets-export'}" ToolTip="{Loc 'wg-ahelp-tickets-export-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" />
+                            <Button Name="ClaimButton" Text="{Loc 'wg-ahelp-tickets-claim'}" ToolTip="{Loc 'wg-ahelp-tickets-claim-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
+                            <Button Name="UnclaimButton" Text="{Loc 'wg-ahelp-tickets-unclaim'}" ToolTip="{Loc 'wg-ahelp-tickets-unclaim-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
+                            <Button Name="ResolveButton" Text="{Loc 'wg-ahelp-tickets-resolve'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
+                            <Button Name="RejectButton" Text="{Loc 'wg-ahelp-tickets-reject'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
+                            <Button Name="IcButton" Text="{Loc 'wg-ahelp-tickets-ic'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
+                            <Button Name="ReopenButton" Text="{Loc 'wg-ahelp-tickets-reopen'}" ToolTip="{Loc 'wg-ahelp-tickets-reopen-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
+                            <Button Name="AssistButton" Text="{Loc 'wg-ahelp-tickets-assist'}" ToolTip="{Loc 'wg-ahelp-tickets-assist-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
+                            <Button Name="ExportButton" Text="{Loc 'wg-ahelp-tickets-export'}" ToolTip="{Loc 'wg-ahelp-tickets-export-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
                         </GridContainer>
                         <Label Text="{Loc 'wg-ahelp-tickets-section-player'}" StyleClasses="LabelHeading" Margin="0 6 0 0" />
                         <RichTextLabel Name="Card" />

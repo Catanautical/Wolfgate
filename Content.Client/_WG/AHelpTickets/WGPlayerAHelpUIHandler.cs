@@ -34,6 +34,10 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
     private TextEdit? _firstMessage;
     private Label? _closedNotice;
     private Button? _newTicket;
+    private Button? _closeTicket;
+
+    /// <summary>The Close ticket button was pressed once and waits for a second press.</summary>
+    private bool _closeArmed;
     private RichTextLabel? _relayLabel;
     private AHelpTicketClientSystem? _tickets;
     private bool _relayActive;
@@ -154,6 +158,7 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
         layout.AddChild(_chatView = BuildChat());
         _window.Contents.AddChild(layout);
 
+        _chat?.SetSeen(_tickets.OwnStatus?.StaffSeen ?? false);
         ShowView();
     }
 
@@ -182,6 +187,7 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
         var view = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, VerticalExpand = true, SeparationOverride = 4 };
         _chat = new WGAHelpChatPanel(_owner, _owner, true, text => SendMessageAction?.Invoke(_owner, text, true, false));
         _chat.InputTextChanged += text => InputTextChanged?.Invoke(_owner, text);
+        _chat.OtherSideSeen += () => _tickets?.SendSeen();
         view.AddChild(_chat);
 
         _closedNotice = new Label { Text = Loc.GetString("wg-ahelp-player-closed"), StyleClasses = { "LabelSubText" }, Visible = false };
@@ -195,9 +201,30 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
             _formRequested = true;
             ShowView();
         };
+        // The player can close their own ticket once it's sorted; a second press confirms.
+        var closeTicket = _closeTicket = new Button
+        {
+            Text = Loc.GetString("wg-ahelp-player-close"),
+            ToolTip = Loc.GetString("wg-ahelp-player-close-tooltip"),
+            StyleClasses = { "OpenBoth" },
+        };
+        closeTicket.OnPressed += _ =>
+        {
+            if (!_closeArmed)
+            {
+                _closeArmed = true;
+                closeTicket.Text = Loc.GetString("wg-ahelp-player-close-confirm");
+                return;
+            }
+
+            _closeArmed = false;
+            closeTicket.Text = Loc.GetString("wg-ahelp-player-close");
+            _tickets?.CloseOwnTicket();
+        };
         var export = new Button { Text = Loc.GetString("wg-ahelp-tickets-export"), StyleClasses = { "OpenLeft" } };
         export.OnPressed += _ => Export();
         buttons.AddChild(newTicket);
+        buttons.AddChild(closeTicket);
         buttons.AddChild(new Control { HorizontalExpand = true });
         buttons.AddChild(export);
         view.AddChild(buttons);
@@ -224,6 +251,7 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
 
     private void OnStatus(AHelpTicketPlayerStatusMessage status)
     {
+        _chat?.SetSeen(status.StaffSeen);
         ShowView();
     }
 
@@ -251,6 +279,16 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
         {
             _newTicket.Disabled = open;
             _newTicket.ToolTip = open ? Loc.GetString("wg-ahelp-player-new-ticket-open") : null;
+        }
+
+        if (_closeTicket != null)
+        {
+            _closeTicket.Visible = open;
+            if (!open && _closeArmed)
+            {
+                _closeArmed = false;
+                _closeTicket.Text = Loc.GetString("wg-ahelp-player-close");
+            }
         }
     }
 
@@ -294,6 +332,7 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
         _firstMessage = null;
         _closedNotice = null;
         _newTicket = null;
+        _closeTicket = null;
         _relayLabel = null;
     }
 }

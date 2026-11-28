@@ -116,6 +116,24 @@ public sealed class AHelpTicketClientSystem : EntitySystem
         RaiseNetworkEvent(new AHelpTicketAssistMessage(key));
     }
 
+    /// <summary>Moves the player out of whatever they are stuck in, as their own Unstick me does.</summary>
+    public void Unstick(NetUserId player)
+    {
+        RaiseNetworkEvent(new AHelpTicketUnstickMessage(player));
+    }
+
+    /// <summary>The local player has had the last staff reply on screen.</summary>
+    public void SendSeen()
+    {
+        RaiseNetworkEvent(new AHelpTicketSeenMessage());
+    }
+
+    /// <summary>The local player closes their own open ticket.</summary>
+    public void CloseOwnTicket()
+    {
+        RaiseNetworkEvent(new AHelpTicketPlayerCloseMessage());
+    }
+
     /// <summary>Gives the player their job loadout again, free or paid from their bank.</summary>
     public void GiveLoadout(NetUserId player, bool charge)
     {

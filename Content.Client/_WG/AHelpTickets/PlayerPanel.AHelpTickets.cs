@@ -7,11 +7,14 @@ namespace Content.Client.Administration.UI.PlayerPanel;
 // Provide loadout on the Player Panel, the same grant the ticket panel offers.
 public sealed partial class PlayerPanel
 {
-    /// <summary>Adds Provide loadout beside Job whitelists, for staff with the Admin flag.</summary>
+    /// <summary>Adds Provide loadout in a row of its own under the panel's buttons, for staff with the Admin flag.</summary>
     private void WGAddLoadoutButton()
     {
-        if (!_adminManager.HasFlag(AdminFlags.Admin) || JobWhitelistsButton.Parent is not { } row)
+        if (!_adminManager.HasFlag(AdminFlags.Admin) || JobWhitelistsButton.Parent?.Parent is not { } root)
             return;
+
+        var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, Align = BoxContainer.AlignMode.Center };
+        root.AddChild(row);
 
         var button = new Button
         {

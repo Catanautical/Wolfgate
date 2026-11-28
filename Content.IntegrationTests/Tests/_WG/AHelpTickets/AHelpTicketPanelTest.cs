@@ -197,6 +197,32 @@ public sealed class AHelpTicketPanelTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A player closes their own ticket; it is marked as closed by them, and a new line opens a new one.</summary>
+    [Test]
+    public async Task PlayerClosesOwnTicket()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var client = pair.Client;
+        var tickets = pair.Server.System<AHelpTicketSystem>();
+        var clientTickets = client.System<AHelpTicketClientSystem>();
+        var clientBwoink = client.System<ClientBwoinkSystem>();
+        var me = client.Session!.UserId;
+
+        await client.WaitPost(() => clientBwoink.Send(me, "I need help", true, false));
+        await WaitFor(pair, () => tickets.GetOpenTicket(me) != null, "the player's ticket to open");
+        var key = tickets.GetOpenTicket(me)!.Key;
+
+        await client.WaitPost(() => clientTickets.CloseOwnTicket());
+        await WaitFor(pair, () => tickets.Tickets.Single(t => t.Key == key).State == AHelpTicketState.ClosedByPlayer,
+            "the ticket to close as closed by the player");
+        Assert.That(tickets.GetOpenTicket(me), Is.Null);
+
+        await client.WaitPost(() => clientBwoink.Send(me, "one more thing", true, false));
+        await WaitFor(pair, () => tickets.GetOpenTicket(me) is { } open && open.Key != key, "a new line to open a new ticket");
+
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>An admin-only note on a player with no ticket opens none, and the macro on it applies to nothing.</summary>
     [Test]
     public async Task AdminOnlyNoteOpensNoTicket()

@@ -14,6 +14,9 @@ public enum AHelpTicketState : byte
     Rejected,
     IcIssue,
     ClosedRoundEnd,
+
+    /// <summary>The player closed it themself.</summary>
+    ClosedByPlayer,
 }
 
 /// <summary>What staff can do to a ticket.</summary>
@@ -75,6 +78,9 @@ public sealed class AHelpTicketInfo
 
     /// <summary>Staff who have this ticket open in their panel now.</summary>
     public List<string> Viewers = new();
+
+    /// <summary>The player has had the last staff reply on screen.</summary>
+    public bool PlayerSeen;
 }
 
 /// <summary>A past ticket, as listed in a player's history or a search.</summary>
@@ -225,11 +231,31 @@ public sealed class AHelpTicketSearchResultsMessage(string text, List<AHelpTicke
     public readonly List<AHelpTicketHistoryEntry> Results = results;
 }
 
-/// <summary>Server to a player: their ticket's number and state.</summary>
+/// <summary>Server to a player: their ticket's number and state, and whether staff have seen their last line.</summary>
 [Serializable, NetSerializable]
-public sealed class AHelpTicketPlayerStatusMessage(int number, AHelpTicketState state, string? handler) : EntityEventArgs
+public sealed class AHelpTicketPlayerStatusMessage(int number, AHelpTicketState state, string? handler, bool staffSeen = false) : EntityEventArgs
 {
     public readonly int Number = number;
     public readonly AHelpTicketState State = state;
     public readonly string? Handler = handler;
+    public readonly bool StaffSeen = staffSeen;
+}
+
+/// <summary>Player to server: the last staff reply in their ahelp has been on their screen.</summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketSeenMessage : EntityEventArgs
+{
+}
+
+/// <summary>Player to server: they close their own open ticket.</summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketPlayerCloseMessage : EntityEventArgs
+{
+}
+
+/// <summary>Staff to server: move the player out of whatever they are stuck in, to the nearest clear floor.</summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketUnstickMessage(NetUserId player) : EntityEventArgs
+{
+    public readonly NetUserId Player = player;
 }

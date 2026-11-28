@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server._WG.ShipAdmin;
+using Content.Server._WG.Unstuck;
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
 using Content.Server.Preferences.Managers;
@@ -12,6 +13,7 @@ using Content.Shared.Clothing;
 using Content.Shared.Database;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
+using Content.Shared.Popups;
 using Content.Shared.Preferences;
 using Content.Shared.Preferences.Loadouts;
 using Content.Shared.Roles.Jobs;
@@ -38,6 +40,8 @@ public sealed partial class AHelpTicketSystem
     [Dependency] private SharedJobSystem _jobs = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
     [Dependency] private WGShipAdminSystem _shipAdmin = default!;
+    [Dependency] private WGUnstuckSystem _unstuck = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
 
 
     /// <summary>How long a ticket waits before the same request for help can go out again.</summary>
@@ -53,6 +57,9 @@ public sealed partial class AHelpTicketSystem
         SubscribeNetworkEvent<AHelpTicketViewMessage>(OnView);
         SubscribeNetworkEvent<AHelpTicketAssistMessage>(OnAssist);
         SubscribeNetworkEvent<AHelpTicketLoadoutMessage>(OnLoadout);
+        SubscribeNetworkEvent<AHelpTicketUnstickMessage>(OnUnstick);
+        SubscribeNetworkEvent<AHelpTicketSeenMessage>(OnPlayerSeen);
+        SubscribeNetworkEvent<AHelpTicketPlayerCloseMessage>(OnPlayerClose);
     }
 
     #region Viewers
@@ -83,6 +90,8 @@ public sealed partial class AHelpTicketSystem
             if (changed is { } changedKey && _tickets.TryGetValue(changedKey, out var ticket))
             {
                 ticket.Info.Viewers = Viewers(changedKey);
+                if (ticket.Info.Viewers.Count > 0)
+                    SetStaffSeen(ticket, true);
                 SendUpdate(ticket);
             }
         }
@@ -91,6 +100,77 @@ public sealed partial class AHelpTicketSystem
     private List<string> Viewers(int key)
     {
         return _viewing.Where(v => v.Value == key).Select(v => v.Key.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    #endregion
+
+    #region Seen and player closing
+
+    /// <summary>Marks whether staff have seen the player's last line, telling the player when it changes.</summary>
+    private void SetStaffSeen(Ticket ticket, bool seen)
+    {
+        if (ticket.StaffSeen == seen)
+            return;
+
+        ticket.StaffSeen = seen;
+        if (IsCurrentFor(ticket))
+            SendPlayerStatus(ticket);
+    }
+
+    /// <summary>The player had the last staff reply on screen; staff see it marked as seen.</summary>
+    private void OnPlayerSeen(AHelpTicketSeenMessage msg, EntitySessionEventArgs args)
+    {
+        var player = args.SenderSession.UserId;
+        var ticket = _open.TryGetValue(player, out var open)
+            ? open
+            : _tickets.Values.Where(t => !t.Retired && t.Info.Player == player).MaxBy(t => t.Info.Key);
+        if (ticket == null || ticket.Info.PlayerSeen)
+            return;
+
+        ticket.Info.PlayerSeen = true;
+        SendUpdate(ticket);
+    }
+
+    /// <summary>The player closes their own open ticket; staff and the player are told it was the player.</summary>
+    private void OnPlayerClose(AHelpTicketPlayerCloseMessage msg, EntitySessionEventArgs args)
+    {
+        var session = args.SenderSession;
+        if (!_open.TryGetValue(session.UserId, out var ticket))
+            return;
+
+        Close(ticket, AHelpTicketState.ClosedByPlayer, session.Name, DateTime.UtcNow);
+        _bwoink.WGAnnounceClosed(session.UserId, session.Name, AHelpTicketState.ClosedByPlayer, ticket.Info.Number);
+        ticket.RowDirty = true;
+        SendUpdate(ticket);
+    }
+
+    #endregion
+
+    #region Unstick
+
+    /// <summary>
+    /// Moves the player to the nearest clear floor the way their own Unstick me does, without its cooldown, and tells
+    /// them and the ticket what happened.
+    /// </summary>
+    private void OnUnstick(AHelpTicketUnstickMessage msg, EntitySessionEventArgs args)
+    {
+        var staff = args.SenderSession;
+        if (!_admins.HasAdminFlag(staff, Content.Shared.Administration.AdminFlags.Admin) || !_bwoink.WGCanAnswer(staff, msg.Player))
+            return;
+
+        if (!_players.TryGetSessionById(msg.Player, out var session) || session.AttachedEntity is not { } body)
+        {
+            _bwoink.WGStaffLine(msg.Player, Loc.GetString("wg-ahelp-unstick-no-body"), playSound: false);
+            return;
+        }
+
+        var moved = _unstuck.TryUnstuck(body, out var result);
+        _popup.PopupEntity(result, body, body, moved ? PopupType.Medium : PopupType.SmallCaution);
+        _adminLog.Add(LogType.Teleport, LogImpact.Medium,
+            $"{ToPrettyString(staff.AttachedEntity):staff} used Unstick on {ToPrettyString(body):player} from the ahelp ticket panel: {(moved ? "moved" : "not moved")}");
+        _bwoink.WGStaffLine(msg.Player, Loc.GetString(moved ? "wg-ahelp-unstick-done" : "wg-ahelp-unstick-failed",
+            ("staff", FormattedMessage.EscapeText(staff.Name)),
+            ("result", FormattedMessage.EscapeText(result))), playSound: false);
     }
 
     #endregion

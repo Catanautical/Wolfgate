@@ -65,7 +65,7 @@ public sealed partial class AHelpTicketsControl : Control
     private readonly Dictionary<int, TimeSpan> _assistUntil = new();
 
     /// <summary>Quick actions that need the player online or in a body, enabled to match.</summary>
-    private readonly List<(Button Button, Func<bool> Usable)> _actionStates = new();
+    private readonly List<(Button Button, Func<bool> Usable, string? Tip)> _actionStates = new();
 
     private TimeSpan _now;
     private TimeSpan _lastActive;
@@ -575,11 +575,13 @@ public sealed partial class AHelpTicketsControl : Control
             chat.Input.PlaceHolder = Loc.GetString(opensNew ? "wg-ahelp-chat-placeholder-closed" : "wg-ahelp-chat-placeholder");
         }
 
-        // Others looking at the same ticket; the staffer's own name is left out.
-        var me = _player.LocalSession?.Name;
-        var others = ticket?.Viewers.Where(v => v != me).ToList() ?? new List<string>();
-        Viewers.Visible = others.Count > 0;
-        Viewers.Text = Loc.GetString("wg-ahelp-tickets-viewers", ("names", string.Join(", ", others)));
+        // Others looking at the same ticket, in the corner of the chat; the staffer's own name is left out.
+        if (SelectedPlayer is { } viewedPlayer && _handler.TryGetChannel(viewedPlayer, out var viewedChat))
+        {
+            var me = _player.LocalSession?.Name;
+            viewedChat.SetViewers(ticket?.Viewers.Where(v => v != me).ToList() ?? new List<string>());
+            viewedChat.SetSeen(ticket?.PlayerSeen ?? false);
+        }
 
         UpdateCard();
         ReportView();
@@ -627,11 +629,11 @@ public sealed partial class AHelpTicketsControl : Control
     /// <summary>Greys out the quick actions that can't do anything with the player offline or out of a body.</summary>
     private void UpdateActionStates()
     {
-        foreach (var (button, usable) in _actionStates)
+        foreach (var (button, usable, tip) in _actionStates)
         {
             var can = usable();
             button.Disabled = !can;
-            button.ToolTip = can ? null : Loc.GetString("wg-ahelp-action-unavailable");
+            button.ToolTip = can ? tip : Loc.GetString("wg-ahelp-action-unavailable");
         }
     }
 
@@ -667,13 +669,30 @@ public sealed partial class AHelpTicketsControl : Control
                 ToolTip = Loc.GetString("wg-ahelp-action-loadout-tooltip"),
                 StyleClasses = { "OpenBoth" },
                 HorizontalExpand = true,
+                ClipText = true,
             };
             loadout.OnPressed += _ => OpenLoadout();
             Actions.AddChild(loadout);
-            _actionStates.Add((loadout, () => Info() is { Connected: true, NetEntity: not null }));
+            _actionStates.Add((loadout, () => Info() is { Connected: true, NetEntity: not null }, loadout.ToolTip));
+
+            var unstick = new Button
+            {
+                Text = Loc.GetString("wg-ahelp-action-unstick"),
+                ToolTip = Loc.GetString("wg-ahelp-action-unstick-tooltip"),
+                StyleClasses = { "OpenBoth" },
+                HorizontalExpand = true,
+                ClipText = true,
+            };
+            unstick.OnPressed += _ =>
+            {
+                if (AdminUIHelpers.TryConfirm(unstick, _confirmations) && SelectedPlayer is { } stuck)
+                    _tickets.Unstick(stuck);
+            };
+            Actions.AddChild(unstick);
+            _actionStates.Add((unstick, () => Info() is { Connected: true, NetEntity: not null }, unstick.ToolTip));
         }
 
-        var history = new Button { Text = Loc.GetString("wg-ahelp-history-title"), StyleClasses = { "OpenBoth" }, HorizontalExpand = true };
+        var history = new Button { Text = Loc.GetString("wg-ahelp-history-title"), StyleClasses = { "OpenBoth" }, HorizontalExpand = true, ClipText = true };
         history.OnPressed += _ =>
         {
             if (SelectedPlayer is { } selected)
@@ -688,7 +707,7 @@ public sealed partial class AHelpTicketsControl : Control
         if (!_admin.CanCommand(command))
             return;
 
-        var button = new Button { Text = Loc.GetString(name), StyleClasses = { "OpenBoth" }, HorizontalExpand = true };
+        var button = new Button { Text = Loc.GetString(name), StyleClasses = { "OpenBoth" }, HorizontalExpand = true, ClipText = true };
         button.OnPressed += _ =>
         {
             if (confirm && !AdminUIHelpers.TryConfirm(button, _confirmations))
@@ -699,7 +718,7 @@ public sealed partial class AHelpTicketsControl : Control
         };
         Actions.AddChild(button);
         if (usable != null)
-            _actionStates.Add((button, usable));
+            _actionStates.Add((button, usable, null));
     }
 
     /// <summary>A button per ship the player owns, each opening it in Shipmaster.</summary>

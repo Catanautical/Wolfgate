@@ -27,8 +27,13 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
   the one way to the player (no teleports); actions that need the player online or in a body grey out without one.
 - A line sent while a closed ticket is shown opens a new ticket, and the panel moves to it.
 - An admin-only note on a player with no ticket this round opens none.
-- Who has a ticket open is tracked per staffer (`AHelpTicketViewMessage`) and shown in the column and the list. A
-  staffer with no mouse or typing in the panel for 5 minutes stops counting.
+- Who has a ticket open is tracked per staffer (`AHelpTicketViewMessage`) and shown as "Viewing" in the chat's
+  bottom-left corner and in the list. A staffer with no mouse or typing in the panel for 5 minutes stops counting.
+- Seen marks: under the last line on the reader's side, "Seen" or "Not seen yet". Staff see whether the player has had
+  the last staff reply on screen (`AHelpTicketSeenMessage`); the player sees whether a staffer has had the ticket open
+  since their last line.
+- Unstick (Admin flag) runs the player's own Unstick me (`WGUnstuckSystem.TryUnstuck`) without its cooldown; the
+  player gets its popup and the ticket a staff line.
 - Macros are canned replies that can also change the ticket or run a command. Hosts and Owners own the list:
   `Resources/Prototypes/_WG/AHelpTickets/macros.yml` and `Resources/Locale/en-US/_WG/AHelpTickets/macros.ftl`.
 - Unclaimed tickets past `wg.ahelp.stale_minutes` (5) turn orange and bwoink staff again.
@@ -36,7 +41,9 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
 
 Players get the ticket window (`WGPlayerAHelpUIHandler`): with nothing open it is a form (kind of issue, what happened,
 Submit); once filed, or once staff write first, it is the conversation as bubbles with the ticket's number and state
-on top, Export .txt, and New ticket once the ticket is closed. It is centred only the first time it opens.
+on top, Export .txt, Close ticket while one is open, and New ticket once it is closed. A ticket the player closes is
+marked Closed by the player (`ClosedByPlayer`), and staff are told it was them. The window is centred only the first
+time it opens.
 
 Entry points: `AHelpTicketSystem` (server; fed by `BwoinkSystem.WGTicketLine`), `AHelpTicketClientSystem` and
 `WGTicketAHelpUIHandler` (client), the messages in `AHelpTicketMessages.cs`.
@@ -106,6 +113,7 @@ Entry points: `AHelpTicketSystem` (server; fed by `BwoinkSystem.WGTicketLine`), 
 - [`Content.Client/Administration/UI/CustomControls/PlayerListControl.xaml.cs`](../../../Content.Client/Administration/UI/CustomControls/PlayerListControl.xaml.cs)
   - keep the selection on the refreshed record, so its body and name are current
   - a closed or popped-out list stops listening, or it kept sorting forever
+- [`Content.Client/Administration/UI/PlayerPanel/PlayerPanel.xaml`](../../../Content.Client/Administration/UI/PlayerPanel/PlayerPanel.xaml): Margin and SeparationOverride on this BoxContainer keep the text off the window edge
 - [`Content.Client/Administration/UI/PlayerPanel/PlayerPanel.xaml.cs`](../../../Content.Client/Administration/UI/PlayerPanel/PlayerPanel.xaml.cs): Provide loadout, as on the ticket panel
 - [`Content.Client/UserInterface/Systems/Bwoink/AHelpUIController.cs`](../../../Content.Client/UserInterface/Systems/Bwoink/AHelpUIController.cs)
   - systems are rebuilt on reconnect, so a window built on the old ones goes with them

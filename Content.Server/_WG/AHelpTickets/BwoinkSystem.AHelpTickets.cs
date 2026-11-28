@@ -93,10 +93,11 @@ public sealed partial class BwoinkSystem
         _claimedAHelps.Remove(channel);
 
         var category = GetAHelpCategory(channel);
-        var staffText = Loc.GetString("wg-ahelp-ticket-closed-staff",
+        // A player closing their own ticket reads differently from staff closing it.
+        var staffText = Loc.GetString(state == AHelpTicketState.ClosedByPlayer ? "wg-ahelp-ticket-closed-by-player-staff" : "wg-ahelp-ticket-closed-staff",
             ("staff", FormattedMessage.EscapeText(staffName)),
             ("number", number),
-            ("state", state.ToString()));
+            ("state", Loc.GetString($"wg-ahelp-tickets-state-{state}")));
         var staffMsg = new BwoinkTextMessage(channel, SystemUserId, $"{CategoryTag(category)} {staffText}", playSound: false, category: category, wgSystem: true);
         var admins = GetTargetAdmins(category);
         foreach (var admin in admins)
@@ -108,6 +109,7 @@ public sealed partial class BwoinkSystem
         {
             AHelpTicketState.Rejected => "wg-ahelp-ticket-closed-player-rejected",
             AHelpTicketState.IcIssue => "wg-ahelp-ticket-closed-player-ic",
+            AHelpTicketState.ClosedByPlayer => "wg-ahelp-ticket-closed-player-self",
             _ => "wg-bwoink-resolved-player",
         });
         var playerMsg = new BwoinkTextMessage(channel, SystemUserId, playerText, playSound: false, wgSystem: true);

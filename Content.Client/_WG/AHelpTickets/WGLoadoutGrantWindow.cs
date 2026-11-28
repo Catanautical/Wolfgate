@@ -14,7 +14,7 @@ namespace Content.Client._WG.AHelpTickets;
 public sealed class WGLoadoutGrantWindow : DefaultWindow
 {
     private readonly string _player;
-    private readonly RichTextLabel _text = new();
+    private readonly RichTextLabel _text = new() { MinHeight = 48, VerticalExpand = true };
     private readonly Button _free;
     private readonly Button _charge;
 
@@ -26,15 +26,17 @@ public sealed class WGLoadoutGrantWindow : DefaultWindow
     {
         _player = player;
         Title = Loc.GetString("wg-ahelp-loadout-title");
-        MinSize = new Vector2(380, 130);
+        // A fixed size, so the window doesn't jump when the price comes back and its text changes.
+        SetSize = new Vector2(440, 150);
+        Resizable = false;
 
         var box = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 8 };
         box.AddChild(_text);
 
         var buttons = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
-        _free = new Button { Text = Loc.GetString("wg-ahelp-loadout-free"), HorizontalExpand = true, Disabled = true };
-        _charge = new Button { Text = Loc.GetString("wg-ahelp-loadout-charge", ("price", -1)), HorizontalExpand = true, Disabled = true };
-        var cancel = new Button { Text = Loc.GetString("wg-ahelp-loadout-cancel"), HorizontalExpand = true };
+        _free = new Button { Text = Loc.GetString("wg-ahelp-loadout-free"), HorizontalExpand = true, ClipText = true, Disabled = true };
+        _charge = new Button { Text = Loc.GetString("wg-ahelp-loadout-charge", ("price", -1)), HorizontalExpand = true, ClipText = true, Disabled = true };
+        var cancel = new Button { Text = Loc.GetString("wg-ahelp-loadout-cancel"), HorizontalExpand = true, ClipText = true };
         _free.OnPressed += _ => Choose(false);
         _charge.OnPressed += _ => Choose(true);
         cancel.OnPressed += _ => Close();

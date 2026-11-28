@@ -32,6 +32,15 @@ public sealed class WGAHelpChatPanel : BoxContainer
     private readonly ScrollContainer _scroll;
     private readonly BoxContainer _lines;
     private readonly Label _typing;
+    private readonly Label _viewers;
+    private readonly PanelContainer _viewersBox;
+    private readonly Label _seenLabel;
+
+    /// <summary>The side of the last player or staff bubble, which the seen mark follows.</summary>
+    private WGChatBubbleSide? _lastSide;
+
+    /// <summary>A line from the other side came in that the viewer hasn't been shown yet.</summary>
+    private bool _otherUnseen;
     private readonly List<string> _transcript = new();
     private readonly Dictionary<string, TimeSpan> _typingLeft = new();
 
@@ -48,6 +57,9 @@ public sealed class WGAHelpChatPanel : BoxContainer
     public LineEdit Input { get; }
 
     public event Action<string>? InputTextChanged;
+
+    /// <summary>The viewer has had a line from the other side on screen; the player's window tells staff.</summary>
+    public event Action? OtherSideSeen;
 
     /// <param name="channel">The player whose ahelp this is.</param>
     /// <param name="viewer">Who is reading it.</param>
@@ -72,11 +84,33 @@ public sealed class WGAHelpChatPanel : BoxContainer
         };
         _scroll = new ScrollContainer { VerticalExpand = true, HScrollEnabled = false, ReserveScrollbarSpace = true };
         _scroll.AddChild(_lines);
+        _seenLabel = new Label { StyleClasses = { "LabelSubText" }, HorizontalAlignment = HAlignment.Right, Margin = new Thickness(0, -4, 4, 0) };
+
+        // Who else is reading, floated in the chat's bottom-left corner over the bubbles.
+        _viewers = new Label { StyleClasses = { "LabelSubText" } };
+        _viewersBox = new PanelContainer
+        {
+            HorizontalAlignment = HAlignment.Left,
+            VerticalAlignment = VAlignment.Bottom,
+            Margin = new Thickness(6),
+            Visible = false,
+            MouseFilter = MouseFilterMode.Ignore,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#101015dd"),
+                ContentMarginLeftOverride = 6,
+                ContentMarginRightOverride = 6,
+                ContentMarginTopOverride = 2,
+                ContentMarginBottomOverride = 2,
+            },
+            Children = { _viewers },
+        };
+
         AddChild(new PanelContainer
         {
             VerticalExpand = true,
             PanelOverride = new StyleBoxFlat { BackgroundColor = Color.FromHex("#1b1b22") },
-            Children = { _scroll },
+            Children = { _scroll, _viewersBox },
         });
 
         _typing = new Label { StyleClasses = { "LabelSubText" }, Text = " " };
@@ -103,6 +137,11 @@ public sealed class WGAHelpChatPanel : BoxContainer
 
         Unread = 0;
         _stickFrames = 2;
+        if (_otherUnseen)
+        {
+            _otherUnseen = false;
+            OtherSideSeen?.Invoke();
+        }
     }
 
     protected override void EnteredTree()
@@ -172,12 +211,39 @@ public sealed class WGAHelpChatPanel : BoxContainer
         };
 
         var atBottom = _scroll.GetScrollValue().Y >= _lines.Size.Y - _scroll.Size.Y - 8;
+        _seenLabel.Orphan();
         _lines.AddChild(new WGChatBubbleRow(side, bubble));
+        if (!notice)
+            _lastSide = side;
+
+        // The seen mark sits under the viewer's own side's last line, as long as nothing came back after it.
+        if (_lastSide == WGChatBubbleSide.Right)
+            _lines.AddChild(_seenLabel);
+
+        if (!notice && side == WGChatBubbleSide.Left)
+        {
+            _otherUnseen = true;
+            if (VisibleInTree)
+                MarkSeen();
+        }
         if (atBottom || own || fromPlayer == _viewerIsPlayer)
             _stickFrames = 2;
 
         var plain = FormattedMessage.RemoveMarkupPermissive(message.Text);
         _transcript.Add($"[{message.SentAt:yyyy-MM-dd HH:mm:ss}] {plain}");
+    }
+
+    /// <summary>Whether the other side has seen the viewer's side's last line.</summary>
+    public void SetSeen(bool seen)
+    {
+        _seenLabel.Text = Loc.GetString(seen ? "wg-ahelp-chat-seen" : "wg-ahelp-chat-unseen");
+    }
+
+    /// <summary>Shows who else is reading this chat, in its bottom-left corner; nobody hides it.</summary>
+    public void SetViewers(IReadOnlyList<string> names)
+    {
+        _viewersBox.Visible = names.Count > 0;
+        _viewers.Text = Loc.GetString("wg-ahelp-chat-viewing", ("names", string.Join(", ", names)));
     }
 
     /// <summary>Every line so far as plain text, oldest first.</summary>

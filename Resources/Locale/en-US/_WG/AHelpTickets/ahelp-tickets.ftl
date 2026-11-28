@@ -7,6 +7,14 @@ wg-ahelp-ticket-closed-staff = [color=#7fd48a]{ $staff } closed { $number ->
 wg-ahelp-ticket-closed-player-rejected = Staff have closed your ahelp: it isn't something staff can act on. If you think that's wrong, send another message with more detail.
 wg-ahelp-ticket-closed-player-ic = Staff have closed your ahelp as an in-character matter. Sort it out in character; send another message if anything breaks the rules.
 wg-ahelp-ticket-round-end-closer = Round end
+wg-ahelp-ticket-closed-by-player-staff = [color=#7fd48a]{ $staff } closed their own { $number ->
+    [0] ticket
+   *[other] ticket #{ $number }
+}.[/color]
+wg-ahelp-ticket-closed-player-self = You closed your ahelp ticket. Send another message if you need staff again.
+wg-ahelp-unstick-no-body = [color=#ffb347]Can't unstick: the player isn't in a body.[/color]
+wg-ahelp-unstick-done = [color=#7fd48a]{ $staff } unstuck the player: { $result }[/color]
+wg-ahelp-unstick-failed = [color=#ffb347]{ $staff } tried to unstick the player: { $result }[/color]
 wg-ahelp-ticket-stale = [color=#ffb347]{ $number ->
     [0] This ticket
    *[other] Ticket #{ $number }
@@ -66,6 +74,7 @@ wg-ahelp-tickets-state-Resolved = Resolved
 wg-ahelp-tickets-state-Rejected = Rejected
 wg-ahelp-tickets-state-IcIssue = IC issue
 wg-ahelp-tickets-state-ClosedRoundEnd = Closed at round end
+wg-ahelp-tickets-state-ClosedByPlayer = Closed by the player
 wg-ahelp-tickets-header = { $character } ({ $username }) · { $state }{ $assignee ->
     [none] {""}
    *[other] {" "}· { $assignee }
@@ -79,16 +88,19 @@ wg-ahelp-tickets-claim-tooltip = Takes the ticket. The player sees that you are 
 wg-ahelp-tickets-unclaim-tooltip = Puts the ticket back as unclaimed. The player sees it is waiting for staff again.
 wg-ahelp-tickets-reopen-tooltip = Opens the closed ticket again and claims it. The player sees that you are on it.
 wg-ahelp-tickets-close-tooltip = Closes the ticket. The player is told: "{ $message }"
-wg-ahelp-tickets-assist = Request assistance
+wg-ahelp-tickets-assist = Assistance
 wg-ahelp-tickets-assist-tooltip = Pings the other staff online with a sound and a chat link to this ticket.
 wg-ahelp-tickets-export = Export .txt
 wg-ahelp-tickets-export-tooltip = Saves this conversation to a text file.
-wg-ahelp-tickets-viewers = Also looking: { $names }
+wg-ahelp-tickets-viewers = Viewing: { $names }
 wg-ahelp-tickets-ship-tooltip = Open this ship in Shipmaster
 wg-ahelp-export-header = Ticket #{ $number } · round { $round } · { $character } ({ $username }) · { $state }
 wg-ahelp-assist-link = [Open ticket]
 wg-ahelp-chat-placeholder = Type a message and press Enter
 wg-ahelp-chat-send = Send
+wg-ahelp-chat-seen = Seen
+wg-ahelp-chat-unseen = Not seen yet
+wg-ahelp-chat-viewing = Viewing: { $names }
 wg-ahelp-tickets-filtered = No tickets match these filters.
 wg-ahelp-tickets-link-gone = That ticket isn't in this round any more. Find it with Ticket history or the search box.
 wg-ahelp-tickets-row-assignee = Claimed by { $name }
@@ -134,6 +146,8 @@ wg-ahelp-action-logs = Logs
 wg-ahelp-action-investigate = Investigate
 wg-ahelp-action-player-panel = Player panel
 wg-ahelp-action-loadout = Provide loadout
+wg-ahelp-action-unstick = Unstick
+wg-ahelp-action-unstick-tooltip = Moves the player out of whatever they're stuck in, to the nearest clear floor, as their own Unstick me does but without its cooldown. Click twice.
 wg-ahelp-action-loadout-tooltip = Gives the player their job loadout again, free or charged to their bank.
 
 ## Provide loadout
@@ -174,6 +188,9 @@ wg-ahelp-player-form-message = What happened? Who, where and when helps staff mo
 wg-ahelp-player-form-submit = Submit ticket
 wg-ahelp-player-closed = This ticket is closed. Write again to open a new one, or press New ticket.
 wg-ahelp-player-new-ticket = New ticket
+wg-ahelp-player-close = Close ticket
+wg-ahelp-player-close-confirm = Click again to close
+wg-ahelp-player-close-tooltip = Close this ticket once your issue is sorted. Staff see that you closed it yourself.
 wg-ahelp-player-new-ticket-open = Your ticket is still open. Write in it to add to it.
 wg-ahelp-player-export-header = Ticket #{ $number }
 wg-ahelp-player-status = Ticket { $number ->
@@ -181,6 +198,7 @@ wg-ahelp-player-status = Ticket { $number ->
    *[other] #{ $number }
 }: { $state ->
     [Open] waiting for staff
+    [ClosedByPlayer] you closed it
     [Claimed] { $handler ->
         [none] staff are on it
        *[other] { $handler } is on it

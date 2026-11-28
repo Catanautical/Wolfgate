@@ -170,6 +170,9 @@ public sealed partial class AHelpTicketSystem : EntitySystem
             case AHelpLineSource.Player:
                 info.LastPlayerMessage = now;
                 ticket.LastReminder = now;
+
+                // Seen at once if a staffer has the ticket open; otherwise when one opens it.
+                SetStaffSeen(ticket, info.Viewers.Count > 0);
                 if (ticket.PlayerText.Count < PlayerTextLimit)
                     ticket.PlayerText.Add(text);
                 break;
@@ -182,6 +185,7 @@ public sealed partial class AHelpTicketSystem : EntitySystem
 
                 info.FirstReply ??= now;
                 ticket.Row.FirstReplyAt ??= now;
+                info.PlayerSeen = false;
                 if (info.State == AHelpTicketState.Open)
                     Claim(ticket, source == AHelpLineSource.Staff ? sender : null, senderName, now);
                 break;
@@ -677,7 +681,7 @@ public sealed partial class AHelpTicketSystem : EntitySystem
         if (!_players.TryGetSessionById(ticket.Info.Player, out var session) || session.Status != SessionStatus.InGame)
             return;
 
-        RaiseNetworkEvent(new AHelpTicketPlayerStatusMessage(ticket.Info.Number, ticket.Info.State, ticket.Info.AssigneeName), session);
+        RaiseNetworkEvent(new AHelpTicketPlayerStatusMessage(ticket.Info.Number, ticket.Info.State, ticket.Info.AssigneeName, ticket.StaffSeen), session);
     }
 
     /// <summary>Whether this is the ticket the player sees: their open one, or their newest when none is open.</summary>
@@ -717,6 +721,9 @@ public sealed partial class AHelpTicketSystem : EntitySystem
 
         public bool RowDirty;
         public DateTime LastReminder;
+
+        /// <summary>A staffer has had the player's last line on screen.</summary>
+        public bool StaffSeen;
 
         /// <summary>From a round that has ended; kept only until it is written.</summary>
         public bool Retired;
