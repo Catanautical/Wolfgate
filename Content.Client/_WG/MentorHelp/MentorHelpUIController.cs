@@ -67,6 +67,7 @@ public sealed class MentorHelpUIController : UIController,
         system.QueueAlert -= OnQueueAlert;
         system.Notice -= OnNotice;
         _help = null;
+        _lastNotice = null;
         _window?.Close();
     }
 
@@ -155,7 +156,12 @@ public sealed class MentorHelpUIController : UIController,
         if (_window == null)
         {
             _window = new MentorHelpWindow();
-            _window.OnClose += () => _window = null;
+            _window.OnClose += () =>
+            {
+                // A notice belongs to the moment it came; it isn't shown again in a later window.
+                _window = null;
+                _lastNotice = null;
+            };
             _window.OpenPressed += (text, topic, secret) => _help?.Open(text, topic, secret);
             _window.PostPressed += (ticket, text) => _help?.Post(ticket, text);
             _window.ActionPressed += (ticket, action, note, target) => _help?.Act(ticket, action, note, target);

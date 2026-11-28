@@ -648,6 +648,7 @@ public sealed class WGMentorHelpSystem : EntitySystem
 
         ticket.Closed = true;
         ticket.CloseReason = reason;
+        ticket.Typing.Clear();
         ticket.ClosedTime = _timing.RealTime;
         ticket.ClosedAt = DateTime.UtcNow;
         Update(ticket);
@@ -858,7 +859,7 @@ public sealed class WGMentorHelpSystem : EntitySystem
             Secret = ticket.Secret,
             Newbie = ticket.Newbie,
             FromAhelp = ticket.FromAhelp,
-            Crew = asker != null && SameGrid(asker, receiver),
+            Crew = !mine && asker != null && SameGrid(asker, receiver),
             OpenedAt = ticket.OpenedAt,
             ClaimedBy = mine && ticket.Claimer != null ? Loc.GetString("wg-mhelp-sender-mentor") : ticket.ClaimerName,
             ClaimedByMe = ticket.Claimer == receiver.UserId,

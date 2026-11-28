@@ -128,3 +128,6 @@ wg-mhelp-ahelp-send-nothing = { $player } hasn't written anything in their ahelp
 wg-mhelp-ahelp-send-failed = { $player }'s last ahelp message is empty or too long for Mentor Help.
 wg-mhelp-ahelp-send-muted = { $player } is locked out of Mentor Help, so their ahelp stays with Staff.
 wg-mhelp-ahelp-send-done = { $player }'s ahelp went to Mentor Help.
+wg-mhelp-canned-none = No canned answers yet.
+wg-mhelp-ask-another = Ask something else
+wg-mhelp-pick-hint = Pick a question on the left to read and answer it.

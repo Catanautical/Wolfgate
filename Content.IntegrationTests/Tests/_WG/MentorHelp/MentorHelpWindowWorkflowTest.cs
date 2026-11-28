@@ -69,7 +69,7 @@ public sealed class MentorHelpWindowWorkflowTest
         await Step(pair, window, "Player: the empty window", () => { });
         await client.WaitPost(() =>
         {
-            LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-question-placeholder")).Text = "How do I dock my ship?";
+            LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-question-placeholder"))!.Text = "How do I dock my ship?";
             Click(ButtonNamed(window, loc.GetString("wg-mhelp-send")));
         });
         await pair.RunTicksSync(10);
@@ -89,6 +89,7 @@ public sealed class MentorHelpWindowWorkflowTest
             var line = LabelsWithText(window, "pick a port").FirstOrDefault();
             Check(line != null && line.Height > 1, "the Mentor's reply is shown with real height in the asker's window");
             Check(ButtonNamed(window, loc.GetString("wg-mhelp-reply"), required: false) != null, "the asker's send button says Reply");
+            Check(!LabelsWithText(window, loc.GetString("wg-mhelp-from-ahelp")).Any(), "no notice left over from before this question");
         });
 
         await server.WaitPost(() => Assert.That(help.Resolve(mentor, ticket.Id)));
@@ -142,7 +143,23 @@ public sealed class MentorHelpWindowWorkflowTest
         {
             Check(ButtonNamed(window, loc.GetString("wg-mhelp-claim"), required: false) != null, "Claim is offered");
             Check(ButtonNamed(window, loc.GetString("wg-mhelp-reply"), required: false) != null, "the mentor's send button says Reply");
-            Check(Find<OptionButton>(window).Any(o => o.VisibleInTree && o.Filterable), "the canned answers list is searchable");
+            Check(LabelsWithText(window, loc.GetString("wg-mhelp-canned-none")).Any(), "an empty canned list says there are none");
+        });
+
+        // A Senior Mentor adds a canned answer; it shows in a searchable list and Insert puts it in the reply.
+        await Run(pair, () => server.System<WGMentorHelpCannedSystem>().SaveAsync(me,
+            new MentorCannedAnswer { Title = "Selling ore", Text = "Trade stations buy ore at their ore console." }));
+        await pair.RunTicksSync(10);
+        await Step(pair, window, "Mentor: with a canned answer", () =>
+        {
+            Check(Find<OptionButton>(window).Any(o => o.VisibleInTree && o.Filterable && o.ItemCount == 1), "the canned answers list is searchable");
+        });
+        await client.WaitPost(() => Click(ButtonNamed(window, loc.GetString("wg-mhelp-canned-insert"))));
+        await client.WaitAssertion(() =>
+        {
+            var reply = LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-reply-placeholder"))!;
+            Check(reply.Text.Contains("ore console"), "Insert puts the canned answer in the reply box");
+            reply.Text = string.Empty;
         });
 
         await client.WaitPost(() => Click(ButtonNamed(window, loc.GetString("wg-mhelp-claim"))));
@@ -150,7 +167,7 @@ public sealed class MentorHelpWindowWorkflowTest
         await server.WaitAssertion(() => Assert.That(theirs.Claimer, Is.EqualTo(me.UserId), "Claim didn't claim it."));
         await client.WaitPost(() =>
         {
-            LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-reply-placeholder")).Text = "Any trade station buys ore.";
+            LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-reply-placeholder"))!.Text = "Any trade station buys ore.";
             Click(ButtonNamed(window, loc.GetString("wg-mhelp-reply")));
         });
         await pair.RunTicksSync(10);
@@ -178,10 +195,17 @@ public sealed class MentorHelpWindowWorkflowTest
         await server.WaitAssertion(() => Assert.That(theirs.Closed, Is.False, "The mentor's reopen didn't reopen it."));
 
         // A mentor's own question is listed, but not answerable by them.
+        await client.WaitPost(() => SelectTab(window, loc.GetString("wg-mhelp-window-title")));
+        await Step(pair, window, "Mentor: their Ask tab beside the question they closed", () =>
+        {
+            Check(LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-question-placeholder"), required: false) == null,
+                "the new-question form waits behind a button while a closed question shows");
+        });
+        await client.WaitPost(() => Click(ButtonNamed(window, loc.GetString("wg-mhelp-ask-another"))));
+        await pair.RunTicksSync(3);
         await client.WaitPost(() =>
         {
-            SelectTab(window, loc.GetString("wg-mhelp-window-title"));
-            LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-question-placeholder")).Text = "How do refits work?";
+            LineEditWithPlaceholder(window, loc.GetString("wg-mhelp-question-placeholder"))!.Text = "How do refits work?";
             Click(ButtonNamed(window, loc.GetString("wg-mhelp-send")));
         });
         await pair.RunTicksSync(10);
@@ -310,6 +334,13 @@ public sealed class MentorHelpWindowWorkflowTest
             {
                 yield return $"{Describe(control)} is squeezed to {button.Width:0} px";
             }
+
+            // A plain label doesn't wrap: wider text than its box is cut off, unless it clips on purpose.
+            if (control is Label { ClipText: false } label && label.Parent is not Button && label.Text is { Length: > 0 }
+                && label.DesiredSize.X > label.Width + 1)
+            {
+                yield return $"{Describe(control)} is cut off at {label.Width:0} px";
+            }
         }
     }
 
@@ -371,11 +402,13 @@ public sealed class MentorHelpWindowWorkflowTest
         return found;
     }
 
-    private static LineEdit LineEditWithPlaceholder(Control root, string placeholder)
+    private static LineEdit? LineEditWithPlaceholder(Control root, string placeholder, bool required = true)
     {
         var found = Find<LineEdit>(root).FirstOrDefault(e => e.VisibleInTree && e.PlaceHolder == placeholder);
-        Assert.That(found, Is.Not.Null, $"No visible text box \"{placeholder}\".");
-        return found!;
+        if (required)
+            Assert.That(found, Is.Not.Null, $"No visible text box \"{placeholder}\".");
+
+        return found;
     }
 
     /// <summary>Visible labels and rich text labels showing the text.</summary>

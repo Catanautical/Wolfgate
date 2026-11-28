@@ -80,6 +80,8 @@ public sealed partial class MentorHelpWindow : DefaultWindow
 
     // The player's side.
     private readonly BoxContainer _form = Column();
+    private readonly Button _newQuestion = new();
+    private bool _askAnother;
     private readonly WGShipAdminDropdown _topic = new() { HorizontalExpand = true };
     private readonly CheckBox _secret = new();
     private readonly LineEdit _question = new() { HorizontalExpand = true };
@@ -92,6 +94,7 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     private readonly LineEdit _ownReply = new() { HorizontalExpand = true };
     private readonly WrapContainer _ownActions = Wrap();
     private readonly ConfirmButton _end = new();
+    private readonly Button _ownStaff = new();
     private readonly BoxContainer _rateBox = Column();
     private readonly LineEdit _rateComment = new() { HorizontalExpand = true };
     private readonly BoxContainer _reopenBox = Row();
@@ -111,6 +114,8 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     private readonly LineEdit _guideSearch = new() { HorizontalExpand = true };
     private readonly WrapContainer _guideResults = Wrap();
     private readonly WGShipAdminDropdown _cannedPick = new() { HorizontalExpand = true, MinWidth = 160 };
+    private readonly Button _cannedInsert = new();
+    private readonly Label _cannedNone = new() { HorizontalExpand = true, FontColorOverride = Color.Gray };
     private readonly Button _cannedEdit = new();
     private readonly BoxContainer _cannedEditor = Column();
     private readonly LineEdit _cannedTitle = new() { HorizontalExpand = true };
@@ -127,7 +132,8 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     private string? _queueKey;
     private readonly RichTextLabel _ticketHeader = new();
     private readonly BoxContainer _ticketLines = Column();
-    private readonly Label _mineNote = new() { FontColorOverride = Color.Gray };
+    private readonly RichTextLabel _mineNote = new();
+    private readonly RichTextLabel _pickHint = new();
     private readonly WrapContainer _ticketActions = Wrap();
     private readonly WrapContainer _visitActions = Wrap();
     private string? _actionsKey;
@@ -184,9 +190,15 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     public void SetQuestion(string text)
     {
         if (_state.Own is { Status: not MentorTicketStatus.Closed })
+        {
             _ownReply.Text = text;
+        }
         else
+        {
             _question.Text = text;
+            _askAnother = true;
+            UpdateOwn();
+        }
 
         _tabs.CurrentTab = AskTab;
     }
@@ -199,6 +211,10 @@ public sealed partial class MentorHelpWindow : DefaultWindow
 
     public void SetState(MentorHelpWindowState state)
     {
+        // A notice about an earlier question goes once a new one is asked.
+        if (state.Own != null && state.Own.Id != _state.Own?.Id)
+            _notice.Text = string.Empty;
+
         _state = state;
         _onDuty.Text = Loc.GetString("wg-mhelp-on-duty", ("count", state.MentorsOnDuty));
 
@@ -260,6 +276,15 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         _form.AddChild(_noneOnDuty);
         page.AddChild(_form);
 
+        _newQuestion.Text = Loc.GetString("wg-mhelp-ask-another");
+        _newQuestion.HorizontalAlignment = HAlignment.Left;
+        _newQuestion.OnPressed += _ =>
+        {
+            _askAnother = true;
+            UpdateOwn();
+        };
+        page.AddChild(_newQuestion);
+
         // The open or just-closed ticket; its conversation takes the rest of the page.
         _ownBox.VerticalExpand = true;
         _ownBox.AddChild(_ownStatus);
@@ -283,6 +308,9 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         _report.ResetTime = ConfirmTime;
         _report.OnPressed += _ => PlayerActionPressed?.Invoke(MentorHelpPlayerAction.Report, false, null);
         _ownActions.AddChild(_report);
+        _ownStaff.Text = Loc.GetString("wg-mhelp-ask-staff");
+        _ownStaff.OnPressed += _ => AskStaffPressed?.Invoke();
+        _ownActions.AddChild(_ownStaff);
         _ownBox.AddChild(_ownActions);
 
         var rateRow = Row();
@@ -362,6 +390,8 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         conversation.VerticalExpand = true;
         conversation.MinHeight = 120;
         conversation.SizeFlagsStretchRatio = 1.4f;
+        _pickHint.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("wg-mhelp-pick-hint")), Color.Gray);
+        conversation.AddChild(_pickHint);
         conversation.AddChild(_ticketHeader);
         conversation.AddChild(Scroll(_ticketLines));
         detailSplit.AddChild(conversation);
@@ -375,7 +405,7 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         detailSplit.AddChild(lower);
 
         detail.AddChild(_mineNote);
-        _mineNote.Text = Loc.GetString("wg-mhelp-mine-note");
+        _mineNote.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("wg-mhelp-mine-note")), Color.Gray);
 
         // The reply box sits right under the conversation it answers.
         _ticketReply.PlaceHolder = Loc.GetString("wg-mhelp-reply-placeholder");
@@ -429,7 +459,11 @@ public sealed partial class MentorHelpWindow : DefaultWindow
             FillCannedEditor();
         };
         cannedRow.AddChild(_cannedPick);
-        cannedRow.AddChild(Button("wg-mhelp-canned-insert", InsertCanned));
+        cannedRow.AddChild(_cannedNone);
+        _cannedNone.Text = Loc.GetString("wg-mhelp-canned-none");
+        _cannedInsert.Text = Loc.GetString("wg-mhelp-canned-insert");
+        _cannedInsert.OnPressed += _ => InsertCanned();
+        cannedRow.AddChild(_cannedInsert);
         _cannedEdit.Text = Loc.GetString("wg-mhelp-canned-edit");
         _cannedEdit.ToggleMode = true;
         _cannedEdit.OnToggled += args =>
@@ -483,7 +517,12 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         var own = _state.Own;
         var open = own is { Status: not MentorTicketStatus.Closed };
 
-        _form.Visible = !open;
+        // Beside a closed question the form waits behind a button, so the rating and Reopen come first.
+        if (own == null || open)
+            _askAnother = false;
+
+        _form.Visible = own == null || !open && _askAnother;
+        _newQuestion.Visible = own != null && !open && !_askAnother;
         _noneOnDuty.Visible = _state.MentorsOnDuty == 0;
         _ownBox.Visible = own != null;
         if (own == null)
@@ -506,7 +545,9 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         _rateBox.Visible = !open && own.Answered && !own.Rated;
 
         _report.Visible = own.Answered && !own.Reported;
-        _ownActions.Visible = _end.Visible || _report.Visible;
+        // Waiting with nobody on duty: the way to Staff stays in reach, not only in the form above.
+        _ownStaff.Visible = own.Status == MentorTicketStatus.Waiting && _state.MentorsOnDuty == 0;
+        _ownActions.Visible = _end.Visible || _report.Visible || _ownStaff.Visible;
 
         var reopenMinutes = own.ReopenUntil is { } until ? (int) Math.Ceiling((until - DateTime.UtcNow).TotalMinutes) : 0;
         _reopenBox.Visible = !open && own.ReopenUntil != null;
@@ -546,6 +587,7 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         var answering = open && !selected!.Mine;
         _ticketHeader.Visible = selected != null;
         _mineNote.Visible = selected is { Mine: true };
+        _pickHint.Visible = selected == null && ordered.Count > 0;
         _ticketReplyRow.Visible = answering;
         _tools.Visible = answering;
         _ticketLines.RemoveAllChildren();
@@ -591,12 +633,15 @@ public sealed partial class MentorHelpWindow : DefaultWindow
 
         foreach (var ticket in ordered)
         {
+            // The tooltip has the whole tag line, which the list may cut short.
             var entry = new ContainerButton
             {
                 ToggleMode = true,
                 Pressed = ticket.Id == _selected,
                 HorizontalExpand = true,
-                ToolTip = ticket.Crew ? Loc.GetString("wg-mhelp-tag-crew-hint") : null,
+                ToolTip = ticket.Crew
+                    ? $"{QueueTags(ticket)}\n{Loc.GetString("wg-mhelp-tag-crew-hint")}"
+                    : QueueTags(ticket),
             };
             entry.AddStyleClass(ContainerButton.StyleClassButton);
 
@@ -757,7 +802,10 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         if (_cannedSelected != 0)
             _cannedPick.SelectId(_cannedSelected);
 
-        _cannedPick.Disabled = _state.Canned.Count == 0;
+        var any = _state.Canned.Count > 0;
+        _cannedPick.Visible = any;
+        _cannedInsert.Visible = any;
+        _cannedNone.Visible = !any;
     }
 
     private MentorCannedAnswer? SelectedCanned()
