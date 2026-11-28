@@ -73,6 +73,7 @@ public sealed partial class WGZoneSystem : EntitySystem
         SubscribeLocalEvent<WGInZoneComponent, PlayerDetachedEvent>(OnDetached);
         InitializeSkull();
         InitializeAdmin();
+        InitializePlacement();
     }
 
     public override void Update(float frameTime)
@@ -283,8 +284,8 @@ public sealed partial class WGZoneSystem : EntitySystem
     }
 
     /// <summary>
-    /// The highest-priority zone reaching a circle on a map, nearest first among equals. A ship docked at a station
-    /// whose zone is aboard only is in that zone too.
+    /// The highest-ranked zone reaching a circle on a map (<see cref="CompareRank"/>), nearest first among equals. A ship
+    /// docked at a station whose zone is aboard only is in that zone too.
     /// </summary>
     private Source? FindZone(MapId map, Vector2 centre, float size, EntityUid? standingOn, EntityUid? ship = null)
     {
@@ -307,7 +308,8 @@ public sealed partial class WGZoneSystem : EntitySystem
             if (gap > source.Reach)
                 continue;
 
-            if (best is { } current && (current.Zone.Priority > source.Zone.Priority || current.Zone.Priority == source.Zone.Priority && bestGap <= gap))
+            var order = best is { } current ? CompareRank(current.Zone, source.Zone) : -1;
+            if (order > 0 || order == 0 && bestGap <= gap)
                 continue;
 
             best = source;
@@ -315,6 +317,16 @@ public sealed partial class WGZoneSystem : EntitySystem
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// How two zones that both reach a place rank: a Safe Zone or outpost (<see cref="Shelters"/>) over any other,
+    /// whatever its priority, so a Wilderness ring never reaches into one; then the higher priority.
+    /// </summary>
+    private static int CompareRank(WGZonePrototype a, WGZonePrototype b)
+    {
+        var shelter = Shelters(a).CompareTo(Shelters(b));
+        return shelter != 0 ? shelter : a.Priority.CompareTo(b.Priority);
     }
 
     /// <summary>The ship or vehicle a person is aboard, which carries a Wilderness mark of its own, if any.</summary>

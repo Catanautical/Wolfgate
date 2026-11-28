@@ -24,6 +24,8 @@ using Content.Server._Mono.GridClaimer;
 using Content.Server._Mono.Store.Components;
 using Content.Server._Mono.Store;
 using Newtonsoft.Json;
+using Content.Server._WG.Wilderness; // WOLFGATE(Wilderness)
+using Content.Shared._WG.Wilderness; // WOLFGATE(Wilderness)
 
 namespace Content.Server._NF.StationEvents.Events;
 
@@ -46,6 +48,7 @@ public sealed partial class BluespaceErrorRule : StationEventSystem<BluespaceErr
     [Dependency] private SharedSalvageSystem _salvage = default!;
     [Dependency] private AutoExtendRuleSystem _autoExtend = default!;
     [Dependency] private CurrencyInjectionSystem _currencyInjection = default!;
+    [Dependency] private WGZoneSystem _zones = default!; // WOLFGATE(Wilderness)
 
     public override void Initialize()
     {
@@ -76,6 +79,21 @@ public sealed partial class BluespaceErrorRule : StationEventSystem<BluespaceErr
                 {
                     spawnCoords = spawnCoords.WithPosition(_random.NextVector2(group.MinimumDistance, group.MaximumDistance));
                 }
+
+                // WOLFGATE(Wilderness) START: a Wilderness site's ring keeps clear of every Safe Zone and outpost, or it isn't placed
+                if (group.AddComponents.TryGetValue("WGZoneSource", out var wgZone)
+                    && wgZone.Component is WGZoneSourceComponent wgSource)
+                {
+                    var wgAt = spawnCoords.Position;
+                    if (!_zones.TryKeepClear(GameTicker.DefaultMap, ref wgAt, group.MinimumDistance, group.MaximumDistance, wgSource))
+                    {
+                        Log.Warning($"{ToPrettyString(uid)} found no spot clear of every Safe Zone and outpost and skips a site.");
+                        continue;
+                    }
+
+                    spawnCoords = spawnCoords.WithPosition(wgAt);
+                }
+                // WOLFGATE END
 
                 switch (group)
                 {

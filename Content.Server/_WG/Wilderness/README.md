@@ -13,6 +13,12 @@ and Monolithic Fragments have no zone on purpose: they are PvE dungeons, not con
 `WGZoneSystem` works out each player's zone once a second (the ship they're aboard, edge to edge, or them on foot),
 sets `WGInZoneComponent` for their client, shows the alert and says it in chat.
 
+Where zones overlap, a Safe Zone or outpost beats every other kind whatever the priorities, then the higher `priority`
+wins, then the nearer source. Someone inside a Safe Zone or outpost is never in a Wilderness, for the banner, the mark
+and attacks alike, even under a Wilderness ring. Randomly placed Wildernesses (bluespace sites and drop pods) also keep
+their ring `wg.wilderness.safe_clearance` (128 m) clear of every Safe Zone and outpost (`WGZoneSystem.Placement.cs`): a
+spot too close is re-rolled within the event's range, and a site with no clear spot in 32 tries is skipped.
+
 Ships and people carry their own Wilderness mark, `WGSkullComponent`:
 
 - **Staying.** A ship, or a person not aboard one, that stays `wg.wilderness.dwell_seconds` (15) in a Wilderness is
@@ -77,6 +83,7 @@ The zone icons are built by `Tools/_WG/Wilderness/make_icons.py` from the radar 
 - [`Content.Server/_WG/Wilderness/WGZoneSystem.Admin.cs`](WGZoneSystem.Admin.cs)
 - [`Content.Server/_WG/Wilderness/WGZoneSystem.Attacks.cs`](WGZoneSystem.Attacks.cs)
 - [`Content.Server/_WG/Wilderness/WGZoneSystem.cs`](WGZoneSystem.cs)
+- [`Content.Server/_WG/Wilderness/WGZoneSystem.Placement.cs`](WGZoneSystem.Placement.cs)
 - [`Content.Server/_WG/Wilderness/WGZoneSystem.Skull.cs`](WGZoneSystem.Skull.cs)
 
 ### Shared
@@ -137,7 +144,10 @@ The zone icons are built by `Tools/_WG/Wilderness/make_icons.py` from the radar 
   - a skull by a marked ship's blip and name
   - a marked ship past name range keeps its skull
 - [`Content.Server/_Mono/FireControl/FireControlSystem.Console.cs`](../../_Mono/FireControl/FireControlSystem.Console.cs): who fired, for attacks into a Wilderness
-- [`Content.Server/_NF/Smuggling/DeadDropSystem.cs`](../../_NF/Smuggling/DeadDropSystem.cs): a drop pod is a Wilderness, its edge kept off radars like its name
+- [`Content.Server/_NF/Smuggling/DeadDropSystem.cs`](../../_NF/Smuggling/DeadDropSystem.cs)
+  - a drop pod is a Wilderness, its edge kept off radars like its name
+  - a drop pod's ring keeps clear of every Safe Zone and outpost, or the pod isn't sent
+- [`Content.Server/_NF/StationEvents/Events/BluespaceErrorRule.cs`](../../_NF/StationEvents/Events/BluespaceErrorRule.cs): a Wilderness site's ring keeps clear of every Safe Zone and outpost, or it isn't placed
 - [`Resources/Prototypes/_Mono/Guidebook/rules.yml`](../../../Resources/Prototypes/_Mono/Guidebook/rules.yml): the zones page sits with the conflict rules
 - [`Resources/Prototypes/_Mono/Outpost/caelestinus.yml`](../../../Resources/Prototypes/_Mono/Outpost/caelestinus.yml): the Safe Zone round Central
 - [`Resources/Prototypes/_Mono/PointsOfInterest/pdvhelios.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/pdvhelios.yml)

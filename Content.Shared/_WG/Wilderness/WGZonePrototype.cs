@@ -16,7 +16,7 @@ public sealed partial class WGZonePrototype : IPrototype
     [DataField]
     public WGZoneKind Kind;
 
-    /// <summary>Where zones overlap, the highest wins.</summary>
+    /// <summary>Where zones overlap, the highest wins; a Safe Zone or outpost outranks every other kind first.</summary>
     [DataField]
     public int Priority;
 

@@ -21,6 +21,13 @@ public sealed class WildernessCVars
     public static readonly CVarDef<float> SkullMinutes =
         CVarDef.Create("wg.wilderness.skull_minutes", 5f, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>
+    /// Metres kept between a randomly placed Wilderness's ring and any Safe Zone's or outpost's, on top of the ring's
+    /// radius, to cover the site's own size and where it lands. A site with no such place is skipped.
+    /// </summary>
+    public static readonly CVarDef<float> SafeClearance =
+        CVarDef.Create("wg.wilderness.safe_clearance", 128f, CVar.SERVERONLY);
+
     /// <summary>A HUD setting's value: shown everywhere it applies.</summary>
     public const string ShowAlways = "always";
 

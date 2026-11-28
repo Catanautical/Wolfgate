@@ -36,6 +36,24 @@ public sealed class WGWildernessTest
 {
     private static readonly ProtoId<TraitPrototype> MarkedForLife = "WGMarkedForLife";
 
+    private const string LoudWilderness = "WGTestLoudWilderness";
+
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: wgZone
+  id: {LoudWilderness}
+  kind: Wilderness
+  priority: 100
+  radius: 512
+  title: wg-zone-wilderness-title
+  summary: wg-zone-wilderness-summary
+  entered: wg-zone-wilderness-entered
+  left: wg-zone-wilderness-left
+  ringLabel: wg-zone-wilderness-ring
+  alert: WGZoneWilderness
+  skulls: true
+";
+
     private static EntityUid Grid(IEntityManager em, MapId map, Tile tile, Vector2 at)
     {
         var grid = em.System<SharedMapSystem>().CreateGridEntity(map);
@@ -144,6 +162,94 @@ public sealed class WGWildernessTest
         {
             Assert.That(em.HasComponent<WGWildernessDwellComponent>(ship), Is.False, "a claimed wreck still counted as a Wilderness.");
             Reset(cfg);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ASafeZoneOrOutpostWinsWhereAWildernessRingReachesIt()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var cfg = server.ResolveDependency<IConfigurationManager>();
+        var map = await pair.CreateTestMap();
+        EntityUid mob = default, nearStation = default, wild = default, nearOutpost = default, attacker = default;
+
+        await server.WaitPost(() =>
+        {
+            cfg.SetCVar(WildernessCVars.DwellSeconds, 1f);
+            cfg.SetCVar(WildernessCVars.SkullOnFoot, true);
+
+            // A Wilderness whose priority outranks the Safe Zone's, its ring over the station.
+            Source(em, map.Grid.Owner, "WGSafeZone", 100f);
+            Source(em, Grid(em, map.MapId, map.Tile.Tile, new Vector2(150f, 0f)), LoudWilderness, 300f);
+            mob = Player(pair, em, map.GridCoords);
+            nearStation = Ship(em, map, new Vector2(30f, 0f));
+            wild = Ship(em, map, new Vector2(400f, 0f));
+
+            // An outpost under another Wilderness ring.
+            Source(em, Grid(em, map.MapId, map.Tile.Tile, new Vector2(5000f, 0f)), "WGFactionOutpost", 100f);
+            Source(em, Grid(em, map.MapId, map.Tile.Tile, new Vector2(5150f, 0f)), "WGWilderness", 300f);
+            nearOutpost = Ship(em, map, new Vector2(5030f, 0f));
+            attacker = Ship(em, map, new Vector2(9000f, 0f));
+        });
+        await pair.RunSeconds(3f);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(em.TryGetComponent<WGInZoneComponent>(mob, out var inZone) && inZone.Zone.Id == "WGSafeZone", Is.True,
+                "a player in a Safe Zone under a Wilderness ring wasn't shown the Safe Zone.");
+            Assert.That(em.HasComponent<WGSkullComponent>(mob) || em.HasComponent<WGWildernessDwellComponent>(mob), Is.False,
+                "a player in a Safe Zone under a Wilderness ring was counted as in the Wilderness.");
+            Assert.That(em.HasComponent<WGSkullComponent>(nearStation) || em.HasComponent<WGWildernessDwellComponent>(nearStation), Is.False,
+                "a ship in a Safe Zone under a Wilderness ring was counted as in the Wilderness.");
+            Assert.That(em.HasComponent<WGSkullComponent>(nearOutpost) || em.HasComponent<WGWildernessDwellComponent>(nearOutpost), Is.False,
+                "a ship at an outpost under a Wilderness ring was counted as in the Wilderness.");
+            Assert.That(em.HasComponent<WGSkullComponent>(wild), Is.True, "a ship under the Wilderness ring alone wasn't marked.");
+
+            Hit(em, nearStation, attacker);
+            Hit(em, nearOutpost, attacker);
+            Assert.That(em.HasComponent<WGSkullComponent>(attacker), Is.False,
+                "an attack on a ship in a Safe Zone or outpost counted as one into the Wilderness.");
+            Reset(cfg);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AWildernessIsPlacedClearOfSafeZonesAndOutposts()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var zones = server.System<WGZoneSystem>();
+
+        await server.WaitPost(() =>
+        {
+            Source(em, map.Grid.Owner, "WGSafeZone", 100f);
+            Source(em, Grid(em, map.MapId, map.Tile.Tile, new Vector2(3000f, 0f)), "WGFactionOutpost", 100f);
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            var wilderness = new WGZoneSourceComponent { Zone = "WGWilderness" };
+            Assert.That(zones.IsClear(map.MapId, new Vector2(300f, 0f), wilderness), Is.False, "a Wilderness ring could be placed over a Safe Zone.");
+            Assert.That(zones.IsClear(map.MapId, new Vector2(3300f, 0f), wilderness), Is.False, "a Wilderness ring could be placed over an outpost.");
+            Assert.That(zones.IsClear(map.MapId, new Vector2(1500f, 0f), wilderness), Is.True, "a Wilderness well clear of both was refused.");
+            Assert.That(zones.IsClear(map.MapId, Vector2.Zero, new WGZoneSourceComponent { Zone = "WGSafeZone" }), Is.True,
+                "a zone that isn't a Wilderness was kept away.");
+
+            var moved = new Vector2(300f, 0f);
+            Assert.That(zones.TryKeepClear(map.MapId, ref moved, 1000f, 6000f, wilderness), Is.True, "a Wilderness over a Safe Zone wasn't moved.");
+            Assert.That(moved.Length(), Is.InRange(999f, 6001f));
+            Assert.That(zones.IsClear(map.MapId, moved, wilderness), Is.True, "a Wilderness was moved somewhere still over a Safe Zone or outpost.");
+
+            var stuck = new Vector2(300f, 0f);
+            Assert.That(zones.TryKeepClear(map.MapId, ref stuck, 0f, 200f, wilderness), Is.False, "a Wilderness with nowhere clear to go was placed anyway.");
         });
 
         await pair.CleanReturnAsync();

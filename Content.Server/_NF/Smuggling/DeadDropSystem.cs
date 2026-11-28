@@ -10,6 +10,7 @@ using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Server.Station.Systems;
 using Content.Server.StationEvents.Events;
+using Content.Server._WG.Wilderness; // WOLFGATE(Wilderness)
 using Content.Shared._NF.CCVar;
 using Content.Shared._NF.Smuggling.Prototypes;
 using Content.Shared._WG.Wilderness; // WOLFGATE(Wilderness)
@@ -51,6 +52,7 @@ public sealed partial class DeadDropSystem : EntitySystem
     [Dependency] private SharedGameTicker _ticker = default!;
     [Dependency] private LinkedLifecycleGridSystem _linkedLifecycleGrid = default!;
     [Dependency] private StationRenameWarpsSystems _stationRenameWarps = default!;
+    [Dependency] private WGZoneSystem _zones = default!; // WOLFGATE(Wilderness)
     private ISawmill _sawmill = default!;
 
     private readonly Queue<EntityUid> _drops = [];
@@ -475,6 +477,14 @@ public sealed partial class DeadDropSystem : EntitySystem
         {
             return;
         }
+
+        // WOLFGATE(Wilderness) START: a drop pod's ring keeps clear of every Safe Zone and outpost, or the pod isn't sent
+        if (!_zones.TryKeepClear(mapId, ref dropLocation, component.MinimumDistance, component.MaximumDistance, zone))
+        {
+            QueueDel(grid);
+            return;
+        }
+        // WOLFGATE END
 
         var stationName = Loc.GetString(component.Name);
 
