@@ -485,6 +485,38 @@ public sealed class LuggageTugTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// Re-laying a trail onto a docked grid turned half a turn from the first keeps every point, and the tail's heading,
+    /// where they are in the world, with the matrix the tug system builds (old grid's world matrix, then the new one's
+    /// inverse).
+    /// </summary>
+    [Test]
+    public void TrailReframesOntoARotatedGrid()
+    {
+        var from = Matrix3x2.CreateRotation(0.3f) * Matrix3x2.CreateTranslation(10f, -4f);
+        var to = Matrix3x2.CreateRotation(0.3f + MathF.PI) * Matrix3x2.CreateTranslation(-6f, 21f);
+        Assert.That(Matrix3x2.Invert(to, out var toInverse), Is.True);
+
+        var trail = new List<Vector2> { new(1f, 2f), new(1f, 5f), new(3.5f, 5f) };
+        var world = trail.Select(point => Vector2.Transform(point, from)).ToList();
+        var tail = new Vector2(0f, -1f);
+        var tailWorld = Vector2.TransformNormal(tail, from);
+
+        WGTugTrail.Reframe(trail, from * toInverse, ref tail);
+
+        using (Assert.EnterMultipleScope())
+        {
+            for (var i = 0; i < trail.Count; i++)
+            {
+                var back = Vector2.Transform(trail[i], to);
+                Assert.That(Vector2.Distance(back, world[i]), Is.LessThan(0.001f), $"Trail point {i} moved in the world.");
+            }
+
+            Assert.That(Vector2.Distance(Vector2.TransformNormal(tail, to), tailWorld), Is.LessThan(0.001f),
+                "The tail's heading turned in the world.");
+        }
+    }
+
     /// <summary>A car whose place on the trail is inside a wall holds where it is, and moves on once the way is clear.</summary>
     [Test]
     public async Task ACarIsNeverPlacedInAWall()

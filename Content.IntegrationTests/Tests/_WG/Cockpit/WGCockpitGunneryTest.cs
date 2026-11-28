@@ -681,7 +681,7 @@ public sealed class WGCockpitGunneryTest
         foreach (var (type, count) in new[]
         {
             (typeof(FireControlConsoleBoundInterfaceState), 4), (typeof(FireControllableEntry), 6),
-            (typeof(WGCombatConsoleState), 9), (typeof(NavInterfaceState), 8), (typeof(DockingPortState), 11),
+            (typeof(WGCombatConsoleState), 9), (typeof(NavInterfaceState), 8), (typeof(DockingPortState), 12),
         })
         {
             Assert.That(type.GetFields(BindingFlags.Public | BindingFlags.Instance), Has.Length.EqualTo(count),

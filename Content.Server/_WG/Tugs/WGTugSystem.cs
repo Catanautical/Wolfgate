@@ -384,8 +384,7 @@ public sealed partial class WGTugSystem : EntitySystem
         {
             var lastDistance = WGTugTrail.Distance(tug.Comp, tug.Comp.Trolleys.Count - 1);
             var (lastPoint, _) = WGTugTrail.Sample(pos, trail, lastDistance, fallback);
-            var tile = _maps.TileIndicesFor(grid, gridComp, new EntityCoordinates(grid, lastPoint));
-            if (_turf.IsTileBlocked(grid, tile, CollisionGroup.Impassable, gridComp))
+            if (IsPointBlocked((grid, gridComp), lastPoint))
             {
                 // Back where the train last stood free, or the tug would creep into its own cars tick by tick.
                 var last = tug.Comp.LastFreePosition;
@@ -458,6 +457,31 @@ public sealed partial class WGTugSystem : EntitySystem
         return false;
     }
 
+    /// <summary>
+    /// The grid that holds a point on the trail's grid, and the tile under it: that grid where it has floor, else a
+    /// docked grid with floor there. Null over no floor at all.
+    /// </summary>
+    private (Entity<MapGridComponent> Grid, Vector2 Local, Vector2i Tile)? FloorAt(Entity<MapGridComponent> grid, Vector2 point)
+    {
+        var tile = _maps.TileIndicesFor(grid, grid.Comp, new EntityCoordinates(grid, point));
+        if (!_maps.GetTileRef(grid, grid.Comp, tile).Tile.IsEmpty)
+            return (grid, point, tile);
+
+        var world = Vector2.Transform(point, _transform.GetWorldMatrix(grid));
+        if (DockedFloorAt(grid, world) is not { } docked)
+            return null;
+
+        var local = Vector2.Transform(world, _transform.GetInvWorldMatrix(docked));
+        return (docked, local, _maps.TileIndicesFor(docked, docked.Comp, new EntityCoordinates(docked, local)));
+    }
+
+    /// <summary>Whether a wall stands under a point, on the trail's grid or on the docked grid whose floor is there.</summary>
+    private bool IsPointBlocked(Entity<MapGridComponent> grid, Vector2 point)
+    {
+        return FloorAt(grid, point) is { } floor
+            && _turf.IsTileBlocked(floor.Grid, floor.Tile, CollisionGroup.Impassable, floor.Grid.Comp);
+    }
+
     /// <summary>A grid docked to this one with floor under the world point, if any.</summary>
     private Entity<MapGridComponent>? DockedFloorAt(EntityUid grid, Vector2 world)
     {
@@ -487,19 +511,14 @@ public sealed partial class WGTugSystem : EntitySystem
     /// </summary>
     private void PlaceCar(EntityUid car, Entity<MapGridComponent> grid, Vector2 point, Angle rotation)
     {
-        var target = grid;
-        var tile = _maps.TileIndicesFor(grid, grid.Comp, new EntityCoordinates(grid, point));
-        if (_maps.GetTileRef(grid, grid.Comp, tile).Tile.IsEmpty)
-        {
-            var world = Vector2.Transform(point, _transform.GetWorldMatrix(grid));
-            if (DockedFloorAt(grid, world) is not { } docked)
-                return;
+        if (FloorAt(grid, point) is not { } floor)
+            return;
 
-            rotation += _transform.GetWorldRotation(grid) - _transform.GetWorldRotation(docked);
-            point = Vector2.Transform(world, _transform.GetInvWorldMatrix(docked));
-            tile = _maps.TileIndicesFor(docked, docked.Comp, new EntityCoordinates(docked, point));
-            target = docked;
-        }
+        var target = floor.Grid;
+        var tile = floor.Tile;
+        if (target.Owner != grid.Owner)
+            rotation += _transform.GetWorldRotation(grid) - _transform.GetWorldRotation(target);
+        point = floor.Local;
 
         var xform = Transform(car);
         if (xform.ParentUid == target.Owner &&

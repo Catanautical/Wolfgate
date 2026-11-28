@@ -24,6 +24,10 @@ the carrier's console commands it, fouled by a same-faction hull and clear again
 - [`Content.Server/_WG/Drones/ShipTargetingSystem.Drones.cs`](ShipTargetingSystem.Drones.cs)
 - [`Content.Server/_WG/Drones/WGDroneFireGuardSystem.cs`](WGDroneFireGuardSystem.cs)
 
+### Shared
+
+- [`Content.Shared/_WG/Drones/SharedGunSystem.Drones.cs`](../../../Content.Shared/_WG/Drones/SharedGunSystem.Drones.cs)
+
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Drones/WGDroneFireGuardTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Drones/WGDroneFireGuardTest.cs)

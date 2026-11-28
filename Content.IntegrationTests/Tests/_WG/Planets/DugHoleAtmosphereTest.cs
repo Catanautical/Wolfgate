@@ -82,6 +82,23 @@ public sealed class DugHoleAtmosphereTest
         });
 
         await server.WaitRunTicks(pair.SecondsToTicks(1f));
+
+        // Before anything covers them, the open hole and the walled pit already hold the planet's air.
+        await server.WaitAssertion(() =>
+        {
+            var planetAir = atmos.GetTileMixture(null, ground, Vector2i.Zero)!;
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var index in holes)
+                {
+                    var air = atmos.GetTileMixture(ground, ground, index);
+                    Assert.That(air, Is.Not.Null, $"The dug hole at {index} has no air.");
+                    Assert.That(air!.Pressure, Is.EqualTo(planetAir.Pressure).Within(planetAir.Pressure * 0.01f),
+                        $"The dug hole at {index} does not share the planet's air.");
+                }
+            }
+        });
+
         await server.WaitPost(() => SetTiles(pair, ground, "Lattice", holes));
         await server.WaitRunTicks(pair.SecondsToTicks(2f));
 

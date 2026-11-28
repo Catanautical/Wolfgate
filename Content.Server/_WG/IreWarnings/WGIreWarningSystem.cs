@@ -79,7 +79,7 @@ public sealed class WGIreWarningSystem : EntitySystem
             || !_ame.WGTryGetIreReadout(ent, out var stability, out var safeLimit)
             || stability >= WarnBelow)
         {
-            _nextWarning.Remove(ent);
+            // The cooldown stands even while it isn't injecting, so stopping and restarting can't re-arm the alarm.
             return false;
         }
 

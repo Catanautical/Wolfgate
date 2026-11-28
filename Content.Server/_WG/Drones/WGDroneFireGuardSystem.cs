@@ -28,7 +28,10 @@ public sealed class WGDroneFireGuardSystem : EntitySystem
     /// <summary>How long a gun's clear or fouled line is trusted before it is looked at again.</summary>
     private static readonly TimeSpan LineInterval = TimeSpan.FromSeconds(0.5);
 
-    private readonly Dictionary<EntityUid, (TimeSpan Next, bool Fouled)> _lines = new();
+    /// <summary>How far the aim may move, in metres, before a cached line is looked at again.</summary>
+    private const float AimTolerance = 0.5f;
+
+    private readonly Dictionary<EntityUid, (TimeSpan Next, MapCoordinates Aim, bool Fouled)> _lines = new();
     private readonly HashSet<EntityUid> _friendly = new();
     private readonly HashSet<string> _companies = new();
 
@@ -39,14 +42,15 @@ public sealed class WGDroneFireGuardSystem : EntitySystem
             return false;
 
         var now = _timing.CurTime;
-        if (_lines.TryGetValue(gun, out var line) && now < line.Next)
+        if (_lines.TryGetValue(gun, out var line) && now < line.Next && line.Aim.MapId == aim.MapId
+            && (line.Aim.Position - aim.Position).LengthSquared() <= AimTolerance * AimTolerance)
             return line.Fouled;
 
         if (_lines.Count > 512)
             _lines.Clear();
 
         var fouled = Fouled(drone, _transform.GetMapCoordinates(gun), aim);
-        _lines[gun] = (now + LineInterval, fouled);
+        _lines[gun] = (now + LineInterval, aim, fouled);
         return fouled;
     }
 
