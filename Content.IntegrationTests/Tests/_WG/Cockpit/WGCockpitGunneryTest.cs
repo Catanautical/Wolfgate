@@ -741,6 +741,7 @@ public sealed class WGCockpitGunneryTest
             ("dock receive only", state => Dock(state).ReceiveOnly = true),
             ("dock type", state => Dock(state).DockType = DockType.Gas),
             ("dock clamp", state => Dock(state).WgClampedBy = new NetEntity(7)),
+            ("dock lock", state => Dock(state).WgDockLocked = true),
             ("combat automatic", state => state.Combat.Automatic = true),
             ("combat ammunition", state => state.Combat.Ammunition = 1),
             ("combat unlimited supply", state => state.Combat.UnlimitedSupply = true),
