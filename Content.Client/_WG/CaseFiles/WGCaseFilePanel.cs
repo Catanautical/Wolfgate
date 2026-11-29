@@ -60,12 +60,6 @@ public sealed class WGCaseFilePanel : BoxContainer
         var create = new Button { Text = Loc.GetString("wg-case-new"), ToolTip = Loc.GetString("wg-case-new-tooltip"), StyleClasses = { "OpenRight" } };
         create.OnPressed += _ => Create();
         var archive = new Button { Text = Loc.GetString("wg-case-archive"), ToolTip = Loc.GetString("wg-case-archive-tooltip"), ToggleMode = true, StyleClasses = { "OpenLeft" } };
-        archive.OnToggled += args =>
-        {
-            _archiveRow.Visible = args.Pressed;
-            if (args.Pressed)
-                _files.RequestArchiveList();
-        };
         header.AddChild(create);
         header.AddChild(archive);
         AddChild(header);
@@ -80,6 +74,12 @@ public sealed class WGCaseFilePanel : BoxContainer
         _archivePicker.OnItemSelected += args => _archivePicker.SelectId(args.Id);
         _archiveRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal, Visible = false, Children = { _archivePicker, openArchive } };
         AddChild(_archiveRow);
+        archive.OnToggled += args =>
+        {
+            _archiveRow.Visible = args.Pressed;
+            if (args.Pressed)
+                _files.RequestArchiveList();
+        };
 
         _picker = new OptionButton { HorizontalExpand = true };
         _picker.OnItemSelected += args =>
