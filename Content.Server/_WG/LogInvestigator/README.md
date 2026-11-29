@@ -85,9 +85,11 @@ log their damage under the `damage` key.
 - [`Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml`](../../../Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml)
 - [`Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml.cs`](../../../Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml.cs)
 - [`Content.Client/_WG/LogInvestigator/LogRowControl.cs`](../../../Content.Client/_WG/LogInvestigator/LogRowControl.cs)
+- [`Content.Client/_WG/LogInvestigator/SidePaneSplit.cs`](../../../Content.Client/_WG/LogInvestigator/SidePaneSplit.cs)
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/LogInvestigator/LogInvestigatorLayoutTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LogInvestigator/LogInvestigatorLayoutTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/LogInvestigator/LogInvestigatorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LogInvestigator/LogInvestigatorTest.cs)
 
 ### Unit tests

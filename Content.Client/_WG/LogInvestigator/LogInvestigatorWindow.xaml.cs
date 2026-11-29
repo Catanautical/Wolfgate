@@ -1156,7 +1156,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         var label = $"{reference.Key}: {name}" + (reference.Prototype != null ? $" · {reference.Prototype}" : string.Empty) + (reference.Admin ? $" · {Loc.GetString("wg-log-investigator-admin")}" : string.Empty);
         box.AddChild(new Label { Text = label, ToolTip = label, ClipText = true, HorizontalExpand = true, MouseFilter = MouseFilterMode.Stop });
 
-        var buttons = new GridContainer { Columns = 4, HorizontalExpand = true };
+        var buttons = new WrapContainer { SeparationOverride = 2, CrossSeparationOverride = 2 };
         box.AddChild(buttons);
 
         AddButton(buttons, "wg-log-investigator-filter", () =>
@@ -1240,7 +1240,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
 
     private static void AddButton(Control box, string text, Action action)
     {
-        var button = new Button { Text = Loc.GetString(text), StyleClasses = { "OpenBoth" }, HorizontalExpand = true, ClipText = true };
+        var button = new Button { Text = Loc.GetString(text), StyleClasses = { "OpenBoth" } };
         button.OnPressed += _ => action();
         box.AddChild(button);
     }
@@ -1684,8 +1684,8 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
             Maximized = false,
             Title = Loc.GetString("wg-log-investigator-title"),
             Monitor = _clyde.EnumerateMonitors().First(),
-            Width = 1400,
-            Height = 800,
+            Width = 1600,
+            Height = 900,
         });
         _popWindow.RequestClosed += _ => Close();
         _popWindow.DisposeOnClose = true;
