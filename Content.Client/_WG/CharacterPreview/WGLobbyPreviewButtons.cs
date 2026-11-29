@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client.Lobby;
+using Content.Client.Resources;
 using Content.Shared._WG.CharacterPreview;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
