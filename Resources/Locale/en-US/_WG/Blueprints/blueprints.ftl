@@ -65,6 +65,7 @@ wg-blueprint-construct-owned = This ship's server already knows that pattern.
 wg-blueprint-construct-unlocked = {$pattern} unlocked. Print it at the protolathe.
 
 wg-blueprint-decode-unpowered = The console has no power.
+wg-blueprint-locator-unpowered = The console has no power to run the locator.
 wg-blueprint-decode-start = The console starts reading the shard.
 wg-blueprint-decode-done = The {$pattern} pattern is sealed into a Construct.
 

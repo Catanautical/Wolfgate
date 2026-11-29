@@ -44,6 +44,12 @@ public sealed partial class WGBlueprintSystem
             return false;
         }
 
+        if (!_power.IsPowered(ent))
+        {
+            error = "wg-blueprint-locator-unpowered";
+            return false;
+        }
+
         if (!TryGetDatabase(ent, out _, out _))
         {
             error = "wg-blueprint-locator-unlinked";

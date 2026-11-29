@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.Server._WG.Blueprints;
 using Content.Server._WG.PlanetPois;
+using Content.Server.Power.Components;
 using Content.Server.Research.Systems;
 using Content.Shared._WG.Blueprints;
 using Content.Shared.Maps;
@@ -97,6 +98,11 @@ public sealed class WGBlueprintTest
             var locatorUid = entMan.SpawnEntity("ComputerResearchAndDevelopment", new EntityCoordinates(ship.Owner, 1.5f, 0.5f));
             var locator = new Entity<WGBlueprintLocatorComponent>(locatorUid, entMan.GetComponent<WGBlueprintLocatorComponent>(locatorUid));
             locator.Comp.Fees = new[] { 0, 0, 0 };
+
+            // The ship has no power, so the console can't locate; without a receiver it counts as powered.
+            Assert.That(blueprints.TryLocate(locator, locatorUid, new List<string> { "WGPatternOmnitool" }, out var unpowered), Is.False);
+            Assert.That(unpowered, Is.EqualTo("wg-blueprint-locator-unpowered"));
+            entMan.RemoveComponent<ApcPowerReceiverComponent>(locatorUid);
 
             // Patterns of two tiers in one request are refused.
             Assert.That(blueprints.TryLocate(locator, locatorUid, new List<string> { "WGPatternOmnitool", "WGPatternHandTeleporter" }, out _), Is.False);
@@ -225,6 +231,7 @@ public sealed class WGBlueprintTest
             var secondUid = entMan.SpawnEntity("ComputerResearchAndDevelopment", new EntityCoordinates(ship.Owner, 0.5f, 0.5f));
             var second = new Entity<WGBlueprintLocatorComponent>(secondUid, entMan.GetComponent<WGBlueprintLocatorComponent>(secondUid));
             second.Comp.Fees = new[] { 0, 0, 0 };
+            entMan.RemoveComponent<ApcPowerReceiverComponent>(secondUid);
             var free = proto.EnumeratePrototypes<WGBlueprintPatternPrototype>()
                 .First(p => p.Tier == 1 && blueprints.Fits(secondUid, p) && !blueprints.IsOwned(secondUid, p) && blueprints.PrerequisitesKnown(secondUid, p));
             Assert.That(blueprints.TryLocate(second, secondUid, new List<string> { free.ID }, out error), Is.True, error);

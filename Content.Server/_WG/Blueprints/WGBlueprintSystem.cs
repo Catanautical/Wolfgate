@@ -367,6 +367,14 @@ public sealed partial class WGBlueprintSystem : EntitySystem
             return;
 
         args.Handled = true;
+
+        // Power lost mid-read: the shard stays a shard.
+        if (!_power.IsPowered(ent))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-blueprint-decode-unpowered"), ent, args.User);
+            return;
+        }
+
         Decode(ent, (used, shard), pattern, args.User);
         _popup.PopupEntity(Loc.GetString("wg-blueprint-decode-done", ("pattern", Loc.GetString(pattern.Name))), ent, args.User);
     }
