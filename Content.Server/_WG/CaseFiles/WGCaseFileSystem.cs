@@ -359,7 +359,7 @@ public sealed class WGCaseFileSystem : EntitySystem
                 Title = Clip(draft.Title, MaxTitle),
                 Text = text,
                 LogId = draft.Kind == WGCaseEntryKind.Log ? draft.LogId : null,
-                LogRound = draft.Kind == WGCaseEntryKind.Log ? draft.LogRound : null,
+                LogRound = draft.Kind == WGCaseEntryKind.Note ? null : draft.LogRound,
             });
         }
 

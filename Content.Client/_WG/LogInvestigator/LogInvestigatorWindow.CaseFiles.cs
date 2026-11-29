@@ -98,6 +98,7 @@ public sealed partial class LogInvestigatorWindow
                 Kind = WGCaseEntryKind.Report,
                 Title = $"{report.Title} · {section.Title}",
                 Text = text.ToString().TrimEnd(),
+                LogRound = _state?.RoundId,
             });
         }
 

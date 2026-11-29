@@ -84,6 +84,9 @@ public sealed class LogInvestigatorEui : BaseEui
     /// <summary>The last round load failed, so the round shown isn't the one asked for.</summary>
     private bool _roundLoadFailed;
 
+    /// <summary>The round the failed load asked for, which the refusal names; not the round still shown.</summary>
+    private int _failedRoundId;
+
     private int _roundId;
     private DateTime? _roundStart;
     private List<LogPlayer> _roundPlayers = new();
@@ -310,12 +313,14 @@ public sealed class LogInvestigatorEui : BaseEui
             {
                 // The round already shown stays searchable; only a window with no round yet is stuck.
                 _roundLoadFailed = _roundId == 0;
+                _failedRoundId = roundId;
                 _loading = false;
                 StateDirty();
                 throw new InvalidOperationException(Loc.GetString("wg-log-investigator-failed-round", ("round", roundId)), e);
             }
 
-            throw;
+            // Replaced by a newer load, or the window closed: its failure is nobody's to see.
+            throw new OperationCanceledException(cancel);
         }
 
         cancel.ThrowIfCancellationRequested();
@@ -381,7 +386,7 @@ public sealed class LogInvestigatorEui : BaseEui
 
         // A failed load leaves the previous round's id and players behind; nothing runs against them.
         if (_roundLoadFailed)
-            throw new InvalidOperationException(Loc.GetString("wg-log-investigator-failed-round", ("round", _roundId)));
+            throw new InvalidOperationException(Loc.GetString("wg-log-investigator-failed-round", ("round", _failedRoundId)));
 
         if (CurrentRound() != _sentCurrentRound)
             StateDirty();

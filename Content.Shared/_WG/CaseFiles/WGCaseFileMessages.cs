@@ -26,6 +26,8 @@ public sealed class WGCaseEntry
 
     /// <summary>The admin log this came from, for a log entry.</summary>
     public int? LogId;
+
+    /// <summary>The round a log or report entry was read from, whose players are redacted when it is pasted.</summary>
     public int? LogRound;
 }
 

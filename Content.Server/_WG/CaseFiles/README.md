@@ -10,7 +10,9 @@ report sections and notes.
   or delete it (two clicks).
 - **Evidence:** on the ticket panel, pick entries and press Paste. They go into the player's ticket as the staffer's
   reply, split into messages of up to 1500 characters. Entity ids and the details logs put after a name are taken out,
-  and so is every username except the ticket player's own. Character names stay (`WGCaseFileText`).
+  and so are other players' usernames: everyone connected since the server started, and everyone the database lists
+  as playing the file's round or the round a log or report entry came from, under the name they last used. A note is
+  the staffer's own words and isn't checked against older names. Character names stay (`WGCaseFileText`).
 - **Storage:** `WGCaseFileSystem` writes the round's files to `wg_case_files/round-N.json` in the server's data folder
   every minute while they change, and once more at round end. After that they are archives: Archive lists past rounds,
   and an opened round's files can be read and pasted from but not changed.

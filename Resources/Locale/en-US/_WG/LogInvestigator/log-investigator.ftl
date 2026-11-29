@@ -141,7 +141,7 @@ wg-log-category-wolfgate = Wolfgate actions
 
 wg-log-report-encounter-title = Encounter report
 wg-log-report-timeline-title = Timeline of { $player }
-wg-log-report-nearby-title = Who was within { $radius } m at { $time }
+wg-log-report-nearby-title = Who was within { $radius } m at { $time } (estimated from position samples)
 wg-log-investigator-note-other-round = That log is from the round shown before; pick one from this round to search near it.
 wg-log-investigator-impact-low = Low
 wg-log-investigator-impact-medium = Medium
