@@ -93,6 +93,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         BuildImpacts();
         BuildCategories();
         BuildPresets();
+        InitializeCaseFiles();
         UpdateChips();
         ShowDetail();
     }
@@ -186,6 +187,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         _hasMore = false;
         _loadedQuery = null;
         _reportFilter = null;
+        _report = null;
         MoreButton.Disabled = true;
         ReportTitle.Text = string.Empty;
         ReportFilterButton.Visible = false;
@@ -291,6 +293,8 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
     public void ShowReport(LogReport report)
     {
         ReportTitle.Text = report.Title;
+        _report = report;
+        UpdateCaseButtons();
         _reportFilter = report.Filter;
         ReportFilterButton.Visible = report.Filter != null;
         Report.RemoveAllChildren();
@@ -581,6 +585,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
 
     private void ShowDetail()
     {
+        UpdateCaseButtons();
         RefActions.RemoveAllChildren();
         var detail = new FormattedMessage();
         if (_selected is not { } row)
@@ -753,10 +758,52 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
                 ToggleMode = true,
                 Pressed = true,
                 StyleClasses = { "OpenBoth" },
-                ModulateSelfOverride = LogInvestigatorStyle.ImpactColor(impact),
+                ToolTip = Loc.GetString("wg-log-investigator-impact-tooltip"),
             };
+            var picked = impact;
+            button.OnToggled += args => ImpactToggled(picked, args.Pressed);
             _impacts[impact] = button;
             ImpactButtons.AddChild(button);
+        }
+
+        UpdateImpactLook();
+    }
+
+    /// <summary>
+    /// With every impact shown, a click shows only that one; after that clicks add or remove impacts, and taking the
+    /// last one away shows them all again. Each change searches at once.
+    /// </summary>
+    private void ImpactToggled(LogImpact impact, bool pressed)
+    {
+        var others = _impacts.Where(i => i.Key != impact).Select(i => i.Value).ToList();
+        if (!pressed && others.All(b => b.Pressed))
+        {
+            foreach (var other in others)
+            {
+                other.Pressed = false;
+            }
+
+            _impacts[impact].Pressed = true;
+        }
+        else if (_impacts.Values.All(b => !b.Pressed))
+        {
+            foreach (var button in _impacts.Values)
+            {
+                button.Pressed = true;
+            }
+        }
+
+        UpdateImpactLook();
+        Search();
+    }
+
+    /// <summary>Impacts left out of the search are dimmed, so the filter shows at a glance.</summary>
+    private void UpdateImpactLook()
+    {
+        foreach (var (impact, button) in _impacts)
+        {
+            var color = LogInvestigatorStyle.ImpactColor(impact);
+            button.ModulateSelfOverride = button.Pressed ? color : color.WithAlpha(0.3f);
         }
     }
 

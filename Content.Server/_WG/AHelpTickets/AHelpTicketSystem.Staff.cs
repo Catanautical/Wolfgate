@@ -11,6 +11,7 @@ using Content.Shared._WG.ShipAccess;
 using Content.Shared.Chat;
 using Content.Shared.Clothing;
 using Content.Shared.Database;
+using Content.Shared.Guidebook;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Popups;
@@ -43,7 +44,6 @@ public sealed partial class AHelpTicketSystem
     [Dependency] private WGUnstuckSystem _unstuck = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
 
-
     /// <summary>How long a ticket waits before the same request for help can go out again.</summary>
     private static readonly TimeSpan AssistCooldown = TimeSpan.FromSeconds(30);
 
@@ -60,6 +60,8 @@ public sealed partial class AHelpTicketSystem
         SubscribeNetworkEvent<AHelpTicketUnstickMessage>(OnUnstick);
         SubscribeNetworkEvent<AHelpTicketSeenMessage>(OnPlayerSeen);
         SubscribeNetworkEvent<AHelpTicketPlayerCloseMessage>(OnPlayerClose);
+        SubscribeNetworkEvent<AHelpTicketShipJumpMessage>(OnShipJump);
+        SubscribeNetworkEvent<AHelpTicketGuideMessage>(OnGuide);
     }
 
     #region Viewers
@@ -241,6 +243,18 @@ public sealed partial class AHelpTicketSystem
         return ships.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>Puts the staffer aboard one of the player's ships, as Shipmaster's jump does.</summary>
+    private void OnShipJump(AHelpTicketShipJumpMessage msg, EntitySessionEventArgs args)
+    {
+        var staff = args.SenderSession;
+        if (!_admins.HasAdminFlag(staff, Content.Shared.Administration.AdminFlags.Admin)
+            || !TryGetEntity(msg.Grid, out var grid) || !HasComp<MapGridComponent>(grid))
+            return;
+
+        _shipAdmin.JumpTo(staff, grid.Value, out var result);
+        _chat.DispatchServerMessage(staff, result);
+    }
+
     #endregion
 
     #region Loadout
@@ -330,6 +344,20 @@ public sealed partial class AHelpTicketSystem
 
         // The player hears of it too, above all when it cost them.
         _chat.DispatchServerMessage(session, Loc.GetString("wg-ahelp-loadout-player", ("count", count), ("charged", charged)));
+    }
+
+    #endregion
+
+    #region Guidebook
+
+    /// <summary>Posts a guidebook page in the player's ticket as a link both sides can open.</summary>
+    private void OnGuide(AHelpTicketGuideMessage msg, EntitySessionEventArgs args)
+    {
+        var staff = args.SenderSession;
+        if (!_bwoink.WGCanAnswer(staff, msg.Player) || !_prototypes.TryIndex<GuideEntryPrototype>(msg.Guide, out var guide))
+            return;
+
+        _bwoink.WGShareGuide(staff, msg.Player, guide.ID, Loc.GetString(guide.Name));
     }
 
     #endregion

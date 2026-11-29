@@ -11,11 +11,17 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
   changes. Filters: mine, online, has notes, show closed. The search box matches names and #numbers at once; Enter
   searches everything ever said in stored tickets.
 - The chat is in the middle as message bubbles: the player on the left, staff on the right (the staffer's own lines
-  brighter, admin-only lines amber), notices in the middle. The column on its right has the ticket: Claim, Unclaim,
-  Resolve, Reject, IC issue and Reopen (hover text says what the player is shown), who else has it open, Request
-  assistance and Export .txt; then the player card (playtime, notes, bans, bank, past tickets), quick actions run as
-  the staffer's own console commands, and the player's ships, each opening in Shipmaster. Below the chat are a warning
-  when another staffer is typing in the same ahelp, and the macro menu.
+  brighter, admin-only lines amber), notices in the middle. The column on its right has the ticket (number, state and
+  player on one line each, cut short with the whole text on hover): Claim, Unclaim, Resolve, Reject, IC issue and
+  Reopen (hover text says what the player is shown), Assistance and Export .txt. Under Player are the card (playtime,
+  notes, bans, bank, past tickets) and what to look up: Player panel, Notes, Bans, Logs, Investigate, Ticket history.
+  Under Quick actions is what to do: Follow, Bring here, Respawn, Unstick, Provide loadout, Kick, Ban. Then the
+  player's ships, each opening in Shipmaster, with Jump to go aboard (WGShipAdminSystem.JumpTo). The card keeps
+  playtime and antag mark after the player disconnects (the card's stored playtime, and what the admin list said while
+  they were on). Case file shows the case file column beside it (CaseFiles). Below the chat are a warning when another
+  staffer is typing in the same ahelp, Guidebook and the macro menu.
+- Guidebook picks a guidebook page and posts it in the ticket as a link that opens it ([wgguide="ID"/], written by
+  the server only for an ID it knows), for the player and staff alike.
 - Request assistance pings the other staff who see the ticket: a sound of its own (`wg.ahelp.assist_sound`, the desk
   bell), sent apart from chat so it plays even with admin chat hidden, and an admin chat line with an Open ticket link
   (`[ahelpticket=KEY/]`). It is noted in the ticket, once per ticket every 30 s; with nobody else online, the staffer
@@ -23,12 +29,12 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
 - Provide loadout (Admin flag; on the ticket panel and the Player Panel) hands the player the loadout they picked for
   their job again, into their bag or hands, for free or charged to their bank (all or nothing). The price is fetched
   when the popup opens. Staff get a line in the ticket, the player a chat message, and it is admin logged.
-- Picking a macro stages it with what it will do; Send fires it. Admin only resets on each ticket change. Follow is
-  the one way to the player (no teleports); actions that need the player online or in a body grey out without one.
+- Picking a macro stages it with what it will do; Send fires it. Admin only resets on each ticket change. Bring here,
+  Respawn, Unstick and Kick take two clicks; actions that need the player online or in a body grey out without one.
 - A line sent while a closed ticket is shown opens a new ticket, and the panel moves to it.
 - An admin-only note on a player with no ticket this round opens none.
 - Who has a ticket open is tracked per staffer (`AHelpTicketViewMessage`) and shown as "Viewing" in the chat's
-  bottom-left corner and in the list. A staffer with no mouse or typing in the panel for 5 minutes stops counting.
+  bar between the chat and the reply box (with who is typing on its right) and in the list. A staffer with no mouse or typing in the panel for 5 minutes stops counting.
 - Seen marks: under the last line on the reader's side, "Seen" or "Not seen yet". Staff see whether the player has had
   the last staff reply on screen (`AHelpTicketSeenMessage`); the player sees whether a staffer has had the ticket open
   since their last line.
@@ -80,6 +86,8 @@ Entry points: `AHelpTicketSystem` (server; fed by `BwoinkSystem.WGTicketLine`), 
 - [`Content.Client/_WG/AHelpTickets/PlayerPanel.AHelpTickets.cs`](../../../Content.Client/_WG/AHelpTickets/PlayerPanel.AHelpTickets.cs)
 - [`Content.Client/_WG/AHelpTickets/WGAHelpChatPanel.cs`](../../../Content.Client/_WG/AHelpTickets/WGAHelpChatPanel.cs)
 - [`Content.Client/_WG/AHelpTickets/WGChatBubbleRow.cs`](../../../Content.Client/_WG/AHelpTickets/WGChatBubbleRow.cs)
+- [`Content.Client/_WG/AHelpTickets/WGGuideLinkTag.cs`](../../../Content.Client/_WG/AHelpTickets/WGGuideLinkTag.cs)
+- [`Content.Client/_WG/AHelpTickets/WGGuidePickerWindow.cs`](../../../Content.Client/_WG/AHelpTickets/WGGuidePickerWindow.cs)
 - [`Content.Client/_WG/AHelpTickets/WGLoadoutGrantWindow.cs`](../../../Content.Client/_WG/AHelpTickets/WGLoadoutGrantWindow.cs)
 - [`Content.Client/_WG/AHelpTickets/WGPlayerAHelpUIHandler.cs`](../../../Content.Client/_WG/AHelpTickets/WGPlayerAHelpUIHandler.cs)
 - [`Content.Client/_WG/AHelpTickets/WGTicketAHelpUIHandler.cs`](../../../Content.Client/_WG/AHelpTickets/WGTicketAHelpUIHandler.cs)

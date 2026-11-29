@@ -12,6 +12,7 @@ using Content.Shared._WG.AHelpTickets;
 using Content.Shared.Administration;
 using Content.Shared.GameTicking;
 using Content.Shared.Mind;
+using Content.Shared.Players.PlayTimeTracking;
 using Robust.Server.Player;
 using Robust.Shared;
 using Robust.Shared.Configuration;
@@ -405,8 +406,10 @@ public sealed partial class AHelpTicketSystem : EntitySystem
             var notes = _db.GetAllAdminRemarks(msg.Player.UserId);
             var bans = _db.GetServerBansAsync(null, msg.Player, null, null);
             var tickets = _db.GetAhelpTicketsForPlayerAsync(msg.Player.UserId, _cfg.GetCVar(AHelpTicketCVars.HistoryLimit));
-            await Task.WhenAll(notes, bans, tickets);
+            var playtimes = _db.GetPlayTimes(msg.Player.UserId);
+            await Task.WhenAll(notes, bans, tickets, playtimes);
 
+            card.Playtime = (await playtimes).FirstOrDefault(p => p.Tracker == PlayTimeTrackingShared.TrackerOverall.Id)?.TimeSpent;
             card.Notes = (await notes).Count;
             card.Bans = (await bans).Count;
             (card.TotalTickets, card.Previous) = await tickets;

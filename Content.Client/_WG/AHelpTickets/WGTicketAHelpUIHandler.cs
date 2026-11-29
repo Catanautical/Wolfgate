@@ -167,7 +167,6 @@ public sealed class WGTicketAHelpUIHandler : IAHelpUIHandler
         _clydeWindow.DisposeOnClose = true;
         _windowRoot = _ui.CreateWindowRoot(_clydeWindow);
         _windowRoot.AddChild(Control);
-        Control.PopOut.Visible = false;
     }
 
     private void OnRequestClosed(WindowRequestClosedEventArgs args)
@@ -192,7 +191,6 @@ public sealed class WGTicketAHelpUIHandler : IAHelpUIHandler
             return;
 
         Control = new AHelpTicketsControl(this) { VerticalExpand = true, HorizontalExpand = true };
-        Control.PopOut.OnPressed += _ => PopOut();
         foreach (var panel in _panels.Values)
         {
             panel.Orphan();

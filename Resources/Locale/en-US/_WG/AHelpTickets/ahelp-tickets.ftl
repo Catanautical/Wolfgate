@@ -33,6 +33,7 @@ wg-ahelp-loadout-given = [color=#7fd48a]{ $staff } gave the player their loadout
 }.[/color]
 wg-ahelp-assist-cooldown = You asked for help with this ticket a moment ago; ask again in { $seconds } s.
 wg-ahelp-assist-nobody = No other staff who see this ticket are online to ask.
+wg-ahelp-guide-shared = [color=#8fb8ff]{ $staff } shared the guidebook page "{ $title }":[/color] [wgguide="{ $id }"/]
 wg-ahelp-loadout-player = Staff gave you your job loadout again ({ $count } items){ $charged ->
     [0] .
    *[other] ; { $charged } credits were taken from your bank.
@@ -67,7 +68,6 @@ wg-ahelp-tickets-reopen = Reopen
 wg-ahelp-tickets-macros = Macros
 wg-ahelp-tickets-admin-only = Admin only
 wg-ahelp-tickets-play-sound = Play sound
-wg-ahelp-tickets-pop-out = Pop out
 wg-ahelp-tickets-state-Open = Open
 wg-ahelp-tickets-state-Claimed = Claimed
 wg-ahelp-tickets-state-Resolved = Resolved
@@ -75,7 +75,7 @@ wg-ahelp-tickets-state-Rejected = Rejected
 wg-ahelp-tickets-state-IcIssue = IC issue
 wg-ahelp-tickets-state-ClosedRoundEnd = Closed at round end
 wg-ahelp-tickets-state-ClosedByPlayer = Closed by the player
-wg-ahelp-tickets-header = { $character } ({ $username }) · { $state }{ $assignee ->
+wg-ahelp-tickets-header = { $number } · { $state }{ $assignee ->
     [none] {""}
    *[other] {" "}· { $assignee }
 }
@@ -93,7 +93,12 @@ wg-ahelp-tickets-assist-tooltip = Pings the other staff online with a sound and 
 wg-ahelp-tickets-export = Export .txt
 wg-ahelp-tickets-export-tooltip = Saves this conversation to a text file.
 wg-ahelp-tickets-viewers = Viewing: { $names }
-wg-ahelp-tickets-ship-tooltip = Open this ship in Shipmaster
+wg-ahelp-tickets-ship-tooltip = Open { $ship } in Shipmaster
+wg-ahelp-tickets-ship-jump = Jump
+wg-ahelp-tickets-ship-jump-tooltip = Puts you aboard this ship, as Shipmaster's jump does.
+wg-ahelp-tickets-section-actions = Quick actions
+wg-ahelp-tickets-case-file = Case file
+wg-ahelp-tickets-case-file-tooltip = Shows the case files beside the ticket, to collect evidence and paste it to the player.
 wg-ahelp-export-header = Ticket #{ $number } · round { $round } · { $character } ({ $username }) · { $state }
 wg-ahelp-assist-link = [Open ticket]
 wg-ahelp-chat-placeholder = Type a message and press Enter
@@ -101,6 +106,7 @@ wg-ahelp-chat-send = Send
 wg-ahelp-chat-seen = Seen
 wg-ahelp-chat-unseen = Not seen yet
 wg-ahelp-chat-viewing = Viewing: { $names }
+wg-ahelp-chat-viewing-nobody = No other staff viewing
 wg-ahelp-tickets-filtered = No tickets match these filters.
 wg-ahelp-tickets-link-gone = That ticket isn't in this round any more. Find it with Ticket history or the search box.
 wg-ahelp-tickets-row-assignee = Claimed by { $name }
@@ -147,6 +153,8 @@ wg-ahelp-action-investigate = Investigate
 wg-ahelp-action-player-panel = Player panel
 wg-ahelp-action-loadout = Provide loadout
 wg-ahelp-action-unstick = Unstick
+wg-ahelp-action-bring = Bring here
+wg-ahelp-action-bring-tooltip = Teleports the player to you. Click twice.
 wg-ahelp-action-unstick-tooltip = Moves the player out of whatever they're stuck in, to the nearest clear floor, as their own Unstick me does but without its cooldown. Click twice.
 wg-ahelp-action-loadout-tooltip = Gives the player their job loadout again, free or charged to their bank.
 
@@ -165,6 +173,16 @@ wg-ahelp-loadout-charge = { $price ->
    *[other] Charge the player ({ $price })
 }
 wg-ahelp-loadout-cancel = Cancel
+
+## Guidebook links
+
+wg-ahelp-guide-button = Guidebook
+wg-ahelp-guide-button-tooltip = Share a guidebook page with the player as a link they can open.
+wg-ahelp-guide-title = Share a guidebook page
+wg-ahelp-guide-search = Search pages
+wg-ahelp-guide-hint = Pick a page to post it in the ticket.
+wg-ahelp-guide-none = No pages match.
+wg-ahelp-guide-link = [Open in guidebook: { $title }]
 
 ## History and search
 

@@ -30,18 +30,21 @@
                         <Control MinWidth="8" />
                         <CheckBox Name="PlaySound" Access="Public" Text="{Loc 'wg-ahelp-tickets-play-sound'}" Pressed="True" />
                         <Control HorizontalExpand="True" />
-                        <OptionButton Name="Macros" />
+                        <Button Name="GuideButton" Text="{Loc 'wg-ahelp-guide-button'}" ToolTip="{Loc 'wg-ahelp-guide-button-tooltip'}" StyleClasses="OpenRight" />
+                        <OptionButton Name="Macros" StyleClasses="OpenLeft" />
                     </BoxContainer>
                 </BoxContainer>
-                <!-- The scrollbar's room is kept, so text wraps once at the width it is drawn at and never runs under buttons. -->
-                <ScrollContainer HScrollEnabled="False" ReserveScrollbarSpace="True" SizeFlagsStretchRatio="1" MinWidth="310">
-                    <BoxContainer Name="InfoColumn" Orientation="Vertical" HorizontalExpand="True" Margin="4 0 0 0">
+                <BoxContainer Orientation="Horizontal" SizeFlagsStretchRatio="1" VerticalExpand="True">
+                <!-- The scrollbar's room is kept, and every line is a single label, so nothing re-wraps under the buttons. -->
+                <ScrollContainer HScrollEnabled="False" ReserveScrollbarSpace="True" MinWidth="310" HorizontalExpand="True">
+                    <BoxContainer Name="InfoColumn" Orientation="Vertical" HorizontalExpand="True" Margin="4 0 4 4" SeparationOverride="2">
                         <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
                             <Label Text="{Loc 'wg-ahelp-tickets-section-ticket'}" StyleClasses="LabelHeading" HorizontalExpand="True" />
-                            <Button Name="PopOut" Access="Public" Text="{Loc 'wg-ahelp-tickets-pop-out'}" />
+                            <Button Name="CaseToggle" ToggleMode="True" Text="{Loc 'wg-ahelp-tickets-case-file'}" ToolTip="{Loc 'wg-ahelp-tickets-case-file-tooltip'}" Visible="False" />
                         </BoxContainer>
-                        <RichTextLabel Name="Header" />
-                        <GridContainer Columns="2" HorizontalExpand="True">
+                        <Label Name="HeaderTitle" ClipText="True" MouseFilter="Stop" HorizontalExpand="True" />
+                        <Label Name="HeaderName" ClipText="True" MouseFilter="Stop" HorizontalExpand="True" StyleClasses="LabelSubText" />
+                        <GridContainer Columns="2" HorizontalExpand="True" Margin="0 2 0 0">
                             <Button Name="ClaimButton" Text="{Loc 'wg-ahelp-tickets-claim'}" ToolTip="{Loc 'wg-ahelp-tickets-claim-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
                             <Button Name="UnclaimButton" Text="{Loc 'wg-ahelp-tickets-unclaim'}" ToolTip="{Loc 'wg-ahelp-tickets-unclaim-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
                             <Button Name="ResolveButton" Text="{Loc 'wg-ahelp-tickets-resolve'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
@@ -51,13 +54,17 @@
                             <Button Name="AssistButton" Text="{Loc 'wg-ahelp-tickets-assist'}" ToolTip="{Loc 'wg-ahelp-tickets-assist-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
                             <Button Name="ExportButton" Text="{Loc 'wg-ahelp-tickets-export'}" ToolTip="{Loc 'wg-ahelp-tickets-export-tooltip'}" StyleClasses="OpenBoth" HorizontalExpand="True" ClipText="True" />
                         </GridContainer>
-                        <Label Text="{Loc 'wg-ahelp-tickets-section-player'}" StyleClasses="LabelHeading" Margin="0 6 0 0" />
-                        <RichTextLabel Name="Card" />
+                        <Label Text="{Loc 'wg-ahelp-tickets-section-player'}" StyleClasses="LabelHeading" Margin="0 8 0 0" />
+                        <BoxContainer Name="Card" Orientation="Vertical" HorizontalExpand="True" />
+                        <GridContainer Name="InfoActions" Columns="2" HorizontalExpand="True" Margin="0 2 0 0" />
+                        <Label Name="ActionsHeading" Text="{Loc 'wg-ahelp-tickets-section-actions'}" StyleClasses="LabelHeading" Margin="0 8 0 0" />
                         <GridContainer Name="Actions" Columns="2" HorizontalExpand="True" />
-                        <Label Name="ShipsHeading" Text="{Loc 'wg-ahelp-tickets-section-ships'}" StyleClasses="LabelHeading" Margin="0 6 0 0" Visible="False" />
+                        <Label Name="ShipsHeading" Text="{Loc 'wg-ahelp-tickets-section-ships'}" StyleClasses="LabelHeading" Margin="0 8 0 0" Visible="False" />
                         <BoxContainer Name="Ships" Orientation="Vertical" HorizontalExpand="True" />
                     </BoxContainer>
                 </ScrollContainer>
+                <BoxContainer Name="CaseColumn" Orientation="Vertical" Visible="False" MinWidth="320" Margin="6 0 0 4" />
+                </BoxContainer>
             </SplitContainer>
         </SplitContainer>
     </PanelContainer>

@@ -124,8 +124,14 @@ public sealed partial class PlayerPanelEui : BaseEui
                 _eui.OpenEui(ui, Player);
                 ui.SetLogFilter(search: _targetPlayer.Username);
                 break;
-            case PlayerPanelDeleteMessage:
+            // WOLFGATE(Administration) START: the Rejuvenate button offers a Second Chance instead
             case PlayerPanelRejuvenationMessage:
+                if (_admins.HasAdminFlag(Player, AdminFlags.Admin))
+                    _entity.System<Content.Server._WG.Administration.Systems.SecondChanceSystem>().OfferFromPanel(Player, _targetPlayer.UserId);
+                break;
+            // WOLFGATE END
+            case PlayerPanelDeleteMessage:
+            // case PlayerPanelRejuvenationMessage: // WOLFGATE(Administration): handled above as Second Chance
                 if (!_admins.HasAdminFlag(Player, AdminFlags.Debug) ||
                     !_player.TryGetSessionById(_targetPlayer.UserId, out session) ||
                     session.AttachedEntity == null)

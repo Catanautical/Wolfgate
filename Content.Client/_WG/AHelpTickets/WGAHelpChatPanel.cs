@@ -33,7 +33,6 @@ public sealed class WGAHelpChatPanel : BoxContainer
     private readonly BoxContainer _lines;
     private readonly Label _typing;
     private readonly Label _viewers;
-    private readonly PanelContainer _viewersBox;
     private readonly Label _seenLabel;
 
     /// <summary>The side of the last player or staff bubble, which the seen mark follows.</summary>
@@ -86,35 +85,41 @@ public sealed class WGAHelpChatPanel : BoxContainer
         _scroll.AddChild(_lines);
         _seenLabel = new Label { StyleClasses = { "LabelSubText" }, HorizontalAlignment = HAlignment.Right, Margin = new Thickness(0, -4, 4, 0) };
 
-        // Who else is reading, floated in the chat's bottom-left corner over the bubbles.
-        _viewers = new Label { StyleClasses = { "LabelSubText" } };
-        _viewersBox = new PanelContainer
-        {
-            HorizontalAlignment = HAlignment.Left,
-            VerticalAlignment = VAlignment.Bottom,
-            Margin = new Thickness(6),
-            Visible = false,
-            MouseFilter = MouseFilterMode.Ignore,
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#101015dd"),
-                ContentMarginLeftOverride = 6,
-                ContentMarginRightOverride = 6,
-                ContentMarginTopOverride = 2,
-                ContentMarginBottomOverride = 2,
-            },
-            Children = { _viewers },
-        };
-
         AddChild(new PanelContainer
         {
             VerticalExpand = true,
             PanelOverride = new StyleBoxFlat { BackgroundColor = Color.FromHex("#1b1b22") },
-            Children = { _scroll, _viewersBox },
+            Children = { _scroll },
         });
 
-        _typing = new Label { StyleClasses = { "LabelSubText" }, Text = " " };
-        AddChild(_typing);
+        // A bar between the chat and the reply box: who else is reading on the left, who is typing on the right.
+        _viewers = new Label { StyleClasses = { "LabelSubText" }, HorizontalExpand = true, ClipText = true, MouseFilter = MouseFilterMode.Stop };
+        _typing = new Label { StyleClasses = { "LabelSubText" }, ClipText = true };
+        AddChild(new PanelContainer
+        {
+            HorizontalExpand = true,
+            MinHeight = 20,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#14141a"),
+                BorderColor = Color.FromHex("#2c2c36"),
+                BorderThickness = new Thickness(0, 1, 0, 1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 2,
+                ContentMarginBottomOverride = 2,
+            },
+            Children =
+            {
+                new BoxContainer
+                {
+                    Orientation = LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 8,
+                    Children = { _viewers, _typing },
+                },
+            },
+        });
 
         var inputRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal, HorizontalExpand = true };
         Input = new LineEdit { HorizontalExpand = true, PlaceHolder = Loc.GetString("wg-ahelp-chat-placeholder") };
@@ -239,11 +244,14 @@ public sealed class WGAHelpChatPanel : BoxContainer
         _seenLabel.Text = Loc.GetString(seen ? "wg-ahelp-chat-seen" : "wg-ahelp-chat-unseen");
     }
 
-    /// <summary>Shows who else is reading this chat, in its bottom-left corner; nobody hides it.</summary>
+    /// <summary>Shows who else is reading this chat in the bar above the reply box.</summary>
     public void SetViewers(IReadOnlyList<string> names)
     {
-        _viewersBox.Visible = names.Count > 0;
-        _viewers.Text = Loc.GetString("wg-ahelp-chat-viewing", ("names", string.Join(", ", names)));
+        var joined = string.Join(", ", names);
+        _viewers.Text = names.Count > 0
+            ? Loc.GetString("wg-ahelp-chat-viewing", ("names", joined))
+            : Loc.GetString("wg-ahelp-chat-viewing-nobody");
+        _viewers.ToolTip = names.Count > 0 ? joined : null;
     }
 
     /// <summary>Every line so far as plain text, oldest first.</summary>
@@ -272,7 +280,7 @@ public sealed class WGAHelpChatPanel : BoxContainer
     private void UpdateTyping()
     {
         _typing.Text = _typingLeft.Count == 0
-            ? " "
+            ? string.Empty
             : Loc.GetString("bwoink-system-typing-indicator",
                 ("players", string.Join(", ", _typingLeft.Keys)),
                 ("count", _typingLeft.Count));

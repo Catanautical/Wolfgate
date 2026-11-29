@@ -4,6 +4,7 @@ using System.Text;
 using Content.Client.Administration.Managers;
 using Content.Client.Administration.Systems;
 using Content.Client.Administration.UI;
+using Content.Client._WG.CaseFiles;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._WG.AHelpTickets;
 using Content.Shared._WG.EventStaff;
@@ -59,7 +60,12 @@ public sealed partial class AHelpTicketsControl : Control
     private TimeSpan _sinceRefresh;
     private TimeSpan _collisionLeft;
     private WGLoadoutGrantWindow? _loadoutWindow;
+    private WGGuidePickerWindow? _guideWindow;
+    private WGCaseFilePanel? _casePanel;
     private WGAHelpMacroPrototype? _pendingMacro;
+
+    /// <summary>Each player's entry from the admin list while they were last online.</summary>
+    private readonly Dictionary<NetUserId, PlayerInfo> _known = new();
 
     /// <summary>When each ticket may ask for help again, by key, so switching tickets doesn't reset it.</summary>
     private readonly Dictionary<int, TimeSpan> _assistUntil = new();
@@ -107,6 +113,11 @@ public sealed partial class AHelpTicketsControl : Control
         AdminOnly.OnToggled += args => PlaySound.Disabled = args.Pressed;
         MacroSend.OnPressed += _ => ConfirmMacro();
         MacroCancel.OnPressed += _ => ShowMacroConfirm(null);
+        GuideButton.OnPressed += _ => OpenGuidePicker();
+
+        // Case files hold logs, so only staff who may read logs get the column.
+        CaseToggle.Visible = _admin.HasFlag(AdminFlags.Logs);
+        CaseToggle.OnToggled += args => ShowCaseFiles(args.Pressed);
 
         // What the player is shown when staff close their ticket each way.
         ResolveButton.ToolTip = CloseTooltip("wg-bwoink-resolved-player");
@@ -258,6 +269,12 @@ public sealed partial class AHelpTicketsControl : Control
 
     private void OnPlayersChanged(List<PlayerInfo> players)
     {
+        foreach (var player in players)
+        {
+            if (player.Connected)
+                _known[player.SessionId] = player;
+        }
+
         if (SelectedPlayer != null)
             UpdateCard();
     }
@@ -550,23 +567,23 @@ public sealed partial class AHelpTicketsControl : Control
         UpdateAssist();
         ExportButton.Disabled = !hasPlayer;
         Macros.Disabled = !hasPlayer;
+        GuideButton.Disabled = !hasPlayer;
 
-        var header = new FormattedMessage();
-        if (ticket != null)
-        {
-            header.AddText($"{NumberText(ticket)} · ");
-            header.AddText(Loc.GetString("wg-ahelp-tickets-header",
-                ("character", ticket.Character),
-                ("username", ticket.Username),
+        // One line each for the ticket and the player, clipped with the whole text on hover, so they never wrap.
+        var title = ticket == null
+            ? string.Empty
+            : Loc.GetString("wg-ahelp-tickets-header",
+                ("number", NumberText(ticket)),
                 ("state", Loc.GetString($"wg-ahelp-tickets-state-{ticket.State}")),
-                ("assignee", ticket.State == AHelpTicketState.Claimed ? ticket.AssigneeName ?? "none" : "none")));
-        }
-        else if (Info() is { } info)
-        {
-            header.AddText($"{info.CharacterName} ({info.Username})");
-        }
-
-        Header.SetMessage(header);
+                ("assignee", ticket.State == AHelpTicketState.Claimed ? ticket.AssigneeName ?? "none" : "none"));
+        var name = ticket != null
+            ? PlayerName(ticket.Character, ticket.Username)
+            : Info() is { } info ? PlayerName(info.CharacterName, info.Username) : string.Empty;
+        HeaderTitle.Text = title;
+        HeaderTitle.ToolTip = title;
+        HeaderTitle.Visible = title.Length > 0;
+        HeaderName.Text = name;
+        HeaderName.ToolTip = name;
 
         // On a closed ticket with nothing else open, the next line opens a new ticket; the input says so.
         if (SelectedPlayer is { } chatPlayer && _handler.TryGetChannel(chatPlayer, out var chat))
@@ -584,46 +601,99 @@ public sealed partial class AHelpTicketsControl : Control
         }
 
         UpdateCard();
+        _casePanel?.SetTicket(SelectedPlayer, ticket?.Number is > 0 ? ticket.Number : (int?) null, name);
         ReportView();
     }
 
+    /// <summary>Shows or hides the case file column beside the player column.</summary>
+    private void ShowCaseFiles(bool show)
+    {
+        CaseColumn.Visible = show;
+        if (show && _casePanel == null)
+        {
+            _casePanel = new WGCaseFilePanel(ticketMode: true) { VerticalExpand = true };
+            CaseColumn.AddChild(_casePanel);
+        }
+
+        UpdateSelection();
+    }
+
+    private static string PlayerName(string character, string username)
+    {
+        return character.Length > 0 ? $"{character} ({username})" : username;
+    }
+
+    /// <summary>
+    /// The selected player's entry in the admin player list. A player who left keeps what was known while they were
+    /// on, since the list drops their playtime, antag mark and character once they disconnect.
+    /// </summary>
     private PlayerInfo? Info()
     {
-        return SelectedPlayer is { } player ? _adminSystem.PlayerList.FirstOrDefault(p => p.SessionId == player) : null;
+        if (SelectedPlayer is not { } player)
+            return null;
+
+        var live = _adminSystem.PlayerList.FirstOrDefault(p => p.SessionId == player);
+        if (live is { Connected: true })
+        {
+            _known[player] = live;
+            return live;
+        }
+
+        if (!_known.TryGetValue(player, out var known))
+            return live;
+
+        return known with { Connected = false, NetEntity = live?.NetEntity, IdentityName = live?.IdentityName ?? known.IdentityName };
     }
 
     private void UpdateCard()
     {
-        var card = new FormattedMessage();
-        if (Info() is { } info)
+        Card.RemoveAllChildren();
+        if (SelectedPlayer is not { } player)
+        {
+            UpdateActionStates();
+            return;
+        }
+
+        var info = Info();
+        var stored = _tickets.Card(player);
+
+        // The live list's playtime while the player is on, otherwise the server's stored figure from the card.
+        var playtime = info?.OverallPlaytime ?? stored?.Playtime;
+        var first = new List<string>();
+        if (playtime is { } time)
         {
             var threshold = TimeSpan.FromMinutes(_cfg.GetCVar(CCVars.NewPlayerThreshold));
-            var playtime = info.OverallPlaytime ?? TimeSpan.Zero;
-            card.AddText(Loc.GetString("wg-ahelp-card-playtime",
-                ("hours", (int) playtime.TotalHours),
-                ("new", playtime <= threshold)));
-            if (info.Antag)
-                card.AddText($" · {Loc.GetString("wg-ahelp-card-antag")}");
-            if (!info.Connected)
-                card.AddText($" · {Loc.GetString("wg-ahelp-tickets-offline")}");
+            first.Add(Loc.GetString("wg-ahelp-card-playtime", ("hours", (int) time.TotalHours), ("new", time <= threshold)));
         }
+        if (info is { Antag: true })
+            first.Add(Loc.GetString("wg-ahelp-card-antag"));
+        if (info is not { Connected: true })
+            first.Add(Loc.GetString("wg-ahelp-tickets-offline"));
+        AddCardLine(string.Join(" · ", first));
 
-        if (SelectedPlayer is { } player && _tickets.Card(player) is { } stored)
+        if (stored != null)
         {
-            card.PushNewline();
-            card.AddText(Loc.GetString("wg-ahelp-card-notes", ("notes", stored.Notes), ("bans", stored.Bans)));
+            var second = Loc.GetString("wg-ahelp-card-notes", ("notes", stored.Notes), ("bans", stored.Bans));
             if (stored.Bank is { } bank)
-                card.AddText($" · {Loc.GetString("wg-ahelp-card-bank", ("bank", bank))}");
-            card.PushNewline();
-            card.AddText(Loc.GetString("wg-ahelp-card-tickets", ("count", stored.TotalTickets)));
+                second += $" · {Loc.GetString("wg-ahelp-card-bank", ("bank", bank))}";
+            AddCardLine(second);
+            AddCardLine(Loc.GetString("wg-ahelp-card-tickets", ("count", stored.TotalTickets)));
         }
-        else if (SelectedPlayer != null)
+        else
         {
-            card.AddText($" · {Loc.GetString("wg-ahelp-card-loading")}");
+            AddCardLine(Loc.GetString("wg-ahelp-card-loading"));
         }
 
-        Card.SetMessage(card);
         UpdateActionStates();
+    }
+
+    /// <summary>A card line on one row, clipped with the whole text on hover.</summary>
+    private void AddCardLine(string text)
+    {
+        if (text.Length == 0)
+            return;
+
+        Card.AddChild(new Label { Text = text, ToolTip = text, ClipText = true, HorizontalExpand = true, MouseFilter = MouseFilterMode.Stop });
     }
 
     /// <summary>Greys out the quick actions that can't do anything with the player offline or out of a body.</summary>
@@ -637,77 +707,89 @@ public sealed partial class AHelpTicketsControl : Control
         }
     }
 
-    /// <summary>Quick actions for the selected player, each shown only when the staffer may run its command.</summary>
+    /// <summary>
+    /// The selected player's buttons, each shown only when the staffer may run its command: what to look up about the
+    /// player under Player, and what to do to them under Quick actions.
+    /// </summary>
     private void BuildActions()
     {
+        InfoActions.RemoveAllChildren();
         Actions.RemoveAllChildren();
         _confirmations.Clear();
         _actionStates.Clear();
         if (SelectedPlayer is not { } player)
+        {
+            ActionsHeading.Visible = false;
             return;
+        }
 
-        // Follow is the one way to go to the player; teleporting them to staff is left to the Player Panel.
-        AddAction("wg-ahelp-action-follow", "follow", () => Info()?.NetEntity is { } ent ? $"follow \"{ent}\"" : null,
-            usable: () => Info()?.NetEntity != null);
-        AddAction("wg-ahelp-action-respawn", "respawn", () => Info() is { } info ? $"respawn \"{info.Username}\"" : null, confirm: true,
-            usable: () => Info() is { Connected: true });
-        AddAction("wg-ahelp-action-player-panel", "playerpanel", () => Info() is { } info ? $"playerpanel \"{info.Username}\"" : null,
+        AddAction(InfoActions, "wg-ahelp-action-player-panel", "playerpanel", () => Info() is { } info ? $"playerpanel \"{info.Username}\"" : null,
             usable: () => Info() != null);
-        AddAction("wg-ahelp-action-notes", "adminnotes", () => $"adminnotes \"{player}\"");
-        AddAction("wg-ahelp-action-bans", "banlist", () => $"banlist \"{player}\"");
-        AddAction("wg-ahelp-action-ban", "banpanel", () => $"banpanel \"{player}\"");
-        AddAction("wg-ahelp-action-kick", "kick", () => Info() is { } info ? $"kick \"{info.Username}\"" : null, confirm: true,
+        AddAction(InfoActions, "wg-ahelp-action-notes", "adminnotes", () => $"adminnotes \"{player}\"");
+        AddAction(InfoActions, "wg-ahelp-action-bans", "banlist", () => $"banlist \"{player}\"");
+        AddAction(InfoActions, "wg-ahelp-action-logs", "wglogs", () => $"wglogs player {player}");
+        AddAction(InfoActions, "wg-ahelp-action-investigate", "wginvestigate", () => CurrentTicket() is { } t ? $"wginvestigate {t.Key}" : $"wglogs player {player}");
+        AddButton(InfoActions, "wg-ahelp-history-title", null, () =>
+        {
+            if (SelectedPlayer is { } selected)
+                _handler.OpenHistory().ShowPlayer(selected, Info()?.Username ?? selected.ToString());
+        });
+
+        var me = _player.LocalSession?.Name;
+        AddAction(Actions, "wg-ahelp-action-follow", "follow", () => Info()?.NetEntity is { } ent ? $"follow \"{ent}\"" : null,
+            usable: () => Info()?.NetEntity != null);
+        if (me != null)
+        {
+            AddAction(Actions, "wg-ahelp-action-bring", "tpto", () => Info() is { } info ? $"tpto \"{me}\" \"{info.Username}\"" : null, confirm: true,
+                usable: () => Info() is { Connected: true, NetEntity: not null }, tip: "wg-ahelp-action-bring-tooltip");
+        }
+        AddAction(Actions, "wg-ahelp-action-respawn", "respawn", () => Info() is { } info ? $"respawn \"{info.Username}\"" : null, confirm: true,
             usable: () => Info() is { Connected: true });
-        AddAction("wg-ahelp-action-logs", "wglogs", () => $"wglogs player {player}");
-        AddAction("wg-ahelp-action-investigate", "wginvestigate", () => CurrentTicket() is { } t ? $"wginvestigate {t.Key}" : $"wglogs player {player}");
 
         if (_admin.HasFlag(AdminFlags.Admin))
         {
-            var loadout = new Button
-            {
-                Text = Loc.GetString("wg-ahelp-action-loadout"),
-                ToolTip = Loc.GetString("wg-ahelp-action-loadout-tooltip"),
-                StyleClasses = { "OpenBoth" },
-                HorizontalExpand = true,
-                ClipText = true,
-            };
-            loadout.OnPressed += _ => OpenLoadout();
-            Actions.AddChild(loadout);
-            _actionStates.Add((loadout, () => Info() is { Connected: true, NetEntity: not null }, loadout.ToolTip));
-
-            var unstick = new Button
-            {
-                Text = Loc.GetString("wg-ahelp-action-unstick"),
-                ToolTip = Loc.GetString("wg-ahelp-action-unstick-tooltip"),
-                StyleClasses = { "OpenBoth" },
-                HorizontalExpand = true,
-                ClipText = true,
-            };
+            var unstick = AddButton(Actions, "wg-ahelp-action-unstick", "wg-ahelp-action-unstick-tooltip", null);
             unstick.OnPressed += _ =>
             {
                 if (AdminUIHelpers.TryConfirm(unstick, _confirmations) && SelectedPlayer is { } stuck)
                     _tickets.Unstick(stuck);
             };
-            Actions.AddChild(unstick);
             _actionStates.Add((unstick, () => Info() is { Connected: true, NetEntity: not null }, unstick.ToolTip));
+
+            var loadout = AddButton(Actions, "wg-ahelp-action-loadout", "wg-ahelp-action-loadout-tooltip", OpenLoadout);
+            _actionStates.Add((loadout, () => Info() is { Connected: true, NetEntity: not null }, loadout.ToolTip));
         }
 
-        var history = new Button { Text = Loc.GetString("wg-ahelp-history-title"), StyleClasses = { "OpenBoth" }, HorizontalExpand = true, ClipText = true };
-        history.OnPressed += _ =>
-        {
-            if (SelectedPlayer is { } selected)
-                _handler.OpenHistory().ShowPlayer(selected, Info()?.Username ?? selected.ToString());
-        };
-        Actions.AddChild(history);
+        AddAction(Actions, "wg-ahelp-action-kick", "kick", () => Info() is { } info ? $"kick \"{info.Username}\"" : null, confirm: true,
+            usable: () => Info() is { Connected: true });
+        AddAction(Actions, "wg-ahelp-action-ban", "banpanel", () => $"banpanel \"{player}\"");
+
+        ActionsHeading.Visible = Actions.ChildCount > 0;
         UpdateActionStates();
     }
 
-    private void AddAction(string name, string command, Func<string?> line, bool confirm = false, Func<bool>? usable = null)
+    private Button AddButton(Control grid, string name, string? tip, Action? pressed)
+    {
+        var button = new Button
+        {
+            Text = Loc.GetString(name),
+            ToolTip = tip == null ? null : Loc.GetString(tip),
+            StyleClasses = { "OpenBoth" },
+            HorizontalExpand = true,
+            ClipText = true,
+        };
+        if (pressed != null)
+            button.OnPressed += _ => pressed();
+        grid.AddChild(button);
+        return button;
+    }
+
+    private void AddAction(Control grid, string name, string command, Func<string?> line, bool confirm = false, Func<bool>? usable = null, string? tip = null)
     {
         if (!_admin.CanCommand(command))
             return;
 
-        var button = new Button { Text = Loc.GetString(name), StyleClasses = { "OpenBoth" }, HorizontalExpand = true, ClipText = true };
+        var button = AddButton(grid, name, tip, null);
         button.OnPressed += _ =>
         {
             if (confirm && !AdminUIHelpers.TryConfirm(button, _confirmations))
@@ -716,12 +798,11 @@ public sealed partial class AHelpTicketsControl : Control
             if (line() is { } text)
                 _console.ExecuteCommand(text);
         };
-        Actions.AddChild(button);
         if (usable != null)
-            _actionStates.Add((button, usable, null));
+            _actionStates.Add((button, usable, button.ToolTip));
     }
 
-    /// <summary>A button per ship the player owns, each opening it in Shipmaster.</summary>
+    /// <summary>A row per ship the player owns: its name opens it in Shipmaster, Jump puts the staffer aboard.</summary>
     private void BuildShips(AHelpTicketPlayerCardMessage card)
     {
         Ships.RemoveAllChildren();
@@ -732,18 +813,44 @@ public sealed partial class AHelpTicketsControl : Control
 
         foreach (var ship in card.Ships)
         {
-            var button = new Button
+            var grid = ship.Grid;
+            var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true };
+            var open = new Button
             {
                 Text = ship.Name,
-                ToolTip = Loc.GetString("wg-ahelp-tickets-ship-tooltip"),
+                ToolTip = Loc.GetString("wg-ahelp-tickets-ship-tooltip", ("ship", ship.Name)),
                 ClipText = true,
-                StyleClasses = { "OpenBoth" },
+                StyleClasses = { "OpenRight" },
                 HorizontalExpand = true,
             };
-            var grid = ship.Grid;
-            button.OnPressed += _ => _console.ExecuteCommand($"{WGShipAdminCommands.Panel} {grid}");
-            Ships.AddChild(button);
+            open.OnPressed += _ => _console.ExecuteCommand($"{WGShipAdminCommands.Panel} {grid}");
+            var jump = new Button
+            {
+                Text = Loc.GetString("wg-ahelp-tickets-ship-jump"),
+                ToolTip = Loc.GetString("wg-ahelp-tickets-ship-jump-tooltip"),
+                StyleClasses = { "OpenLeft" },
+            };
+            jump.OnPressed += _ => _tickets.JumpToShip(grid);
+            row.AddChild(open);
+            row.AddChild(jump);
+            Ships.AddChild(row);
         }
+    }
+
+    /// <summary>Lets the staffer pick a guidebook page to post in the chat as a link the player can open.</summary>
+    private void OpenGuidePicker()
+    {
+        if (SelectedPlayer is not { } player)
+            return;
+
+        _guideWindow?.Close();
+        _guideWindow = new WGGuidePickerWindow();
+        _guideWindow.Picked += guide =>
+        {
+            if (SelectedPlayer == player)
+                _tickets.ShareGuide(player, guide);
+        };
+        _guideWindow.OpenCentered();
     }
 
     /// <summary>Asks whether to give the player's loadout for free or charge them for it.</summary>
@@ -868,6 +975,7 @@ public sealed partial class AHelpTicketsControl : Control
 
         _tickets.View(null);
         _loadoutWindow?.Close();
+        _guideWindow?.Close();
         _tickets.TicketsChanged -= OnTicketsChanged;
         _tickets.CardReceived -= OnCardReceived;
         _adminSystem.PlayerListChanged -= OnPlayersChanged;

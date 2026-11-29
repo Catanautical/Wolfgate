@@ -167,6 +167,9 @@ public sealed class AHelpTicketPlayerCardMessage : EntityEventArgs
     public List<AHelpTicketHistoryEntry> Previous = new();
     public List<AHelpTicketShip> Ships = new();
 
+    /// <summary>Their overall playtime as stored, which the admin player list drops once they disconnect.</summary>
+    public TimeSpan? Playtime;
+
     /// <summary>What the player's job loadout costs; null when they have no body or loadout to give.</summary>
     public int? LoadoutPrice;
 }
@@ -258,4 +261,19 @@ public sealed class AHelpTicketPlayerCloseMessage : EntityEventArgs
 public sealed class AHelpTicketUnstickMessage(NetUserId player) : EntityEventArgs
 {
     public readonly NetUserId Player = player;
+}
+
+/// <summary>Staff to server: put the staffer aboard a ship, as Shipmaster's jump does.</summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketShipJumpMessage(NetEntity grid) : EntityEventArgs
+{
+    public readonly NetEntity Grid = grid;
+}
+
+/// <summary>Staff to server: post a guidebook page in the player's ticket as a link they can open.</summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketGuideMessage(NetUserId player, string guide) : EntityEventArgs
+{
+    public readonly NetUserId Player = player;
+    public readonly string Guide = guide;
 }

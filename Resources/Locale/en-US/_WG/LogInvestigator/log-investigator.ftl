@@ -111,3 +111,14 @@ cmd-wglogs-off = The log investigator is off (wg.admin_logs.investigator); use a
 cmd-wginvestigate-desc = Opens the log investigator on an ahelp ticket, with its encounter report.
 cmd-wginvestigate-help = Usage: wginvestigate TICKETKEY (the ticket panel's Investigate button runs this)
 cmd-wginvestigate-no-ticket = No ticket with that key this round.
+
+## Case files
+
+wg-log-investigator-case-file = Case file
+wg-log-investigator-case-file-tooltip = Shows the case file column, where logs and reports collect as evidence.
+wg-log-investigator-add-log = Add log to case
+wg-log-investigator-add-log-tooltip = Adds the picked log to the open case file.
+wg-log-investigator-add-report = Add to case
+wg-log-investigator-add-report-tooltip = Adds this report to the open case file, a section to an entry.
+wg-log-investigator-add-no-case = Open or start a case file of this round first (Case file).
+wg-log-investigator-impact-tooltip = With all shown, a click shows only this impact. Then clicks add or remove impacts; the list updates at once.

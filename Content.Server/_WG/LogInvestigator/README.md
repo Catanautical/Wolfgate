@@ -60,6 +60,7 @@ search (which never found ids), cursor paging in the cache, the requested order 
 
 - [`Content.Client/_WG/LogInvestigator/LogInvestigatorEui.cs`](../../../Content.Client/_WG/LogInvestigator/LogInvestigatorEui.cs)
 - [`Content.Client/_WG/LogInvestigator/LogInvestigatorStyle.cs`](../../../Content.Client/_WG/LogInvestigator/LogInvestigatorStyle.cs)
+- [`Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.CaseFiles.cs`](../../../Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.CaseFiles.cs)
 - [`Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml`](../../../Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml)
 - [`Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml.cs`](../../../Content.Client/_WG/LogInvestigator/LogInvestigatorWindow.xaml.cs)
 - [`Content.Client/_WG/LogInvestigator/LogRowControl.cs`](../../../Content.Client/_WG/LogInvestigator/LogRowControl.cs)

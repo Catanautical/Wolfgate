@@ -122,6 +122,18 @@ public sealed class AHelpTicketClientSystem : EntitySystem
         RaiseNetworkEvent(new AHelpTicketUnstickMessage(player));
     }
 
+    /// <summary>Puts the staffer aboard a ship, as Shipmaster's jump does.</summary>
+    public void JumpToShip(NetEntity grid)
+    {
+        RaiseNetworkEvent(new AHelpTicketShipJumpMessage(grid));
+    }
+
+    /// <summary>Posts a guidebook page in the player's ticket as a link they can open.</summary>
+    public void ShareGuide(NetUserId player, string guide)
+    {
+        RaiseNetworkEvent(new AHelpTicketGuideMessage(player, guide));
+    }
+
     /// <summary>The local player has had the last staff reply on screen.</summary>
     public void SendSeen()
     {

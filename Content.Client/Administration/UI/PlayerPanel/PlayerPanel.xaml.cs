@@ -132,7 +132,7 @@ public sealed partial class PlayerPanel : FancyWindow
         WhitelistToggle.Disabled =
             !(_adminManager.CanCommand("whitelistadd") && _adminManager.CanCommand("whitelistremove"));
         LogsButton.Disabled = !_adminManager.CanCommand("adminlogs");
-        RejuvenateButton.Disabled = !_adminManager.HasFlag(AdminFlags.Debug);
+        RejuvenateButton.Disabled = !_adminManager.HasFlag(AdminFlags.Admin); // WOLFGATE(Administration): Second Chance needs Admin, not Debug
         DeleteButton.Disabled = !_adminManager.HasFlag(AdminFlags.Debug);
         JobWhitelistsButton.Disabled = !_adminManager.HasFlag(AdminFlags.Whitelist); // DeltaV
         CameraButton.Disabled = !_adminManager.CanCommand("camera");

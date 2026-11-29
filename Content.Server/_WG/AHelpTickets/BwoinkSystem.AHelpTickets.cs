@@ -119,4 +119,26 @@ public sealed partial class BwoinkSystem
         WgRecordHistory(channel, staffMsg, playerMsg);
         _sawmill.Info($"{staffName} closed ticket #{number} of {channel} as {state}");
     }
+
+    /// <summary>Posts a guidebook page link in the player's ahelp, for staff and the player alike.</summary>
+    public void WGShareGuide(ICommonSession staff, NetUserId channel, string guideId, string title)
+    {
+        var category = GetAHelpCategory(channel);
+        var text = Loc.GetString("wg-ahelp-guide-shared",
+            ("staff", FormattedMessage.EscapeText(staff.Name)),
+            ("title", FormattedMessage.EscapeText(title)),
+            ("id", guideId));
+        var staffMsg = new BwoinkTextMessage(channel, SystemUserId, $"{CategoryTag(category)} {text}", playSound: false, category: category, wgSystem: true);
+        var admins = GetTargetAdmins(category);
+        foreach (var admin in admins)
+        {
+            RaiseNetworkEvent(staffMsg, admin);
+        }
+
+        var playerMsg = new BwoinkTextMessage(channel, SystemUserId, text, playSound: true, wgSystem: true);
+        if (_playerManager.TryGetSessionById(channel, out var player) && !admins.Contains(player.Channel))
+            RaiseNetworkEvent(playerMsg, player.Channel);
+
+        WgRecordHistory(channel, staffMsg, playerMsg);
+    }
 }

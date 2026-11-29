@@ -2,7 +2,8 @@
                Title="{Loc 'wg-log-investigator-title'}"
                MinSize="1100 620"
                SetSize="1300 760">
-    <SplitContainer Orientation="Horizontal" VerticalExpand="True">
+    <BoxContainer Orientation="Horizontal" VerticalExpand="True">
+    <SplitContainer Orientation="Horizontal" VerticalExpand="True" HorizontalExpand="True">
         <!-- A split holds two panes: query and results inside, the detail pane beside them. -->
         <SplitContainer Orientation="Horizontal" VerticalExpand="True" HorizontalExpand="True" SizeFlagsStretchRatio="3">
         <BoxContainer Orientation="Vertical" MinWidth="280" SizeFlagsStretchRatio="1">
@@ -61,6 +62,10 @@
             </ScrollContainer>
             <BoxContainer Name="RefActions" Orientation="Vertical" />
             <BoxContainer Orientation="Horizontal">
+                <Button Name="AddLogButton" Text="{Loc 'wg-log-investigator-add-log'}" ToolTip="{Loc 'wg-log-investigator-add-log-tooltip'}" HorizontalExpand="True" StyleClasses="OpenRight" />
+                <Button Name="CaseToggle" ToggleMode="True" Text="{Loc 'wg-log-investigator-case-file'}" ToolTip="{Loc 'wg-log-investigator-case-file-tooltip'}" StyleClasses="OpenLeft" />
+            </BoxContainer>
+            <BoxContainer Orientation="Horizontal">
                 <Button Name="EncounterButton" Text="{Loc 'wg-log-investigator-encounter'}" StyleClasses="OpenRight" />
                 <Button Name="TimelineButton" Text="{Loc 'wg-log-investigator-timeline'}" StyleClasses="OpenLeft" />
                 <Control HorizontalExpand="True" />
@@ -68,10 +73,15 @@
                 <LineEdit Name="RadiusEdit" Text="15" MinWidth="40" ToolTip="{Loc 'wg-log-investigator-radius-tooltip'}" />
             </BoxContainer>
             <Label Name="ReportTitle" StyleClasses="LabelHeading" />
-            <Button Name="ReportFilterButton" Text="{Loc 'wg-log-investigator-report-filter'}" Visible="False" StyleClasses="OpenBoth" />
+            <BoxContainer Orientation="Horizontal">
+                <Button Name="ReportFilterButton" Text="{Loc 'wg-log-investigator-report-filter'}" Visible="False" HorizontalExpand="True" StyleClasses="OpenRight" />
+                <Button Name="AddReportButton" Text="{Loc 'wg-log-investigator-add-report'}" ToolTip="{Loc 'wg-log-investigator-add-report-tooltip'}" Visible="False" StyleClasses="OpenLeft" />
+            </BoxContainer>
             <ScrollContainer VerticalExpand="True" HScrollEnabled="False" ReserveScrollbarSpace="True">
                 <BoxContainer Name="Report" Orientation="Vertical" HorizontalExpand="True" />
             </ScrollContainer>
         </BoxContainer>
     </SplitContainer>
+    <BoxContainer Name="CaseColumn" Orientation="Vertical" Visible="False" MinWidth="320" Margin="6 0 0 0" />
+    </BoxContainer>
 </DefaultWindow>
