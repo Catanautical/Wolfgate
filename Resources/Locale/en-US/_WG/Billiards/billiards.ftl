@@ -67,6 +67,7 @@ wg-billiards-popup-eight-spotted = The 8 goes back on the foot spot.
 wg-billiards-popup-life-lost = { $player } loses a life.
 wg-billiards-popup-out = { $player } is out!
 wg-billiards-popup-rerack = Table cleared!
+wg-billiards-popup-too-big = This many tables pushed together is too big to play billiards on.
 wg-billiards-popup-foul-nohit = { $player } hits nothing. Foul, ball in hand.
 wg-billiards-popup-foul-wrongball = { $player } hits the wrong ball first. Foul, ball in hand.
 wg-billiards-popup-jolt = The balls go rolling as the deck lurches!

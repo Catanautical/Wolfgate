@@ -146,6 +146,40 @@ public sealed class BilliardsTableTest
     }
 
     [Test]
+    public async Task OversizedClusterDoesNotOpenFromAnyPiece()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = em.System<SharedMapSystem>();
+            var ui = em.System<SharedUserInterfaceSystem>();
+            var pieces = new List<EntityUid>();
+            for (var x = 0; x < 7; x++)
+            {
+                for (var y = 0; y < 2; y++)
+                {
+                    maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
+                    pieces.Add(em.SpawnEntity("CoyoteTableSnooker", new EntityCoordinates(map.Grid.Owner, x + 0.5f, y + 0.5f)));
+                }
+            }
+
+            var player = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid.Owner, 3.5f, 2.5f));
+            foreach (var piece in pieces)
+            {
+                em.EventBus.RaiseLocalEvent(piece, new ActivateInWorldEvent(player, piece, true));
+                Assert.That(ui.IsUiOpen(piece, WGBilliardsUiKey.Key, player), Is.False,
+                    "Fourteen joined pieces are over the twelve-piece limit.");
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task GridJoltRollsTheBallsWithoutTakingATurn()
     {
         await using var pair = await PoolManager.GetServerClient();

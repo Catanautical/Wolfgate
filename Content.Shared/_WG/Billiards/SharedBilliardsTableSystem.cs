@@ -294,17 +294,17 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
     }
 
     /// <summary>
-    /// Fills the list with this piece and every table piece joined to it. A cluster over <see cref="MaxPieces"/> is
-    /// left as single pieces, so every piece agrees on the root however it was reached.
+    /// Fills the list with this piece and every table piece joined to it. Returns false for a cluster over
+    /// <see cref="MaxPieces"/>, which is not a table and leaves only this piece in the list.
     /// </summary>
-    private void CollectPieces(Entity<WGBilliardsTableComponent> ent, List<(EntityUid Uid, Vector2i Tile)> pieces)
+    private bool CollectPieces(Entity<WGBilliardsTableComponent> ent, List<(EntityUid Uid, Vector2i Tile)> pieces)
     {
         pieces.Clear();
         var xform = Transform(ent);
         if (!ent.Comp.MultiTile || !xform.Anchored || !TryComp(xform.GridUid, out MapGridComponent? grid))
         {
             pieces.Add((ent, Vector2i.Zero));
-            return;
+            return true;
         }
 
         var gridUid = xform.GridUid.Value;
@@ -324,8 +324,11 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
             }
         }
 
-        if (pieces.Count > MaxPieces)
-            pieces.RemoveRange(1, pieces.Count - 1);
+        if (pieces.Count <= MaxPieces)
+            return true;
+
+        pieces.RemoveRange(1, pieces.Count - 1);
+        return false;
     }
 
     private static bool Known(List<(EntityUid Uid, Vector2i Tile)> pieces, EntityUid uid)
@@ -341,6 +344,12 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void Open(Entity<WGBilliardsTableComponent> ent, EntityUid user)
     {
+        if (ent.Comp.MultiTile && !CollectPieces(ent, _pieces))
+        {
+            Popup.PopupClient(Loc.GetString("wg-billiards-popup-too-big"), ent, user);
+            return;
+        }
+
         var root = GetRoot(ent);
         if (TryComp(root, out WGBilliardsTableComponent? table) && table.Balls.Count != BilliardsSimulation.BallCount)
         {
