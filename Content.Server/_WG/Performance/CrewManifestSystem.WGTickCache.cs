@@ -30,8 +30,8 @@ public sealed partial class CrewManifestSystem
         return _wgManifest;
     }
 
-    /// <summary>Drops the built manifest, so the next viewer sees the record change.</summary>
-    private void WGInvalidateManifest()
+    /// <summary>Drops the built manifest, so the next viewer sees the change.</summary>
+    public void WGInvalidateManifest()
     {
         _wgManifest = null;
     }
