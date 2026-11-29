@@ -272,17 +272,22 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
     /// <summary>Whether this piece is the one holding the table's game. Messages to other pieces are ignored.</summary>
     private bool IsRoot(Entity<WGBilliardsTableComponent> ent)
     {
+        // A cluster pushed past the limit mid-game holds no game, so its pieces' open windows can't keep playing.
+        if (ent.Comp.MultiTile && !CollectPieces(ent, _pieces))
+            return false;
+
         return GetRoot(ent) == ent.Owner;
     }
 
-    /// <summary>Whether the target stands within range of any piece of the table.</summary>
+    /// <summary>Whether the target stands within range of any piece of the table. Never, for an oversized cluster.</summary>
     private bool NearTable(Entity<WGBilliardsTableComponent> ent, EntityUid target, float range)
     {
         if (!ent.Comp.MultiTile)
             return _transform.InRange(ent.Owner, target, range);
 
         var pieces = new List<(EntityUid Uid, Vector2i Tile)>();
-        CollectPieces(ent, pieces);
+        if (!CollectPieces(ent, pieces))
+            return false;
         var at = _transform.GetMapCoordinates(target);
         foreach (var piece in pieces)
         {
