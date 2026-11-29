@@ -53,6 +53,25 @@ public sealed class BilliardsSimulationTest
     }
 
     [Test]
+    public void FreeSpotLeavesAFullColumn()
+    {
+        var balls = Empty();
+        balls[BilliardsSimulation.CueBall] = new BilliardsBall(Vector2.Zero, true);
+        for (var ball = 1; ball < BilliardsSimulation.BallCount; ball++)
+        {
+            var offset = (ball - 8) * (R * 2f + 0.001f);
+            balls[ball] = new BilliardsBall(BilliardsSimulation.HeadSpot + new Vector2(0f, offset), false);
+        }
+
+        var spot = BilliardsSimulation.FreeSpot(balls, BilliardsSimulation.HeadSpot);
+        for (var ball = 1; ball < BilliardsSimulation.BallCount; ball++)
+        {
+            Assert.That(Vector2.Distance(spot, balls[ball].Position), Is.GreaterThanOrEqualTo(R * 2f),
+                $"The spot sits on ball {ball}.");
+        }
+    }
+
+    [Test]
     public void BreakScattersTheRackAndComesToRest()
     {
         var balls = BilliardsSimulation.Rack();

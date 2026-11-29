@@ -293,7 +293,10 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         return false;
     }
 
-    /// <summary>Fills the list with this piece and every table piece joined to it.</summary>
+    /// <summary>
+    /// Fills the list with this piece and every table piece joined to it. A cluster over <see cref="MaxPieces"/> is
+    /// left as single pieces, so every piece agrees on the root however it was reached.
+    /// </summary>
     private void CollectPieces(Entity<WGBilliardsTableComponent> ent, List<(EntityUid Uid, Vector2i Tile)> pieces)
     {
         pieces.Clear();
@@ -306,7 +309,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
         var gridUid = xform.GridUid.Value;
         pieces.Add((ent, _map.TileIndicesFor(gridUid, grid, xform.Coordinates)));
-        for (var i = 0; i < pieces.Count && pieces.Count < MaxPieces; i++)
+        for (var i = 0; i < pieces.Count && pieces.Count <= MaxPieces; i++)
         {
             foreach (var offset in Neighbours)
             {
@@ -320,6 +323,9 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
                 }
             }
         }
+
+        if (pieces.Count > MaxPieces)
+            pieces.RemoveRange(1, pieces.Count - 1);
     }
 
     private static bool Known(List<(EntityUid Uid, Vector2i Tile)> pieces, EntityUid uid)
@@ -542,6 +548,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         }
 
         table.Mode = args.Mode;
+        table.LeftScores.Clear();
         table.Turn = winner is { } previous ? Math.Max(0, table.Players.FindIndex(p => p.Entity == previous)) : 0;
         table.Aimer = null;
         table.BallInHand = false;
@@ -562,7 +569,11 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
         var table = ent.Comp;
         var name = Identity.Name(args.Actor, EntityManager);
-        table.Players.Add(new BilliardsPlayer(GetNetEntity(args.Actor), name, StartingScore(table, table.Mode)));
+        var netActor = GetNetEntity(args.Actor);
+        if (!table.LeftScores.Remove(netActor, out var score))
+            score = StartingScore(table, table.Mode);
+
+        table.Players.Add(new BilliardsPlayer(netActor, name, score));
         table.LastActivity = Timing.CurTime;
         Dirty(ent);
         UpdateUi(ent);
@@ -575,6 +586,9 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
         var table = ent.Comp;
         var index = PlayerIndex(table, args.Actor);
+        if (!table.Finished)
+            table.LeftScores[table.Players[index].Entity] = table.Players[index].Score;
+
         table.Players.RemoveAt(index);
         table.LastActivity = Timing.CurTime;
 

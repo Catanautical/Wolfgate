@@ -27,6 +27,10 @@ public sealed partial class WGBilliardsTableComponent : Component
     [ViewVariables, AutoNetworkedField]
     public List<BilliardsPlayer> Players = new();
 
+    /// <summary>Scores of players who left this rack, given back if they rejoin it.</summary>
+    [ViewVariables, AutoNetworkedField]
+    public Dictionary<NetEntity, int> LeftScores = new();
+
     [DataField, AutoNetworkedField]
     public int Turn;
 

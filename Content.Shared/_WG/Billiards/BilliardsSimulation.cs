@@ -116,22 +116,41 @@ public sealed class BilliardsSimulation
         return true;
     }
 
+    /// <summary>The nearest free spot to this one: up and down its column first, then the columns either side.</summary>
     public static Vector2 FreeSpot(IReadOnlyList<BilliardsBall> balls, Vector2 spot)
     {
-        var limit = (int) ((Width / 2f - BallRadius) / RackSpacing);
-
-        for (var step = 0; step <= limit; step++)
+        var columns = (int) (Length / RackSpacing);
+        for (var column = 0; column <= columns; column++)
         {
-            var above = spot + new Vector2(0f, step * RackSpacing);
-            if (IsFree(balls, above))
-                return above;
+            if (FreeInColumn(balls, spot + new Vector2(column * RackSpacing, 0f), out var right))
+                return right;
 
-            var below = spot - new Vector2(0f, step * RackSpacing);
-            if (IsFree(balls, below))
-                return below;
+            if (column > 0 && FreeInColumn(balls, spot - new Vector2(column * RackSpacing, 0f), out var left))
+                return left;
         }
 
         return spot;
+    }
+
+    private static bool FreeInColumn(IReadOnlyList<BilliardsBall> balls, Vector2 spot, out Vector2 free)
+    {
+        free = spot;
+        if (spot.X < BallRadius || spot.X > Length - BallRadius)
+            return false;
+
+        var limit = (int) ((Width / 2f - BallRadius) / RackSpacing);
+        for (var step = 0; step <= limit; step++)
+        {
+            free = spot + new Vector2(0f, step * RackSpacing);
+            if (IsFree(balls, free))
+                return true;
+
+            free = spot - new Vector2(0f, step * RackSpacing);
+            if (IsFree(balls, free))
+                return true;
+        }
+
+        return false;
     }
 
     public void AdvanceTo(float seconds)
