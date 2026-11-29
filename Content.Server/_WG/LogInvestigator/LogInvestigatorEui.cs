@@ -308,7 +308,8 @@ public sealed class LogInvestigatorEui : BaseEui
             // A load already replaced by a newer one changes nothing.
             if (!cancel.IsCancellationRequested && !IsShutDown)
             {
-                _roundLoadFailed = true;
+                // The round already shown stays searchable; only a window with no round yet is stuck.
+                _roundLoadFailed = _roundId == 0;
                 _loading = false;
                 StateDirty();
                 throw new InvalidOperationException(Loc.GetString("wg-log-investigator-failed-round", ("round", roundId)), e);
@@ -680,9 +681,8 @@ public sealed class LogInvestigatorEui : BaseEui
         data.Hits = LogReports.Hits(combat, gunRows);
         data.Guns = gunRows;
 
-        var involved = data.Hits.Where(h => data.Parties.Count == 0
-                                            || h.VictimPlayer is { } v && data.Parties.Contains(v)
-                                            || h.AttackerPlayer is { } a && data.Parties.Contains(a)).ToList();
+        // The same hits the report builds its fights from, so the chat and nearby around them match its first strike.
+        var involved = LogReports.PlayerHits(data);
         var firstAt = involved.Count > 0 ? involved.Min(h => h.At) : (DateTime?) null;
         var lastAt = involved.Count > 0 ? involved.Max(h => h.At) : (DateTime?) null;
 

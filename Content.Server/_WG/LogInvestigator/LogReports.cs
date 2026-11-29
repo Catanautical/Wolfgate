@@ -163,6 +163,23 @@ public static class LogReports
         public IReadOnlyDictionary<int, string> GridNames = new Dictionary<int, string>();
     }
 
+    /// <summary>
+    /// The hits the fights are made of: player on player, with a chosen player on either side (or both, between them
+    /// only). The investigator reads chat and nearby around these same hits.
+    /// </summary>
+    public static List<Hit> PlayerHits(EncounterData data)
+    {
+        bool Chosen(Guid? player)
+        {
+            return player is { } id && (data.Parties.Count == 0 || data.Parties.Contains(id));
+        }
+
+        return data.Hits
+            .Where(h => h.VictimPlayer != null && h.AttackerPlayer != null)
+            .Where(h => data.BetweenOnly ? Chosen(h.AttackerPlayer) && Chosen(h.VictimPlayer) : Chosen(h.AttackerPlayer) || Chosen(h.VictimPlayer))
+            .ToList();
+    }
+
     /// <summary>A run of hits between the same people with no long pause.</summary>
     public sealed record Fight(List<Hit> Hits, HashSet<string> Sides);
 
@@ -208,10 +225,7 @@ public static class LogReports
             return player is { } id && (data.Parties.Count == 0 || data.Parties.Contains(id));
         }
 
-        var pvp = data.Hits
-            .Where(h => h.VictimPlayer != null && h.AttackerPlayer != null)
-            .Where(h => data.BetweenOnly ? Chosen(h.AttackerPlayer) && Chosen(h.VictimPlayer) : Chosen(h.AttackerPlayer) || Chosen(h.VictimPlayer))
-            .ToList();
+        var pvp = PlayerHits(data);
         var fights = Fights(pvp);
         var deaths = States(data.States, "Dead");
 
