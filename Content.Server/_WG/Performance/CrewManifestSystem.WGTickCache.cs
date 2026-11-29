@@ -1,3 +1,4 @@
+using Content.Server._WG.Performance;
 using Content.Shared.CrewManifest;
 using Robust.Shared.Timing;
 
@@ -9,6 +10,7 @@ namespace Content.Server.CrewManifest;
 public sealed partial class CrewManifestSystem
 {
     [Dependency] private IGameTiming _wgTiming = default!;
+    [Dependency] private WGJobTitleIndexSystem _wgJobTitles = default!;
 
     private CrewManifestEntries? _wgManifest;
     private GameTick _wgManifestTick;

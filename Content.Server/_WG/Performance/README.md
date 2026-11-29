@@ -222,6 +222,10 @@ batch above; 127 reports come from before it and 73 from after.
 - The record events now only mark the manifest stale (`CrewManifestSystem.WGTickCache`). It is built when a manifest
   window or PDA asks for it, at most once a tick, and everyone who asks in that tick gets the same build.
   `WGBuilds` counts the builds.
+- A build matched each player's job title against every job prototype by localised name, which localised every job
+  once per player. `WGJobTitleIndexSystem` keeps a map from localised name to the first matching job, rebuilt when
+  job prototypes reload. The manifest and `GetJobFromID` look titles up there. Opening the PDA's crew manifest was
+  logged as a 33 to 59 ms slow client message.
 - The freezes above came from the panel. SSymphony builds the guidebook on Node's main thread every 10 minutes, so its
   metrics scrape timed out while the game kept ticking. On 29 Nov the game answered `/status` and sent its watchdog
   ping all through one.
@@ -267,6 +271,7 @@ batch above; 127 reports come from before it and 73 from after.
 - [`Content.Server/_WG/Performance/WGGridDeleteSystem.cs`](WGGridDeleteSystem.cs)
 - [`Content.Server/_WG/Performance/WGGridDeleteWatchSystem.cs`](WGGridDeleteWatchSystem.cs)
 - [`Content.Server/_WG/Performance/WGGridFileReader.cs`](WGGridFileReader.cs)
+- [`Content.Server/_WG/Performance/WGJobTitleIndexSystem.cs`](WGJobTitleIndexSystem.cs)
 - [`Content.Server/_WG/Performance/WGLightSoundSystem.cs`](WGLightSoundSystem.cs)
 - [`Content.Server/_WG/Performance/WGNetDispatchWatchSystem.cs`](WGNetDispatchWatchSystem.cs)
 - [`Content.Server/_WG/Performance/WGParkedMoverComponent.cs`](WGParkedMoverComponent.cs)
@@ -527,6 +532,8 @@ batch above; 127 reports come from before it and 73 from after.
   - the rebuilt manifest was thrown away; the next viewer builds it
   - thrown away too, and a station sync raised this once per record it had read
   - one build a tick, shared by every viewer that asks in it
+  - the same first match, from a map instead of localising every job
+  - the same first match, from a map instead of localising every job per player
 - [`Content.Server/Explosion/EntitySystems/ExplosionSystem.Processing.cs`](../../Explosion/EntitySystems/ExplosionSystem.Processing.cs)
   - the bullet-sized blasts count against the same per-tick budget
   - restarted above, before the bullet-sized blasts

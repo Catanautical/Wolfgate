@@ -241,7 +241,10 @@ public sealed partial class CrewManifestSystem : EntitySystem
         if (TryComp<PresetIdCardComponent>(card.Owner, out var preset) && HasComp<AgentIDCardComponent>(card.Owner))
             job = preset.ManifestJob ?? preset.JobName;
 
-        return _prototypeManager.EnumeratePrototypes<JobPrototype>().Where(p => p.LocalizedName == card.LocalizedJobTitle).Aggregate(job, (current, proto) => current ?? proto.ID);
+        // WOLFGATE(Performance) START: the same first match, from a map instead of localising every job
+        // return _prototypeManager.EnumeratePrototypes<JobPrototype>().Where(p => p.LocalizedName == card.LocalizedJobTitle).Aggregate(job, (current, proto) => current ?? proto.ID);
+        return job ?? _wgJobTitles.FindByLocalizedName(card.LocalizedJobTitle);
+        // WOLFGATE END
     }
 
     /// <summary>
@@ -278,7 +281,10 @@ public sealed partial class CrewManifestSystem : EntitySystem
                 }
             }
 
-            jobProto = _prototypeManager.EnumeratePrototypes<JobPrototype>().Where(p => p.LocalizedName == jobTitle).Aggregate(jobProto, (current, proto) => current ?? proto.ID);
+            // WOLFGATE(Performance) START: the same first match, from a map instead of localising every job per player
+            // jobProto = _prototypeManager.EnumeratePrototypes<JobPrototype>().Where(p => p.LocalizedName == jobTitle).Aggregate(jobProto, (current, proto) => current ?? proto.ID);
+            jobProto ??= _wgJobTitles.FindByLocalizedName(jobTitle);
+            // WOLFGATE END
 
             var entry = new CrewManifestEntry(name, jobTitle, jobIcon, jobProto ?? "Contractor")
                 { WGCompanyRank = wgCompanyRank }; // WOLFGATE(Companies)
