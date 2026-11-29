@@ -256,8 +256,12 @@ public sealed partial class CrewManifestSystem : EntitySystem
         var entriesSort = new List<(JobPrototype? job, CrewManifestEntry entry)>();
 
         // Those others are just to filter it to only real player characters.
-        var query = EntityQueryEnumerator<MetaDataComponent, ActorComponent, HumanoidAppearanceComponent>(); // Monolith: Gridless start
-        while (query.MoveNext(out var uid, out var meta, out _, out _))
+        // WOLFGATE(Performance) START: walk the players, not every entity's metadata to find them
+        // var query = EntityQueryEnumerator<MetaDataComponent, ActorComponent, HumanoidAppearanceComponent>(); // Monolith: Gridless start
+        // while (query.MoveNext(out var uid, out var meta, out _, out _))
+        var query = EntityQueryEnumerator<ActorComponent, HumanoidAppearanceComponent, MetaDataComponent>(); // Monolith: Gridless start
+        while (query.MoveNext(out var uid, out _, out _, out var meta))
+        // WOLFGATE END
         {
             var name = meta.EntityName;
             var jobTitle = "Unknown";

@@ -226,6 +226,10 @@ batch above; 127 reports come from before it and 73 from after.
   once per player. `WGJobTitleIndexSystem` keeps a map from localised name to the first matching job, rebuilt when
   job prototypes reload. The manifest and `GetJobFromID` look titles up there. Opening the PDA's crew manifest was
   logged as a 33 to 59 ms slow client message.
+- The build found the players with a query that started from `MetaDataComponent`, so it walked every entity in the
+  world (about 600k at peak) to find some 140 players. It starts from `ActorComponent` now. The order of the result
+  doesn't change, since the entries are sorted afterwards. At peak on 29 Nov, a records sync of these builds held a
+  single tick for 2.6 s and another for 2.7 s.
 - The freezes above came from the panel. SSymphony builds the guidebook on Node's main thread every 10 minutes, so its
   metrics scrape timed out while the game kept ticking. On 29 Nov the game answered `/status` and sent its watchdog
   ping all through one.
@@ -533,6 +537,7 @@ batch above; 127 reports come from before it and 73 from after.
   - thrown away too, and a station sync raised this once per record it had read
   - one build a tick, shared by every viewer that asks in it
   - the same first match, from a map instead of localising every job
+  - walk the players, not every entity's metadata to find them
   - the same first match, from a map instead of localising every job per player
 - [`Content.Server/Explosion/EntitySystems/ExplosionSystem.Processing.cs`](../../Explosion/EntitySystems/ExplosionSystem.Processing.cs)
   - the bullet-sized blasts count against the same per-tick budget
