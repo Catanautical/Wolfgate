@@ -10,7 +10,10 @@ public sealed partial class AHelpUIController
     /// </summary>
     private bool WgSendToMentorHelp(string text)
     {
-        if (UIHelper is not UserAHelpUIHandler { CategorySelector: { HowTo: true } selector })
+        // The plain player window or the ticket window, whichever this player has.
+        var selector = (UIHelper as UserAHelpUIHandler)?.CategorySelector
+                       ?? (UIHelper as Content.Client._WG.AHelpTickets.WGPlayerAHelpUIHandler)?.CategorySelector;
+        if (selector is not { HowTo: true })
             return false;
 
         selector.Reset();
