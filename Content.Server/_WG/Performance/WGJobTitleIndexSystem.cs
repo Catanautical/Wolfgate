@@ -39,6 +39,6 @@ public sealed class WGJobTitleIndexSystem : EntitySystem
             }
         }
 
-        return _byName.TryGetValue(title, out var id) ? id : null;
+        return _byName.TryGetValue(title, out var id) ? id : (ProtoId<JobPrototype>?) null;
     }
 }
