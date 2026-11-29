@@ -20,10 +20,21 @@ public sealed class WGResizeEdge : Control
     /// <summary>How far from a corner the diagonal cursor reaches, matching the windows' own drag margin.</summary>
     private const float CornerReach = 7;
 
+    /// <summary>
+    /// How much wider the strip is while the pointer is on it, so a hand drifting a pixel across its edge doesn't flip
+    /// the cursor back and forth. Inside it stays within every window's own drag margin (6 to 16 pixels), where a press
+    /// still resizes.
+    /// </summary>
+    public const float HoverInside = 6;
+
+    /// <inheritdoc cref="HoverInside"/>
+    public const float HoverOutside = 10;
+
     private readonly DirectionFlag _edges;
     private readonly Func<bool>? _enabled;
     private Control? _parent;
     private bool _pressed;
+    private bool _hovered;
 
     /// <param name="edges">The parent's edges the strip covers.</param>
     /// <param name="enabled">Whether the parent can be resized right now; always, if null.</param>
@@ -64,19 +75,34 @@ public sealed class WGResizeEdge : Control
 
         var p = point + Position;
         var size = parent.Size;
-        if (p.X < -Outside || p.Y < -Outside || p.X > size.X + Outside || p.Y > size.Y + Outside)
+        var outside = _hovered ? HoverOutside : Outside;
+        var inside = _hovered ? HoverInside : Inside;
+        if (p.X < -outside || p.Y < -outside || p.X > size.X + outside || p.Y > size.Y + outside)
             return false;
 
-        return (_edges & DirectionFlag.West) != 0 && p.X < Inside
-            || (_edges & DirectionFlag.East) != 0 && p.X > size.X - Inside
-            || (_edges & DirectionFlag.North) != 0 && p.Y < Inside
-            || (_edges & DirectionFlag.South) != 0 && p.Y > size.Y - Inside;
+        return (_edges & DirectionFlag.West) != 0 && p.X < inside
+            || (_edges & DirectionFlag.East) != 0 && p.X > size.X - inside
+            || (_edges & DirectionFlag.North) != 0 && p.Y < inside
+            || (_edges & DirectionFlag.South) != 0 && p.Y > size.Y - inside;
+    }
+
+    protected override void MouseEntered()
+    {
+        base.MouseEntered();
+        _hovered = true;
+    }
+
+    protected override void MouseExited()
+    {
+        base.MouseExited();
+        _hovered = false;
     }
 
     // A window closed mid-drag never sends the release.
     protected override void ExitedTree()
     {
         _pressed = false;
+        _hovered = false;
         base.ExitedTree();
     }
 
@@ -100,19 +126,20 @@ public sealed class WGResizeEdge : Control
     {
         base.MouseMove(args);
         if (!_pressed && Parent is { } parent)
-            DefaultCursorShape = ShapeAt(_edges, args.RelativePosition + Position, parent.Size);
+            DefaultCursorShape = ShapeAt(_edges, args.RelativePosition + Position, parent.Size, _hovered ? HoverInside : Inside);
     }
 
     /// <summary>
-    /// The resize cursor at a point on the strip, in the parent's coordinates. Near a corner, within the windows' own
-    /// 7-pixel margin, it takes the diagonal, as their drag code does.
+    /// The resize cursor at a point on the strip, in the parent's coordinates, for a strip reaching
+    /// <paramref name="inside"/> into the frame. Near a corner, within the windows' own 7-pixel margin, it takes the
+    /// diagonal, as their drag code does.
     /// </summary>
-    public static CursorShape ShapeAt(DirectionFlag edges, Vector2 p, Vector2 size)
+    public static CursorShape ShapeAt(DirectionFlag edges, Vector2 p, Vector2 size, float inside = Inside)
     {
-        var west = (edges & DirectionFlag.West) != 0 && p.X < Inside;
-        var east = !west && (edges & DirectionFlag.East) != 0 && p.X > size.X - Inside;
-        var north = (edges & DirectionFlag.North) != 0 && p.Y < Inside;
-        var south = !north && (edges & DirectionFlag.South) != 0 && p.Y > size.Y - Inside;
+        var west = (edges & DirectionFlag.West) != 0 && p.X < inside;
+        var east = !west && (edges & DirectionFlag.East) != 0 && p.X > size.X - inside;
+        var north = (edges & DirectionFlag.North) != 0 && p.Y < inside;
+        var south = !north && (edges & DirectionFlag.South) != 0 && p.Y > size.Y - inside;
 
         if (west || east)
         {

@@ -66,6 +66,20 @@ public sealed class WGResizeEdgeTest
             Assert.That(At(ui, fixedSize, fixedSize.PixelSize.X + 4, fixedSize.PixelSize.Y / 2f), Is.Not.InstanceOf<WGResizeEdge>(),
                 "A window that can't be resized got a grab past its frame.");
 
+            // Hovered, the strip widens, so a pixel's drift across its edge doesn't flip the cursor.
+            var strip = fancy.Children.OfType<WGResizeEdge>().Single();
+            var (fw, fh) = (fancy.PixelSize.X, fancy.PixelSize.Y);
+            Assert.That(At(ui, fancy, fw + 8, fh / 2f), Is.Not.InstanceOf<WGResizeEdge>(), "Unhovered, the strip reaches 6 out.");
+            ui.SetHovered(strip);
+            Assert.Multiple(() =>
+            {
+                Assert.That(At(ui, fancy, fw + 8, fh / 2f), Is.SameAs(strip), "Hovered, the strip should reach further out.");
+                Assert.That(At(ui, fancy, fw - 5, fh / 2f), Is.SameAs(strip), "Hovered, the strip should reach further in.");
+                Assert.That(At(ui, fancy, fw + 12, fh / 2f), Is.Not.SameAs(strip));
+            });
+            ui.SetHovered(null);
+            Assert.That(At(ui, fancy, fw + 8, fh / 2f), Is.Not.InstanceOf<WGResizeEdge>(), "Unhovered again, it shrinks back.");
+
             fancy.Close();
             plain.Close();
             fixedSize.Close();
@@ -100,6 +114,9 @@ public sealed class WGResizeEdgeTest
             Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(398, -2), size), Is.EqualTo(Control.CursorShape.NESWResize));
             Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(-1, 304), size), Is.EqualTo(Control.CursorShape.NESWResize));
             // The chat box resizes from its left and bottom only.
+            // Hovered and widened, 5 in from the right edge is still the edge.
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(395, 150), size, WGResizeEdge.HoverInside),
+                Is.EqualTo(Control.CursorShape.HResize));
             var chat = DirectionFlag.West | DirectionFlag.South;
             Assert.That(WGResizeEdge.ShapeAt(chat, new Vector2(1, 2), size), Is.EqualTo(Control.CursorShape.HResize));
             Assert.That(WGResizeEdge.ShapeAt(chat, new Vector2(1, 299), size), Is.EqualTo(Control.CursorShape.NESWResize));
