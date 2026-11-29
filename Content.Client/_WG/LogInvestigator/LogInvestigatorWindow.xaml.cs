@@ -94,7 +94,6 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
     /// <summary>A category of the tree: its box, its types, and the controls the type search shows and hides.</summary>
     private sealed record CategoryEntry(WGLogCategoryPrototype Category, CheckBox Box, List<(LogType Type, CheckBox Box)> Types, Control Header, BoxContainer Children, Button Expand);
 
-    /// <summary>A query, after the log with this id; with the flag, the logs newer than it.</summary>
     /// <summary>A query, the log to page after, whether it is a live poll for newer logs, and that poll's id.</summary>
     public event Action<LogQuery, int?, bool, int>? QueryRequested;
     public event Action<int>? RoundRequested;
@@ -546,7 +545,34 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         if (_reportFilter is not { } filter)
             return;
 
-        // The report's own filter, its text included, so a search word left from before can't hide what it found.
+        // Exactly the report's filter: everything else back to its default first, so a category, word or other
+        // filter left from before can't hide what the report found.
+        ClearFilters();
+        if (filter.Types is { } types)
+        {
+            foreach (var category in _categories)
+            {
+                foreach (var (type, box) in category.Types)
+                {
+                    box.Pressed = types.Contains(type);
+                }
+
+                category.Box.Pressed = category.Types.All(t => t.Box.Pressed);
+            }
+        }
+
+        if (filter.Impacts is { } impacts)
+        {
+            foreach (var (impact, button) in _impacts)
+            {
+                button.Pressed = impacts.Contains(impact);
+            }
+
+            UpdateImpactLook();
+        }
+
+        NonPlayersBox.Pressed = filter.IncludeNonPlayers;
+        OldestFirstBox.Pressed = filter.Ascending;
         Prefill(filter, null, new List<string>());
     }
 
@@ -748,6 +774,13 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
     /// <summary>Puts every filter back to how the window opens, keeping the round, and searches.</summary>
     private void ResetFilters()
     {
+        ClearFilters();
+        Search();
+    }
+
+    /// <summary>Every filter back to its default, without searching.</summary>
+    private void ClearFilters()
+    {
         _chosenPlayers.Clear();
         _excludedPlayers.Clear();
         _chosenEntities.Clear();
@@ -774,7 +807,6 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         UpdateImpactLook();
         FilterTypes();
         UpdateChips();
-        Search();
     }
 
     private void UpdateCount()
