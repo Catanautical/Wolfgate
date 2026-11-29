@@ -35,13 +35,13 @@
   - type: Construction
     graph: DecorBuildCoyoteTableSnooker
     node: built
-  # Pool module: the six pieces share one game, kept on the bottom left piece.
-  - type: WGPoolTable
+  # Billiards module: the six pieces share one game, kept on the bottom left piece.
+  - type: WGBilliardsTable
     multiTile: true
   - type: UserInterface
     interfaces:
-      enum.WGPoolUiKey.Key:
-        type: PoolBoundUserInterface
+      enum.WGBilliardsUiKey.Key:
+        type: BilliardsBoundUserInterface
         interactionRange: 6
 
 - type: entity
@@ -98,11 +98,11 @@
     key: DarkPackTableWoodBilliard
     base: state
     mode: NoSprite
-  - type: WGPoolTable
+  - type: WGBilliardsTable
   - type: UserInterface
     interfaces:
-      enum.WGPoolUiKey.Key:
-        type: PoolBoundUserInterface
+      enum.WGBilliardsUiKey.Key:
+        type: BilliardsBoundUserInterface
   - type: Damageable
     damageModifierSet: Wood
   - type: Destructible

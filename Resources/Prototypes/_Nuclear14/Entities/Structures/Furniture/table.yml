@@ -287,13 +287,13 @@
   - type: Sprite
     sprite: _Nuclear14/Structures/Furniture/64x64_furniture.rsi
     state: table_pool
-  # WOLFGATE(Pool): playable 8-ball
-  - type: WGPoolTable
+  # WOLFGATE(Billiards): playable billiards
+  - type: WGBilliardsTable
     range: 2.5
   - type: UserInterface
     interfaces:
-      enum.WGPoolUiKey.Key:
-        type: PoolBoundUserInterface
+      enum.WGBilliardsUiKey.Key:
+        type: BilliardsBoundUserInterface
         interactionRange: 2.5
 
 - type: entity

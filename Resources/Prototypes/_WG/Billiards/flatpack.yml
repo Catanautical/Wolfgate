@@ -1,0 +1,44 @@
+# Sold by John Wolfgate and the Wolfgate vendor.
+- type: entity
+  parent: BaseNFFlatpack
+  id: WGBilliardsTableFlatpack
+  name: billiards table flatpack
+  description: A flatpack holding a billiards table and two cues. The table is three tiles wide.
+  components:
+  - type: Flatpack
+    entity: WGBilliardsTableKit
+  - type: Sprite
+    layers:
+    - state: service_music
+  - type: StaticPrice
+    price: 600
+
+# What the flatpack unpacks into: the table across three tiles, with the cues lying on it.
+- type: entity
+  parent: MarkerBase
+  id: WGBilliardsTableKit
+  name: billiards table kit
+  categories: [ HideSpawnMenu ]
+  components:
+  # The table's footprint, which never collides: flatpacks only unpack what has fixtures, and check the tiles are free for it.
+  - type: Physics
+    bodyType: Static
+    canCollide: false
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-1.45,-0.45,1.45,0.45"
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+  - type: EntityTableSpawner
+    offset: 0
+    table: !type:AllSelector
+      children:
+      - id: WGBilliardsTable
+      - id: WGBilliardsCue
+        amount: !type:ConstantNumberSelector
+          value: 2

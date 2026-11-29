@@ -1,0 +1,61 @@
+wg-billiards-window-title = Billiards
+wg-billiards-window-power = Power
+wg-billiards-window-power-value = { $power }%
+wg-billiards-window-pocketed = Pocketed
+wg-billiards-window-pocketed-count = { $count } / { $total }
+wg-billiards-window-join = Join game
+wg-billiards-window-leave = Leave
+wg-billiards-window-skip = Skip turn
+wg-billiards-window-skip-tooltip = Pass a player's turn.
+wg-billiards-window-new-game = New game
+wg-billiards-window-restart = Restart
+
+wg-billiards-menu-title = Choose a game
+wg-billiards-menu-back = Back
+
+wg-billiards-mode-freeplay = Free play
+wg-billiards-mode-freeplay-desc = No turns or score, make your own game.
+wg-billiards-mode-casual = Casual
+wg-billiards-mode-casual-desc = Every ball you sink is a point, clear the table with the highest score!
+wg-billiards-mode-solids-stripes = Solids & Stripes
+wg-billiards-mode-solids-stripes-desc = Sink all the solid or striped balls, then sink the black 8 ball to win the game!
+wg-billiards-mode-killer = Killer
+wg-billiards-mode-killer-desc = Sink a ball each turn or lose a life, last player remaining wins!
+wg-billiards-mode-fewest-shots = Fewest shots
+wg-billiards-mode-fewest-shots-desc = Challenge yourself to clear the table in as few turns as possible!
+
+wg-billiards-players-anyone = Anyone can play
+wg-billiards-players-solo = 1 player
+wg-billiards-players-range = 1-{ $max } players
+
+wg-billiards-callout-your-turn = Your turn!
+wg-billiards-callout-ball-in-hand = Ball in hand!
+
+wg-billiards-finish-casual = { $player } wins with { $score } { $score ->
+    [one] point
+   *[other] points
+}!
+wg-billiards-finish-tie = It's a tie!
+wg-billiards-finish-rack = { $player } wins the rack!
+wg-billiards-finish-killer = { $player } is the last one standing!
+wg-billiards-finish-cleared = Cleared in { $shots } { $shots ->
+    [one] shot
+   *[other] shots
+}!
+wg-billiards-finish-game-over = Game over!
+wg-billiards-finish-scratched = Scratched! Game over.
+
+wg-billiards-popup-your-turn = It's your turn at the billiards table.
+wg-billiards-popup-scratch = { $player } scratches! Ball in hand.
+wg-billiards-popup-scratch-anyone = Scratch! Ball in hand.
+wg-billiards-popup-sunk = { $player } sinks { $count } { $count ->
+    [one] ball
+   *[other] balls
+}!
+wg-billiards-popup-solids = { $player } takes solids.
+wg-billiards-popup-stripes = { $player } takes stripes.
+wg-billiards-popup-early-eight = { $player } sank the 8 early!
+wg-billiards-popup-eight-spotted = The 8 goes back on the foot spot.
+wg-billiards-popup-life-lost = { $player } loses a life.
+wg-billiards-popup-out = { $player } is out!
+wg-billiards-popup-rerack = Table cleared!

@@ -90,13 +90,13 @@
   - type: Icon
     sprite: _RMC14/Structures/Furniture/Tables/tables_64x64.rsi
     state: table_pool2
-  # WOLFGATE(Pool): playable 8-ball
-  - type: WGPoolTable
+  # WOLFGATE(Billiards): playable billiards
+  - type: WGBilliardsTable
     range: 2.5
   - type: UserInterface
     interfaces:
-      enum.WGPoolUiKey.Key:
-        type: PoolBoundUserInterface
+      enum.WGBilliardsUiKey.Key:
+        type: BilliardsBoundUserInterface
         interactionRange: 2.5
 
 - type: entity

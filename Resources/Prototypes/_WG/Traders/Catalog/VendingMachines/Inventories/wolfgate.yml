@@ -25,8 +25,8 @@
     WGFreedoom2ArcadeFlatpack: 3
     WGMameArcadeFlatpack: 3
     WGBoombox: 4
-    WGPoolCue: 6
-    WGPoolTableFlatpack: 2
+    WGBilliardsCue: 6
+    WGBilliardsTableFlatpack: 2
     WGSettlersBoard: 4
     # Wolfmed field medicine.
     WGWolfmedSplint: 6
