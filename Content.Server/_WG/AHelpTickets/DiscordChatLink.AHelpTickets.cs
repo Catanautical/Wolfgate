@@ -93,11 +93,28 @@ public sealed partial class DiscordChatLink
     /// <summary>Renames the player's thread to the closed ticket and archives it; their next ticket gets a new one.</summary>
     public void WGCloseAhelpThread(NetUserId userId, int number, AHelpTicketState state)
     {
+        WGCloseThread(userId, number, state, ticketClosed: true);
+    }
+
+    /// <summary>
+    /// Archives the thread a late line just opened for a ticket that had already closed. No ticket closes here, so
+    /// it isn't counted: another line still waiting on its lookup mustn't take it for its own ticket closing.
+    /// </summary>
+    public void WGArchiveLateThread(NetUserId userId, int number, AHelpTicketState state)
+    {
+        WGCloseThread(userId, number, state, ticketClosed: false);
+    }
+
+    private void WGCloseThread(NetUserId userId, int number, AHelpTicketState state, bool ticketClosed)
+    {
         ulong threadId;
         lock (_wgThreadLock)
         {
-            var count = _wgCloses.TryGetValue(userId, out var closes) ? closes.Count : 0;
-            _wgCloses[userId] = (count + 1, number, state);
+            if (ticketClosed)
+            {
+                var count = _wgCloses.TryGetValue(userId, out var closes) ? closes.Count : 0;
+                _wgCloses[userId] = (count + 1, number, state);
+            }
 
             if (_wgPendingThreads.Remove(userId, out var pending))
             {

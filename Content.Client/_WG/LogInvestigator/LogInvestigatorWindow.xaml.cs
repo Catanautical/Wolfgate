@@ -348,6 +348,8 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
     /// <summary>Empties the list, the detail pane and the report, so the next search starts clean.</summary>
     private void ClearResults()
     {
+        // A live poll still out was for the rows going now; its reply is dropped, whatever search comes next.
+        _poll++;
         _rows.Clear();
         _pending.Clear();
         _expanded.Clear();

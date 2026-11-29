@@ -50,7 +50,7 @@ public sealed partial class BwoinkSystem
 
             _discordChatLink.SendAhelpMessage(user, lookup?.Username ?? "Unknown", author, text, adminOnly, round, character);
             if (archiveAfter is { } closed)
-                _discordChatLink.WGCloseAhelpThread(user, closed.Number, closed.State);
+                _discordChatLink.WGArchiveLateThread(user, closed.Number, closed.State);
         }
         catch (Exception e)
         {
