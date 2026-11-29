@@ -12,6 +12,8 @@ public sealed partial class ResizableChatBox : ChatBox
         public ResizableChatBox()
         {
             IoCManager.InjectDependencies(this);
+            // WOLFGATE(UserInterface): the drag edges work over the chat's contents and just past its frame
+            AddChild(new Content.Client._WG.UserInterface.ResizeEdges.WGResizeEdge(Robust.Shared.Maths.DirectionFlag.West | Robust.Shared.Maths.DirectionFlag.South, () => !WgCockpitDocked && !WgLogPoppedOut));
         }
 // TODO: Revisit the resizing stuff after https://github.com/space-wizards/RobustToolbox/issues/1392 is done,
         // Probably not "supposed" to inject IClyde, but I give up.

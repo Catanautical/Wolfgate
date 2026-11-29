@@ -10,6 +10,12 @@ Client controls other Wolfgate UI is built from.
 - Window pop-out: `WindowPopoutUIController` puts a button next to the close button of every in-game window, and
   `WolfgatePopoutButton` moves the window into a `WolfgatePopoutWindow`, its own OS window, so players can put it on
   another monitor. No window has to opt in; `wg.ui_window_popout` switches it off.
+- Resize edges: a press goes to the topmost control under the pointer, so a window's contents used to cover all but
+  the 2 or 3 pixels of bare frame of its 7-pixel resize margin, and the chat box's drag edges the same way.
+  `WGResizeEdgesUIController` puts an invisible `WGResizeEdge` on top of every window that resizes from its margins,
+  3 px inside the frame and 6 px past it; presses and moves on it pass through to the window, whose own drag code
+  does the resize and picks the cursor. `ResizableChatBox` adds one on its left and bottom edges. Move-only windows
+  and windows with `Resizable` off get no grab. Clients run the stock engine, so this can't be fixed there.
 - Alerts: `WGAlertsWrapUIController` wraps the status alert column into more columns before it reaches the targeting
   doll. On the default screen, `DefaultGameScreen.WgPlaceAlerts` keeps the column under the chat while the doll and
   every alert fit there no wider than the chat, and otherwise moves it to the chat's left, top-aligned with it, so an
@@ -32,6 +38,8 @@ Client controls other Wolfgate UI is built from.
 - [`Content.Client/_WG/UserInterface/Controls/WolfgateColorPicker.cs`](Controls/WolfgateColorPicker.cs)
 - [`Content.Client/_WG/UserInterface/Controls/WolfgateColorPopup.cs`](Controls/WolfgateColorPopup.cs)
 - [`Content.Client/_WG/UserInterface/Controls/WolfgateNestedScrollContainer.cs`](Controls/WolfgateNestedScrollContainer.cs)
+- [`Content.Client/_WG/UserInterface/ResizeEdges/WGResizeEdge.cs`](ResizeEdges/WGResizeEdge.cs)
+- [`Content.Client/_WG/UserInterface/ResizeEdges/WGResizeEdgesUIController.cs`](ResizeEdges/WGResizeEdgesUIController.cs)
 - [`Content.Client/_WG/UserInterface/WindowPopout/WindowPopoutUIController.cs`](WindowPopout/WindowPopoutUIController.cs)
 - [`Content.Client/_WG/UserInterface/WindowPopout/WolfgatePopoutButton.cs`](WindowPopout/WolfgatePopoutButton.cs)
 - [`Content.Client/_WG/UserInterface/WindowPopout/WolfgatePopoutWindow.cs`](WindowPopout/WolfgatePopoutWindow.cs)
@@ -39,6 +47,7 @@ Client controls other Wolfgate UI is built from.
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/UserInterface/WGResizeEdgeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/UserInterface/WGResizeEdgeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/UserInterface/WolfgateColorPopupTest.cs`](../../../Content.IntegrationTests/Tests/_WG/UserInterface/WolfgateColorPopupTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/UserInterface/WolfgateNestedScrollContainerTest.cs`](../../../Content.IntegrationTests/Tests/_WG/UserInterface/WolfgateNestedScrollContainerTest.cs)
 
@@ -65,5 +74,6 @@ Client controls other Wolfgate UI is built from.
   - wrapped action columns take their width, so votes beside them start past the last one
   - move the alerts beside a chat that leaves no room under it.
 - [`Content.Client/UserInterface/Screens/SeparatedChatGameScreen.xaml.cs`](../../UserInterface/Screens/SeparatedChatGameScreen.xaml.cs): let the menu buttons shrink to their icons so the chat panel can be narrower.
+- [`Content.Client/UserInterface/Systems/Chat/Widgets/ResizableChatBox.cs`](../../UserInterface/Systems/Chat/Widgets/ResizableChatBox.cs): the drag edges work over the chat's contents and just past its frame
 
 <!-- WOLFGATE-GENERATED END -->
