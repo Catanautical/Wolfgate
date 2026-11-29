@@ -84,19 +84,28 @@ public sealed partial class CrewManifestSystem : EntitySystem
     // wrt the amount of players readied up.
     private void AfterGeneralRecordCreated(AfterGeneralRecordCreatedEvent ev)
     {
-        BuildCrewManifest(); // Monolith: Gridless
+        // WOLFGATE(Performance) START: the rebuilt manifest was thrown away; the next viewer builds it
+        // BuildCrewManifest(); // Monolith: Gridless
+        WGInvalidateManifest();
+        // WOLFGATE END
         UpdateEuis(ev.Key.OriginStation);
     }
 
     private void OnRecordModified(RecordModifiedEvent ev)
     {
-        BuildCrewManifest(); // Monolith: Gridless
+        // WOLFGATE(Performance) START: thrown away too, and a station sync raised this once per record it had read
+        // BuildCrewManifest(); // Monolith: Gridless
+        WGInvalidateManifest();
+        // WOLFGATE END
         UpdateEuis(ev.Key.OriginStation);
     }
 
     private void OnRecordRemoved(RecordRemovedEvent ev)
     {
-        BuildCrewManifest(); // Monolith: Gridless
+        // WOLFGATE(Performance) START: the rebuilt manifest was thrown away; the next viewer builds it
+        // BuildCrewManifest(); // Monolith: Gridless
+        WGInvalidateManifest();
+        // WOLFGATE END
         UpdateEuis(ev.Key.OriginStation);
     }
 
@@ -121,7 +130,10 @@ public sealed partial class CrewManifestSystem : EntitySystem
     /// <returns>The name and crew manifest entries (unordered) of the station.</returns>
     public CrewManifestEntries? GetCrewManifest()
     {
-        return BuildCrewManifest(); // Monolith: Gridless Crew Manifest
+        // WOLFGATE(Performance) START: one build a tick, shared by every viewer that asks in it
+        // return BuildCrewManifest(); // Monolith: Gridless Crew Manifest
+        return WGGetManifest();
+        // WOLFGATE END
     }
 
     private void UpdateEuis(EntityUid station)
