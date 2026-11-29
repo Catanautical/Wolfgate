@@ -117,7 +117,7 @@ public sealed partial class RadarBlipSystem
         // Disabled blips are kept, so one switched on shows up without waiting for the next sort. One not yet started
         // is left to WGOnBlipStartup, so it isn't filed twice.
         // Paused blips are held back rather than skipped, so they are filed once unpaused without another full walk.
-        var query = AllEntityQueryEnumerator<RadarBlipComponent, TransformComponent, PhysicsComponent>();
+        var query = AllEntityQuery<RadarBlipComponent, TransformComponent, PhysicsComponent>();
         while (query.MoveNext(out var uid, out var blip, out var xform, out var physics))
         {
             if (blip.LifeStage < ComponentLifeStage.Starting)
