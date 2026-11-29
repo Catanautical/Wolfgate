@@ -7,6 +7,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._WG.UserInterface;
 
@@ -80,6 +81,29 @@ public sealed class WGResizeEdgeTest
         });
 
         await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public void CursorMatchesTheEdgeAndCorner()
+    {
+        var all = DirectionFlag.North | DirectionFlag.South | DirectionFlag.East | DirectionFlag.West;
+        var size = new Vector2(400, 300);
+        Assert.Multiple(() =>
+        {
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(401, 150), size), Is.EqualTo(Control.CursorShape.HResize));
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(-4, 150), size), Is.EqualTo(Control.CursorShape.HResize));
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(200, 302), size), Is.EqualTo(Control.CursorShape.VResize));
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(200, 1), size), Is.EqualTo(Control.CursorShape.VResize));
+            // Within the windows' 7-pixel corner, as their drag code resizes both ways there.
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(401, 295), size), Is.EqualTo(Control.CursorShape.NWSEResize));
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(1, 5), size), Is.EqualTo(Control.CursorShape.NWSEResize));
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(398, -2), size), Is.EqualTo(Control.CursorShape.NESWResize));
+            Assert.That(WGResizeEdge.ShapeAt(all, new Vector2(-1, 304), size), Is.EqualTo(Control.CursorShape.NESWResize));
+            // The chat box resizes from its left and bottom only.
+            var chat = DirectionFlag.West | DirectionFlag.South;
+            Assert.That(WGResizeEdge.ShapeAt(chat, new Vector2(1, 2), size), Is.EqualTo(Control.CursorShape.HResize));
+            Assert.That(WGResizeEdge.ShapeAt(chat, new Vector2(1, 299), size), Is.EqualTo(Control.CursorShape.NESWResize));
+        });
     }
 
     private static Control Filler()

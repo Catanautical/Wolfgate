@@ -1,7 +1,7 @@
 using System.Numerics;
 using Robust.Client.UserInterface;
+using Robust.Shared.Input;
 using Robust.Shared.Maths;
-using Robust.Shared.Timing;
 
 namespace Content.Client._WG.UserInterface.ResizeEdges;
 
@@ -17,9 +17,13 @@ public sealed class WGResizeEdge : Control
     /// <summary>How far outside the parent's frame the strip reaches, in virtual pixels.</summary>
     public const float Outside = 6;
 
+    /// <summary>How far from a corner the diagonal cursor reaches, matching the windows' own drag margin.</summary>
+    private const float CornerReach = 7;
+
     private readonly DirectionFlag _edges;
     private readonly Func<bool>? _enabled;
     private Control? _parent;
+    private bool _pressed;
 
     /// <param name="edges">The parent's edges the strip covers.</param>
     /// <param name="enabled">Whether the parent can be resized right now; always, if null.</param>
@@ -69,12 +73,63 @@ public sealed class WGResizeEdge : Control
             || (_edges & DirectionFlag.South) != 0 && p.Y > size.Y - Inside;
     }
 
-    protected override void FrameUpdate(FrameEventArgs args)
+    // A window closed mid-drag never sends the release.
+    protected override void ExitedTree()
     {
-        base.FrameUpdate(args);
+        _pressed = false;
+        base.ExitedTree();
+    }
 
-        // The parent picks the resize cursor from the moves it gets through the strip; the cursor shown is the strip's.
-        if (Parent is { } parent && DefaultCursorShape != parent.DefaultCursorShape)
-            DefaultCursorShape = parent.DefaultCursorShape;
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindDown(args);
+        if (args.Function == EngineKeyFunctions.UIClick)
+            _pressed = true;
+    }
+
+    protected override void KeyBindUp(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindUp(args);
+        if (args.Function == EngineKeyFunctions.UIClick)
+            _pressed = false;
+    }
+
+    // The shape is set here on every move, not copied from the parent a frame later, so it never shows a stale one.
+    // During a drag it stays as it was pressed.
+    protected override void MouseMove(GUIMouseMoveEventArgs args)
+    {
+        base.MouseMove(args);
+        if (!_pressed && Parent is { } parent)
+            DefaultCursorShape = ShapeAt(_edges, args.RelativePosition + Position, parent.Size);
+    }
+
+    /// <summary>
+    /// The resize cursor at a point on the strip, in the parent's coordinates. Near a corner, within the windows' own
+    /// 7-pixel margin, it takes the diagonal, as their drag code does.
+    /// </summary>
+    public static CursorShape ShapeAt(DirectionFlag edges, Vector2 p, Vector2 size)
+    {
+        var west = (edges & DirectionFlag.West) != 0 && p.X < Inside;
+        var east = !west && (edges & DirectionFlag.East) != 0 && p.X > size.X - Inside;
+        var north = (edges & DirectionFlag.North) != 0 && p.Y < Inside;
+        var south = !north && (edges & DirectionFlag.South) != 0 && p.Y > size.Y - Inside;
+
+        if (west || east)
+        {
+            north |= (edges & DirectionFlag.North) != 0 && p.Y < CornerReach;
+            south |= !north && (edges & DirectionFlag.South) != 0 && p.Y > size.Y - CornerReach;
+        }
+
+        if (north || south)
+        {
+            west |= (edges & DirectionFlag.West) != 0 && p.X < CornerReach;
+            east |= !west && (edges & DirectionFlag.East) != 0 && p.X > size.X - CornerReach;
+        }
+
+        if ((north || south) && (west || east))
+            return north == west ? CursorShape.NWSEResize : CursorShape.NESWResize;
+        if (north || south)
+            return CursorShape.VResize;
+        return west || east ? CursorShape.HResize : CursorShape.Arrow;
     }
 }

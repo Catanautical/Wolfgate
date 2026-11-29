@@ -14,7 +14,8 @@ Client controls other Wolfgate UI is built from.
   the 2 or 3 pixels of bare frame of its 7-pixel resize margin, and the chat box's drag edges the same way.
   `WGResizeEdgesUIController` puts an invisible `WGResizeEdge` on top of every window that resizes from its margins,
   3 px inside the frame and 6 px past it; presses and moves on it pass through to the window, whose own drag code
-  does the resize and picks the cursor. `ResizableChatBox` adds one on its left and bottom edges. Move-only windows
+  does the resize. The strip sets the resize cursor itself on every move, with the diagonal within 7 px of a corner as
+  the windows' drag code has it, and keeps it through a drag. `ResizableChatBox` adds one on its left and bottom edges. Move-only windows
   and windows with `Resizable` off get no grab. Clients run the stock engine, so this can't be fixed there.
 - Alerts: `WGAlertsWrapUIController` wraps the status alert column into more columns before it reaches the targeting
   doll. On the default screen, `DefaultGameScreen.WgPlaceAlerts` keeps the column under the chat while the doll and
