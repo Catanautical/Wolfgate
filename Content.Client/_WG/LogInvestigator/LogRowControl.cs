@@ -1,6 +1,8 @@
 using Content.Shared._WG.LogInvestigator;
 using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Input;
 using Robust.Shared.Utility;
 
 namespace Content.Client._WG.LogInvestigator;
@@ -24,6 +26,8 @@ public sealed class LogRowControl : ContainerButton
     {
         Row = row;
         HorizontalExpand = true;
+        // Focused on click, so the arrow keys step through rows and Escape lets go of the pick.
+        KeyboardFocusOnClick = true;
 
         var text = new FormattedMessage();
         text.PushColor(Color.Gray);
@@ -47,6 +51,26 @@ public sealed class LogRowControl : ContainerButton
         var panel = new PanelContainer { PanelOverride = _background, HorizontalExpand = true };
         panel.AddChild(label);
         AddChild(panel);
+    }
+
+    /// <summary>Up (-1) or Down (+1) was pressed on this row, or Escape (0).</summary>
+    public event Action<LogRowControl, int>? Navigated;
+
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindDown(args);
+        if (args.Handled)
+            return;
+
+        var step = args.Function == EngineKeyFunctions.TextCursorUp ? -1
+            : args.Function == EngineKeyFunctions.TextCursorDown ? 1
+            : args.Function == EngineKeyFunctions.TextReleaseFocus ? 0
+            : (int?) null;
+        if (step is not { } move)
+            return;
+
+        args.Handle();
+        Navigated?.Invoke(this, move);
     }
 
     /// <summary>The log this row shows.</summary>

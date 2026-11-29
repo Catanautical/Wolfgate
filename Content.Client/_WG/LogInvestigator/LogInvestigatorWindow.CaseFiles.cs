@@ -60,7 +60,7 @@ public sealed partial class LogInvestigatorWindow
             Title = $"{Time(row.Date)} [{row.Type}]",
             Text = row.Message,
             LogId = row.Id,
-            LogRound = _loadedQuery?.RoundId ?? _state?.RoundId,
+            LogRound = row.RoundId > 0 ? row.RoundId : _state?.RoundId,
         };
     }
 

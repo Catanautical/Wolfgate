@@ -38,6 +38,9 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
 - Seen marks: under the last line on the reader's side, "Seen" or "Not seen yet". Staff see whether the player has had
   the last staff reply on screen (`AHelpTicketSeenMessage`); the player sees whether a staffer has had the ticket open
   since their last line.
+- Provide ID/PDA (Admin flag; on the ticket panel and the Player Panel, two clicks) finds the player's own ID wherever
+  it is, puts it back in its PDA (or an empty one of theirs, or a new one) and in their hands; with the card gone it
+  prints a new pair (`WGIdReissueSystem.Provide`).
 - Unstick (Admin flag) runs the player's own Unstick me (`WGUnstuckSystem.TryUnstuck`) without its cooldown; the
   player gets its popup and the ticket a staff line.
 - Macros are canned replies that can also change the ticket or run a command. Hosts and Owners own the list:

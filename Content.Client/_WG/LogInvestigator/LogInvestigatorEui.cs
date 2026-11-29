@@ -41,8 +41,8 @@ public sealed class LogInvestigatorEui : BaseEui
             case LogInvestigatorPageMsg page:
                 _window.AddPage(page);
                 break;
-            case LogInvestigatorPrefillMsg prefill:
-                _window.Prefill(prefill.Query, prefill.Report);
+            case LogInvestigatorFailedMsg failed:
+                _window.Failed(failed.Kind, failed.Reason);
                 break;
             case LogInvestigatorReportMsg report:
                 _window.ShowReport(report.Report);
@@ -54,6 +54,7 @@ public sealed class LogInvestigatorEui : BaseEui
     {
         base.Closed();
         _window.Close();
+        _window.ClosePopOut();
         _window.Dispose();
     }
 }

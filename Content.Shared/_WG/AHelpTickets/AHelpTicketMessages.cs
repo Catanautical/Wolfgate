@@ -277,3 +277,10 @@ public sealed class AHelpTicketGuideMessage(NetUserId player, string guide) : En
     public readonly NetUserId Player = player;
     public readonly string Guide = guide;
 }
+
+/// <summary>Staff to server: put the player's own ID back in its PDA and in their hands, or print a new pair.</summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketProvideIdMessage(NetUserId player) : EntityEventArgs
+{
+    public readonly NetUserId Player = player;
+}

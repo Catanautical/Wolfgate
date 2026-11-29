@@ -3,35 +3,56 @@
 The admin log window, rebuilt for investigations (`wg.admin_logs.investigator`, on by default; `adminlogs`, the
 entity Logs verb and the Player Panel's Logs button open it).
 
-- **Query:** a round and a round-time window, players (any of them, or only logs involving all of them), entities,
-  categories of log types (`Resources/Prototypes/_WG/LogInvestigator/log_categories.yml`; every type is in one),
-  impact, and text in the message. Text and ids are matched as substrings, so `18204606` and partial words are found
-  in every round. "Only players near the picked log" narrows it to the players who came within the radius of the
-  selected log's position. A time it can't read is reported instead of ignored. Results page by log id, newest or
-  oldest first; changing the round clears them and searches the new one.
+- **Query:** a round and a round-time window (`-15` means 15 minutes ago on the current round; Last 5/15/60 min fill
+  it in), players (any of them, or only logs involving all of them), entities, categories of log types
+  (`Resources/Prototypes/_WG/LogInvestigator/log_categories.yml`; every type is in one, with a type search and None),
+  impact (a click shows only that impact), and text. More filters: which side the chosen players are on (acting or
+  acted on), text to leave out, an entity prototype, the least damage logged, and only logs naming an admin. From a
+  picked log, Leave out excludes a player and On ship limits to a ship (logs naming it, or a player sampled aboard).
+  Text and ids are matched as substrings. Search, Reset and Pop out sit at the top; Search says when the filters
+  changed since. Filter sets can be saved as buttons on the staffer's own machine (`wg.admin_logs.saved_presets`).
 - **Results:** each log wraps to the list's width, its type coloured by impact. Bursts of the same event between the
-  same entities fold into one row ("×14 over 6 s"); click to unfold. Picking a log lists the entities it names with
-  Filter, Follow and VV (current round only, since entity ids are reused), Nearby and Timeline. The first row of an
-  unfolded run folds it again. On the current round a newest-first list with no end time stays live (Live,
-  on by default): newer logs arrive every 5 s, at the top, or behind a "new logs" button while the list is scrolled down, hovered or
-  has a log picked. Opened
-  from an open ticket, the window has no end time for the same reason.
-- **Reports** (deterministic, from the logs alone): Encounter (first strike, who hit whom with hits, damage and
-  weapons, turret hits credited to whoever fired the ship's guns, deaths, what the parties said and hailed in the
-  10 minutes before, and who was nearby); Timeline (each chosen player's round in phases, up to 5 players, each
-  phase's logs drawn like the result list); Nearby (who came within the radius of a log's position, on the same grid, alive, and whether they
-  spoke), with a button that filters the results to those players and the minute around it. The radius box sets
-  Nearby's, Encounter's and the near filter's radius; it is a strict distance, and sharing a grid is noted but doesn't
-  count. A report that hit its 5000-row cap for a kind of log says so at the top.
-- **Positions:** the log types in `wg.admin_logs.position_types` get each entity's map, grid and position under
-  `wgPos` in their JSON, and `WGPlayerPositionSystem` stores every player's position every
-  `wg.admin_logs.position_interval` seconds (10) in `wolfgate_player_position`. Prune that table with `admin_log`
-  (WUFF's `prune-admin-logs.ps1`).
-- Commands: `wglogs [round N] [player ID] [entity ID] [text ...]`, and `wginvestigate KEY` for an ahelp ticket.
+  same entities saying the same thing but for numbers fold into one row ("×14 over 6 s"); click to unfold. A find box
+  narrows the loaded rows without searching. Picking a log shows its id, round, UTC and local time, and the entities
+  it names with their prototype and Filter, Leave out, Follow and VV (current round only), Nearby, Timeline, Deaths,
+  Ship and On ship. Context lists every log in the minute either side. Arrow keys step through rows; Escape or a
+  second click lets go. On the current round a newest-first list with no end time stays live (Live): newer logs arrive
+  every 5 s, at the top, or behind a button while the list is scrolled down, hovered or has a log picked; more than a
+  page waits behind a "search again" button. Copy all, Copy and the report's Copy write ids, round and clock times.
+  Text and entity searches skip the total count and show "N+". Failures are reported instead of leaving the window
+  waiting.
+- **Reports** (deterministic, from the logs alone; every line with logs behind it opens them in the list):
+  - Encounter: what it covered, then the fights (split where the same people pause 90 s), each with who struck first
+    (marked uncertain for turret hits credited to a gunner by timing, beams and blasts), who hit whom with logged damage
+    (and hits that log none), and each death with its likely causes from the hits in the minute before. Flags worth a
+    second look: hits on someone already Critical or Dead, one attacker hitting three players within 10 minutes, and a
+    fight opened with no hit or word from either side before. Then players hit by non-players, players hitting
+    non-players, ship weapons fired (gunner, ship, nearest ships), hits on the parties' ships, what was said from 10
+    minutes before to 2 after, mind changes after the deaths, and who was nearby. Between them counts only fights
+    where both sides are chosen.
+  - Timeline: each chosen player's logs (up to 5) in phases split by a quiet minute, titled with their kinds of log and
+    where the player was; two players also get a merged timeline marking logs that name both. With no window it covers
+    the latest logs, or 10 minutes either side of a picked log.
+  - Nearby: who was within the radius of a log's position at its moment, placed between their samples either side of
+    it, so someone aboard a moving ship is where the ship was. Ghosts aren't sampled.
+  - Deaths: a player's deaths, the hits on them in the minute before each, and their logs in the 2 minutes after.
+  - Ship: a ship's shipyard logs, who was aboard and when, its gunners (flagging those not on record as buying it) and
+    what hit it.
+  A report that hit its 5000-row cap for a kind of log says so at the top.
+- **Positions:** the log types in `wg.admin_logs.position_types` (combat, chat, pickups, drops, storage, shipyard and
+  more) get each entity's map, grid and position under `wgPos` in their JSON, and `WGPlayerPositionSystem` stores
+  every player's body (not ghosts) every `wg.admin_logs.position_interval` seconds (10) in `wolfgate_player_position`.
+  Past rounds take character names from those samples. Prune that table with `admin_log` (WUFF's
+  `prune-admin-logs.ps1`).
+- **Round time** counts from the round's first spawns, not its lobby: the current round's start, or its first
+  `RoundStartJoin` log. Pre-round logs show as negative times.
+- Commands: `wglogs [round N] [player ID] [entity ID] [text ...]`, and `wginvestigate KEY` for an ahelp ticket, which
+  adds the players the ticket names (whole names, or a capitalised part of a character's) and says why.
 
 This module also carries the upstream log window's fixes: substring search on Postgres instead of English full text
 search (which never found ids), cursor paging in the cache, the requested order and impacts applied on the server,
-"all players" meaning every one of them, type tags on log lines, and non-player logs shown by default.
+"all players" meaning every one of them, type tags on log lines, and non-player logs shown by default. Explosion hits
+log their damage under the `damage` key.
 
 <!-- WOLFGATE-GENERATED START -->
 <!-- Generated by python Tools/_WG/Ci/modules.py --write. Don't edit by hand. -->
@@ -107,5 +128,6 @@ search (which never found ids), cursor paging in the cache, the requested order 
 - [`Content.Server/Database/ServerDbPostgres.cs`](../../Database/ServerDbPostgres.cs)
   - substring match, so entity ids and partial words are found like in the cache
   - escapes LIKE wildcards in a search
+- [`Content.Server/Explosion/EntitySystems/ExplosionSystem.Processing.cs`](../../Explosion/EntitySystems/ExplosionSystem.Processing.cs): damage logged under a key
 
 <!-- WOLFGATE-GENERATED END -->

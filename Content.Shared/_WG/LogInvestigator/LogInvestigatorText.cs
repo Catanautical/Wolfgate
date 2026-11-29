@@ -8,6 +8,7 @@ namespace Content.Shared._WG.LogInvestigator;
 public static class LogInvestigatorText
 {
     private static readonly Regex EntityIdRegex = new(@"\((\d+)/n(\d+)", RegexOptions.Compiled);
+    private static readonly Regex DigitsRegex = new(@"\d+(\.\d+)?", RegexOptions.Compiled);
 
     /// <summary>A run of rows shown as one: <see cref="Count"/> rows from <see cref="Start"/>.</summary>
     public readonly record struct RowRun(int Start, int Count);
@@ -26,8 +27,8 @@ public static class LogInvestigatorText
     }
 
     /// <summary>
-    /// Groups consecutive rows of the same type that name the same entities, each within <paramref name="window"/> of
-    /// the one before, so a burst of fire reads as one line.
+    /// Groups consecutive rows of the same type that name the same entities and say the same thing but for numbers,
+    /// each within <paramref name="window"/> of the one before, so a burst of fire reads as one line.
     /// </summary>
     public static List<RowRun> Collapse(IReadOnlyList<LogRow> rows, TimeSpan window)
     {
@@ -51,16 +52,30 @@ public static class LogInvestigatorText
         if (a.Type != b.Type || (a.Date - b.Date).Duration() > window)
             return false;
 
-        return a.Refs.Select(r => r.Id).ToHashSet().SetEquals(b.Refs.Select(r => r.Id));
+        // Two chat lines or two different actions by the same entity are two events, not a burst.
+        return a.Refs.Select(r => r.Id).ToHashSet().SetEquals(b.Refs.Select(r => r.Id))
+               && DigitsRegex.Replace(a.Message, "#") == DigitsRegex.Replace(b.Message, "#");
     }
 
-    /// <summary>Round time as h:mm:ss.</summary>
+    /// <summary>Round time as h:mm:ss; before the round began (in the lobby) as -h:mm:ss.</summary>
     public static string RoundTime(TimeSpan time)
     {
-        if (time < TimeSpan.Zero)
-            time = TimeSpan.Zero;
+        var sign = time < TimeSpan.Zero ? "-" : string.Empty;
+        time = time.Duration();
+        return $"{sign}{(int) time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}";
+    }
 
-        return $"{(int) time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}";
+    /// <summary>
+    /// Reads a relative time such as "-15" or "-1:30": that long before now, in minutes or m:ss. Null when the text
+    /// isn't one.
+    /// </summary>
+    public static TimeSpan? ParseAgo(string text)
+    {
+        text = text.Trim();
+        if (!text.StartsWith('-') || ParseRoundTime(text[1..]) is not { } seconds)
+            return null;
+
+        return TimeSpan.FromSeconds(seconds);
     }
 
     /// <summary>Reads a round time typed as h:mm:ss, mm:ss or a number of minutes; null when empty or unreadable.</summary>

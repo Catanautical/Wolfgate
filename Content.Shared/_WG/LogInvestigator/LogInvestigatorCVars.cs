@@ -15,12 +15,16 @@ public sealed class LogInvestigatorCVars
     /// </summary>
     public static readonly CVarDef<string> PositionTypes =
         CVarDef.Create("wg.admin_logs.position_types",
-            "Damaged,MeleeHit,BulletHit,HitScanHit,ThrowHit,ExplosionHit,Explosion,ShipgunFired,Chat,Mind,Gib,InteractUsing,Stamina",
+            "Damaged,MeleeHit,BulletHit,HitScanHit,ThrowHit,ExplosionHit,Explosion,ShipgunFired,Chat,Mind,Gib,InteractUsing,Stamina,Pickup,Drop,Storage,ShipYardUsage",
             CVar.SERVERONLY);
 
     /// <summary>Seconds between samples of where every player is; 0 turns sampling off.</summary>
     public static readonly CVarDef<float> PositionInterval =
         CVarDef.Create("wg.admin_logs.position_interval", 10f, CVar.SERVERONLY);
+
+    /// <summary>Filter sets a staffer saved in the investigator, kept on their own machine.</summary>
+    public static readonly CVarDef<string> SavedPresets =
+        CVarDef.Create("wg.admin_logs.saved_presets", "", CVar.CLIENTONLY | CVar.ARCHIVE);
 
     /// <summary>Logs per page the investigator sends.</summary>
     public static readonly CVarDef<int> PageSize =

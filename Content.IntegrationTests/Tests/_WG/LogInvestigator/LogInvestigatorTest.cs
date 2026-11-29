@@ -167,24 +167,41 @@ public sealed class LogInvestigatorTest
                 Assert.That(hits[1].Weapon, Is.EqualTo("knife"));
             });
 
-            var deaths = new List<LogRow>
+            // Alice dies 10 s after Bob's last hit; a fight 5 minutes later is a second fight.
+            var states = new List<LogRow>
             {
-                new(4, LogType.Damaged, LogImpact.Medium, start.AddSeconds(120), "Alice state changed from Critical to Dead", Array.Empty<LogRef>(), null),
+                new(4, LogType.Damaged, LogImpact.Medium, start.AddSeconds(105), "Alice state changed from Alive to Critical",
+                    new[] { Ref("user", 10, "Alice", alice) }, null),
+                new(5, LogType.Damaged, LogImpact.Medium, start.AddSeconds(120), "Alice state changed from Critical to Dead",
+                    new[] { Ref("user", 10, "Alice", alice) }, null),
             };
-            var report = LogReports.Encounter(hits, deaths, new List<LogRow>(), start, null);
-            var first = report.Sections.First().Lines.Single();
+            var later = new LogRow(6, LogType.MeleeHit, LogImpact.High, start.AddSeconds(420), "Carol hit Bob",
+                new[] { Ref("actor", 30, "Carol", carol), Ref("subject", 20, "Bob", bob) }, 5);
+            // Bob hits Alice while she is down.
+            var whileDown = new LogRow(7, LogType.MeleeHit, LogImpact.High, start.AddSeconds(112), "Bob hit Alice",
+                new[] { Ref("actor", 20, "Bob", bob), Ref("subject", 10, "Alice", alice) }, 30);
+            var allHits = LogReports.Hits(combat.Append(whileDown).Append(later), guns);
+
+            var fights = LogReports.Fights(allHits);
+            Assert.That(fights, Has.Count.EqualTo(2), "A 5 minute pause starts a new fight.");
+
+            var report = LogReports.Encounter(new LogReports.EncounterData { Hits = allHits, States = states }, start);
+            var fight = report.Sections.First(s => s.Title.StartsWith("Fight 1"));
             Assert.Multiple(() =>
             {
-                Assert.That(first, Does.Contain("Femur").Or.Contain("Bob"), "Bob struck first, through his turret.");
-                Assert.That(first, Does.StartWith("0:01:40"));
-                Assert.That(report.Sections.SelectMany(s => s.Rows ?? new List<LogRow>()).Any(r => r.Message.Contains("to Dead")),
-                    "Deaths come back as log rows, drawn like the result list.");
+                Assert.That(fight.Lines[0], Does.Contain("Bob"), "Bob struck first, through his turret.");
+                Assert.That(fight.Lines[0], Does.Contain("0:01:40"));
+                Assert.That(fight.Lines[0], Does.Contain("uncertain"), "A turret credited by timing isn't sure.");
+                Assert.That(fight.Lines.Any(l => l.Contains("died") && l.Contains("Bob")), "Alice's death names Bob as a likely cause.");
+                Assert.That(fight.LineQueries, Is.Not.Null.And.All.Not.Null, "Every fight line shows the logs behind it.");
+                Assert.That(report.Sections.Any(s => s.Lines.Any(l => l.Contains("while they were Critical"))), "Hitting Alice while down is flagged.");
+                Assert.That(report.Sections.Any(s => s.Title.StartsWith("Fight 2")));
             });
 
-            // Two combat logs a few seconds apart are one phase; chat after a quiet minute starts another.
+            // The second phase starts after a quiet minute, whatever the kind of log.
             var timelineRows = new List<LogRow>(combat)
             {
-                new(5, LogType.Chat, LogImpact.Low, start.AddSeconds(200), "Alice said hi", Array.Empty<LogRef>(), null),
+                new(8, LogType.Chat, LogImpact.Low, start.AddSeconds(200), "Alice said hi", Array.Empty<LogRef>(), null),
             };
             var categories = new Dictionary<LogType, string> { [LogType.BulletHit] = "Combat", [LogType.MeleeHit] = "Combat", [LogType.Chat] = "Chat" };
             var timeline = LogReports.Timeline("Alice", timelineRows, categories, start);
@@ -193,29 +210,44 @@ public sealed class LogInvestigatorTest
                 Assert.That(timeline.Sections, Has.Count.EqualTo(2));
                 Assert.That(timeline.Sections[0].Rows, Has.Count.EqualTo(2));
                 Assert.That(timeline.Sections[0].Title, Does.StartWith("0:01:40"));
-                Assert.That(timeline.Sections[1].Rows!.Single().Id, Is.EqualTo(5));
+                Assert.That(timeline.Sections[0].Title, Does.Contain("Combat 2"));
+                Assert.That(timeline.Sections[1].Rows!.Single().Id, Is.EqualTo(8));
             });
 
+            // Positions are taken between the samples either side of the moment: Alice passes 5 m away at 100 s.
             var point = new LogPoint(1, 900, 0, 0, start.AddSeconds(100));
             var positions = new List<WolfgatePlayerPosition>
             {
-                new() { PlayerUserId = alice, MapId = 1, GridId = 900, X = 3, Y = 4, SampledAt = start.AddSeconds(95), Alive = true, EntityName = "Alice" },
-                new() { PlayerUserId = alice, MapId = 1, GridId = 900, X = 30, Y = 40, SampledAt = start.AddSeconds(105), Alive = true, EntityName = "Alice" },
+                new() { PlayerUserId = alice, MapId = 1, GridId = 900, X = 0, Y = 0, SampledAt = start.AddSeconds(95), Alive = true, EntityName = "Alice" },
+                new() { PlayerUserId = alice, MapId = 1, GridId = 900, X = 6, Y = 8, SampledAt = start.AddSeconds(105), Alive = true, EntityName = "Alice" },
                 new() { PlayerUserId = bob, MapId = 1, GridId = 901, X = 100, Y = 0, SampledAt = start.AddSeconds(100), Alive = true, EntityName = "Bob" },
                 new() { PlayerUserId = carol, MapId = 2, GridId = null, X = 0, Y = 0, SampledAt = start.AddSeconds(100), Alive = true, EntityName = "Carol" },
                 new() { PlayerUserId = dave, MapId = 1, GridId = 900, X = 50, Y = 0, SampledAt = start.AddSeconds(100), Alive = true, EntityName = "Dave" },
+                // Sampled close by, but 50 s later: that isn't where they were at the moment.
+                new() { PlayerUserId = Guid.NewGuid(), MapId = 1, GridId = 900, X = 1, Y = 1, SampledAt = start.AddSeconds(150), Alive = true, EntityName = "Late" },
             };
             var nearby = LogReports.Nearby(point, 15, positions, new Dictionary<Guid, string> { [alice] = "alice" }, new HashSet<Guid> { alice });
-            Assert.That(nearby, Has.Count.EqualTo(1), "Bob was too far and off the grid; Carol was on another map; Dave shared the grid but was past the radius.");
+            Assert.That(nearby, Has.Count.EqualTo(1), "Bob was too far; Carol was on another map; Dave shared the grid but was past the radius; Late came by after.");
             Assert.Multiple(() =>
             {
                 Assert.That(nearby[0].Player, Is.EqualTo(alice));
-                Assert.That(nearby[0].Distance, Is.EqualTo(5f));
+                Assert.That(nearby[0].Distance, Is.EqualTo(5f).Within(0.01f));
                 Assert.That(nearby[0].SameGrid);
                 Assert.That(nearby[0].Spoke);
             });
-        });
 
+            // Filters applied after reading: the role, an admin, damage and the prototype.
+            var row = new LogRow(9, LogType.MeleeHit, LogImpact.High, start, "x",
+                new[] { new LogRef("actor", 10, "Alice", alice, null, null, null, null, "MobHuman", true), Ref("subject", 20, "Bob", bob) }, 12);
+            Assert.Multiple(() =>
+            {
+                Assert.That(LogInvestigatorEui.Passes(new LogQuery { Players = new[] { alice }, Role = LogRole.Attacker }, row));
+                Assert.That(LogInvestigatorEui.Passes(new LogQuery { Players = new[] { alice }, Role = LogRole.Victim }, row), Is.False);
+                Assert.That(LogInvestigatorEui.Passes(new LogQuery { AdminInvolved = true }, row));
+                Assert.That(LogInvestigatorEui.Passes(new LogQuery { MinDamage = 20 }, row), Is.False);
+                Assert.That(LogInvestigatorEui.Passes(new LogQuery { Prototype = "mobhuman" }, row));
+            });
+        });
         await pair.CleanReturnAsync();
     }
 }

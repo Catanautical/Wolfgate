@@ -73,7 +73,6 @@ public sealed class WGInvestigateCommand : LocalizedEntityCommands
 {
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private AHelpTicketSystem _tickets = default!;
-    [Dependency] private GameTicker _ticker = default!;
     [Dependency] private SharedMindSystem _minds = default!;
 
     /// <summary>How long before a ticket opened the investigation looks.</summary>
@@ -97,43 +96,71 @@ public sealed class WGInvestigateCommand : LocalizedEntityCommands
         }
 
         var players = new List<Guid> { ticket.Player.UserId };
-        players.AddRange(NamedPlayers(text).Where(p => p != ticket.Player.UserId));
+        var notes = new List<string>();
+        foreach (var (player, name, said) in NamedPlayers(text))
+        {
+            if (player == ticket.Player.UserId || players.Contains(player))
+                continue;
 
-        // The window runs in round time, from a while before the ticket opened until it closed. An open ticket has no
-        // end, so the list keeps showing the newest logs instead of stopping at the moment it was opened.
-        var start = DateTime.UtcNow - _ticker.RoundDuration();
+            players.Add(player);
+            notes.Add(Loc.GetString("wg-log-investigator-prefill-named", ("name", name), ("said", said)));
+        }
+
+        // The window is clock time, from a while before the ticket opened until it closed; the investigator turns it
+        // into round time against the round's own start. An open ticket has no end, so the list stays live.
         var query = new LogQuery
         {
             RoundId = ticket.RoundId,
-            Players = players.Distinct().ToArray(),
-            FromSeconds = Math.Max(0, (ticket.Opened - LookBack - start).TotalSeconds),
-            ToSeconds = closed is { } end ? (end - start).TotalSeconds : null,
+            Players = players.ToArray(),
+            FromUtc = ticket.Opened - LookBack,
+            ToUtc = closed,
         };
 
-        if (!LogInvestigatorEui.TryOpen(admin, query, LogReportKind.Encounter))
+        if (!LogInvestigatorEui.TryOpen(admin, query, LogReportKind.Encounter, notes))
             shell.WriteError(Loc.GetString("cmd-wglogs-off"));
     }
 
-    /// <summary>Players in the round whose character or account name the text mentions.</summary>
-    private IEnumerable<Guid> NamedPlayers(IReadOnlyList<string> text)
+    /// <summary>
+    /// Players of this round, including those who left, whose account name, character name or a capitalised part of
+    /// it the text mentions, with the words that matched. A part such as "Hunter" only counts written with its
+    /// capital, so ordinary words don't pull in players.
+    /// </summary>
+    private IEnumerable<(Guid Player, string Name, string Said)> NamedPlayers(IReadOnlyList<string> text)
     {
         var said = string.Join('\n', text);
-        foreach (var session in _players.Sessions)
+        foreach (var data in _players.GetAllPlayerData())
         {
-            if (Mentions(said, session.Name)
-                || _minds.GetCharacterName(session.UserId) is { } character && (Mentions(said, character) || character.Split(' ').Any(part => part.Length >= 4 && Mentions(said, part))))
-                yield return session.UserId.UserId;
+            var character = _minds.GetCharacterName(data.UserId);
+            var name = character != null ? $"{character} ({data.UserName})" : data.UserName;
+            if (Mentions(said, data.UserName))
+            {
+                yield return (data.UserId.UserId, name, data.UserName);
+                continue;
+            }
+
+            if (character == null)
+                continue;
+
+            if (Mentions(said, character))
+            {
+                yield return (data.UserId.UserId, name, character);
+                continue;
+            }
+
+            if (character.Split(' ').FirstOrDefault(part => part.Length >= 4 && char.IsUpper(part[0]) && Mentions(said, part, caseSensitive: true)) is { } matched)
+                yield return (data.UserId.UserId, name, matched);
         }
     }
 
-    /// <summary>Whether the text has the name as a whole word, ignoring case.</summary>
-    public static bool Mentions(string text, string name)
+    /// <summary>Whether the text has the name as a whole word, ignoring case unless asked not to.</summary>
+    public static bool Mentions(string text, string name, bool caseSensitive = false)
     {
         if (name.Length < 3)
             return false;
 
+        var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         var index = 0;
-        while ((index = text.IndexOf(name, index, StringComparison.OrdinalIgnoreCase)) >= 0)
+        while ((index = text.IndexOf(name, index, comparison)) >= 0)
         {
             var before = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
             var end = index + name.Length;

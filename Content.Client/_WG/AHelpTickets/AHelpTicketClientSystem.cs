@@ -122,6 +122,12 @@ public sealed class AHelpTicketClientSystem : EntitySystem
         RaiseNetworkEvent(new AHelpTicketUnstickMessage(player));
     }
 
+    /// <summary>Puts the player's own ID back in its PDA and in their hands, or prints a new pair.</summary>
+    public void ProvideId(NetUserId player)
+    {
+        RaiseNetworkEvent(new AHelpTicketProvideIdMessage(player));
+    }
+
     /// <summary>Puts the staffer aboard a ship, as Shipmaster's jump does.</summary>
     public void JumpToShip(NetEntity grid)
     {

@@ -14,13 +14,30 @@ public abstract partial class ServerDbBase
     /// <summary>The most a total is counted to; past it the investigator shows "this many or more".</summary>
     public const int InvestigatorCountCap = 100_000;
 
+    /// <summary>The most entities one search can name; the window stops at this many.</summary>
+    public const int InvestigatorEntityCap = 20;
+
+    /// <summary>The most log ids one search can ask for, such as the logs behind a report line.</summary>
+    public const int InvestigatorIdCap = 500;
+
     public async Task<(List<LogRow> Rows, bool HasMore, int? Total)> GetInvestigatorLogsAsync(
-        LogQuery query, DateTime? roundStart, int? afterId, int limit, bool count, CancellationToken cancel = default, bool newer = false)
+        LogQuery query, DateTime? roundStart, int? afterId, int limit, bool count, CancellationToken cancel = default, bool newer = false, IReadOnlyCollection<Guid>? gridPlayers = null)
     {
         await using var db = await GetDb(cancel);
 
         var logs = InvestigatorQuery(db.DbContext, query, roundStart);
-        int? total = count ? await logs.Take(InvestigatorCountCap).CountAsync(cancel) : null;
+        if (query.Grid is { } grid)
+        {
+            // On the grid: the log names it, or involves someone who was aboard in the window.
+            var named = $"({grid}/n";
+            var aboard = (gridPlayers ?? Array.Empty<Guid>()).ToList();
+            logs = logs.Where(l => l.Message.Contains(named) || l.Players.Any(p => aboard.Contains(p.PlayerUserId)));
+        }
+
+        // Counting a text or entity search scans the round twice; those skip the count and show the pages so far.
+        var cheap = string.IsNullOrWhiteSpace(query.Text) && query.Entities.Length == 0
+                    && string.IsNullOrWhiteSpace(query.ExcludeText) && query.Prototype == null;
+        int? total = count && cheap ? await logs.Take(InvestigatorCountCap).CountAsync(cancel) : null;
 
         if (afterId is { } after)
             logs = query.Ascending || newer ? logs.Where(l => l.Id > after) : logs.Where(l => l.Id < after);
@@ -37,7 +54,7 @@ public abstract partial class ServerDbBase
             rows.RemoveAt(rows.Count - 1);
 
         var result = rows
-            .Select(l => new LogRow(l.Id, l.Type, l.Impact, NormalizeDatabaseTime(l.Date), l.Message, LogRefs(l.Json), LogDamage(l.Json)))
+            .Select(l => new LogRow(l.Id, l.Type, l.Impact, NormalizeDatabaseTime(l.Date), l.Message, LogRefs(l.Json), LogDamage(l.Json), query.RoundId))
             .ToList();
 
         return (result, hasMore, total);
@@ -87,9 +104,89 @@ public abstract partial class ServerDbBase
         return rows;
     }
 
+    /// <summary>
+    /// When the round itself began: its first round-start spawn, which comes after the lobby the round row's start
+    /// date counts from. Null when the round has none.
+    /// </summary>
+    public async Task<DateTime?> GetRoundBeganAsync(int roundId, CancellationToken cancel = default)
+    {
+        await using var db = await GetDb(cancel);
+
+        var first = await db.DbContext.AdminLog
+            .Where(l => l.RoundId == roundId && l.Type == Content.Shared.Database.LogType.RoundStartJoin)
+            .OrderBy(l => l.Id)
+            .Select(l => (DateTime?) l.Date)
+            .FirstOrDefaultAsync(cancel);
+
+        return first is { } date ? NormalizeDatabaseTime(date) : null;
+    }
+
+    /// <summary>Each player's last sampled character name in a round, for rounds whose players have left.</summary>
+    public async Task<Dictionary<Guid, string>> GetRoundCharacterNamesAsync(int roundId, CancellationToken cancel = default)
+    {
+        await using var db = await GetDb(cancel);
+
+        var last = db.DbContext.WolfgatePlayerPosition
+            .Where(p => p.RoundId == roundId && p.EntityName != null)
+            .GroupBy(p => p.PlayerUserId)
+            .Select(g => g.Max(p => p.Id));
+
+        var rows = await db.DbContext.WolfgatePlayerPosition
+            .AsNoTracking()
+            .Where(p => last.Contains(p.Id))
+            .Select(p => new { p.PlayerUserId, p.EntityName })
+            .ToListAsync(cancel);
+
+        return rows.Where(r => r.EntityName != null).ToDictionary(r => r.PlayerUserId, r => r.EntityName!);
+    }
+
+    /// <summary>One player's position samples in a window, oldest first.</summary>
+    public async Task<List<WolfgatePlayerPosition>> GetPlayerTrackAsync(int roundId, Guid player, DateTime from, DateTime to, CancellationToken cancel = default)
+    {
+        await using var db = await GetDb(cancel);
+
+        var rows = await db.DbContext.WolfgatePlayerPosition
+            .AsNoTracking()
+            .Where(p => p.RoundId == roundId && p.PlayerUserId == player && p.SampledAt >= from && p.SampledAt <= to)
+            .OrderBy(p => p.SampledAt)
+            .ToListAsync(cancel);
+
+        foreach (var row in rows)
+        {
+            row.SampledAt = NormalizeDatabaseTime(row.SampledAt);
+        }
+
+        return rows;
+    }
+
+    /// <summary>Every sample on a grid in a window, oldest first, for who was aboard a ship.</summary>
+    public async Task<List<WolfgatePlayerPosition>> GetGridPositionsAsync(int roundId, int grid, DateTime from, DateTime to, CancellationToken cancel = default)
+    {
+        await using var db = await GetDb(cancel);
+
+        var rows = await db.DbContext.WolfgatePlayerPosition
+            .AsNoTracking()
+            .Where(p => p.RoundId == roundId && p.GridId == grid && p.SampledAt >= from && p.SampledAt <= to)
+            .OrderBy(p => p.SampledAt)
+            .ToListAsync(cancel);
+
+        foreach (var row in rows)
+        {
+            row.SampledAt = NormalizeDatabaseTime(row.SampledAt);
+        }
+
+        return rows;
+    }
+
     private IQueryable<AdminLog> InvestigatorQuery(ServerDbContext db, LogQuery query, DateTime? roundStart)
     {
         var logs = db.AdminLog.Where(l => l.RoundId == query.RoundId);
+
+        if (query.Ids is { Length: > 0 } wanted)
+        {
+            var ids = wanted.Take(InvestigatorIdCap).ToList();
+            logs = logs.Where(l => ids.Contains(l.Id));
+        }
 
         if (roundStart is { } start)
         {
@@ -139,6 +236,12 @@ public abstract partial class ServerDbBase
             logs = logs.Where(l => l.Players.Count != 0);
         }
 
+        if (query.ExcludePlayers.Length > 0)
+        {
+            var excluded = query.ExcludePlayers.ToList();
+            logs = logs.Where(l => !l.Players.Any(p => excluded.Contains(p.PlayerUserId)));
+        }
+
         if (query.Entities.Length > 0)
             logs = logs.Where(MentionsAny(query.Entities));
 
@@ -146,6 +249,20 @@ public abstract partial class ServerDbBase
         {
             var text = query.Text.Trim().ToLower();
             logs = logs.Where(l => l.Message.ToLower().Contains(text));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.ExcludeText))
+        {
+            var exclude = query.ExcludeText.Trim().ToLower();
+            logs = logs.Where(l => !l.Message.ToLower().Contains(exclude));
+        }
+
+        // Messages write an entity as "Name (12/n34, Prototype, user)", so the prototype narrows it here; the
+        // entities' JSON settles it after reading.
+        if (!string.IsNullOrWhiteSpace(query.Prototype))
+        {
+            var prototype = ", " + query.Prototype.Trim();
+            logs = logs.Where(l => l.Message.Contains(prototype));
         }
 
         return logs;
@@ -159,7 +276,7 @@ public abstract partial class ServerDbBase
         var contains = typeof(string).GetMethod(nameof(string.Contains), new[] { typeof(string) })!;
 
         Expression? body = null;
-        foreach (var id in entities.Distinct().Take(20))
+        foreach (var id in entities.Distinct().Take(InvestigatorEntityCap))
         {
             var test = Expression.Call(message, contains, Expression.Constant($"({id}/n"));
             body = body == null ? test : Expression.OrElse(body, test);
@@ -206,7 +323,12 @@ public abstract partial class ServerDbBase
                 y = pos.TryGetProperty("y", out var py) ? py.GetSingle() : null;
             }
 
-            refs.Add(new LogRef(property.Name, id, name, player, map, grid, x, y));
+            var prototype = value.TryGetProperty("prototype", out var protoElement) && protoElement.ValueKind == JsonValueKind.String
+                ? protoElement.GetString()
+                : null;
+            var admin = value.TryGetProperty("admin", out var adminElement) && adminElement.ValueKind == JsonValueKind.True;
+
+            refs.Add(new LogRef(property.Name, id, name, player, map, grid, x, y, prototype, admin));
         }
 
         return refs.ToArray();

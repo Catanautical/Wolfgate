@@ -15,6 +15,10 @@ wg-ahelp-ticket-closed-player-self = You closed your ahelp ticket. Send another 
 wg-ahelp-unstick-no-body = [color=#ffb347]Can't unstick: the player isn't in a body.[/color]
 wg-ahelp-unstick-done = [color=#7fd48a]{ $staff } unstuck the player: { $result }[/color]
 wg-ahelp-unstick-failed = [color=#ffb347]{ $staff } tried to unstick the player: { $result }[/color]
+wg-ahelp-id-no-body = [color=#ffb347]Can't provide an ID: the player isn't in a body.[/color]
+wg-ahelp-id-done = [color=#7fd48a]{ $staff } provided the player's ID: { $result }[/color]
+wg-ahelp-id-failed = [color=#ffb347]{ $staff } couldn't provide the player's ID: { $result }[/color]
+wg-ahelp-id-player = Staff put your ID and PDA in your hands.
 wg-ahelp-ticket-stale = [color=#ffb347]{ $number ->
     [0] This ticket
    *[other] Ticket #{ $number }
@@ -157,6 +161,8 @@ wg-ahelp-action-bring = Bring here
 wg-ahelp-action-bring-tooltip = Teleports the player to you. Click twice.
 wg-ahelp-action-unstick-tooltip = Moves the player out of whatever they're stuck in, to the nearest clear floor, as their own Unstick me does but without its cooldown. Click twice.
 wg-ahelp-action-loadout-tooltip = Gives the player their job loadout again, free or charged to their bank.
+wg-ahelp-action-id = Provide ID/PDA
+wg-ahelp-action-id-tooltip = Finds the player's own ID wherever it is, puts it back in its PDA (or an empty one of theirs, or a new one) and puts it in their hands. If the card is gone, prints a new pair with the same name, job and access. Click twice.
 
 ## Provide loadout
 

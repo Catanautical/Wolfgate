@@ -20,7 +20,11 @@ doubled, and a character waits 15 minutes between reissues (the component's `coo
 An owner turned away at a door of their own ship without a valid card of theirs gets a popup pointing them to the
 dealer, at most every 30 seconds.
 
-Entry points: `WGIdReissueSystem` (`TryQuote` and `Reissue`, and `Remember`, which keeps each character's ID as seen at
+Staff can do it from an ahelp ticket or the Player Panel with Provide ID/PDA (`Provide`): a card of theirs that still
+exists goes back into its PDA (or an empty one made out to them, or a new one like it) and into their hands; with none
+left it reprints as above, without the fee or cooldown.
+
+Entry points: `WGIdReissueSystem` (`TryQuote`, `Reissue` and `Provide`, and `Remember`, which keeps each character's ID as seen at
 spawn so a destroyed card can still be reprinted), its `Trader` partial (the `ReissueId` dialogue action on any trader
 with `WGTraderIdReissueComponent`, which holds the fee and range) and `DoorHint` partial, and the `WGVoidIdCard` prototype.
 Cards are matched to a character by the `IdCardOwnerComponent` stamp from the Traders module.

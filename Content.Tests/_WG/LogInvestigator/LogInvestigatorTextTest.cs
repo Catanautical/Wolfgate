@@ -51,6 +51,15 @@ public sealed class LogInvestigatorTextTest
         var repeated = new[] { Row(1, LogType.BulletHit, 0, 10, 20), Row(2, LogType.BulletHit, 1, 10, 10) };
         Assert.That(LogInvestigatorText.Collapse(repeated, TimeSpan.FromSeconds(10)), Has.Count.EqualTo(2));
         Assert.That(LogInvestigatorText.Collapse(Array.Empty<LogRow>(), TimeSpan.FromSeconds(10)), Is.Empty);
+
+        // Different messages between the same entities are different events: two things said aren't one burst.
+        var said = new[]
+        {
+            Row(1, LogType.Chat, 0, 10) with { Message = "Bob said: hello" },
+            Row(2, LogType.Chat, 1, 10) with { Message = "Bob said: run" },
+            Row(3, LogType.Chat, 2, 10) with { Message = "Bob said: run" },
+        };
+        Assert.That(LogInvestigatorText.Collapse(said, TimeSpan.FromSeconds(10)).Select(r => r.Count), Is.EqualTo(new[] { 1, 2 }));
     }
 
     [TestCase("", null)]
@@ -70,7 +79,9 @@ public sealed class LogInvestigatorTextTest
         Assert.Multiple(() =>
         {
             Assert.That(LogInvestigatorText.RoundTime(TimeSpan.FromSeconds(7205)), Is.EqualTo("2:00:05"));
-            Assert.That(LogInvestigatorText.RoundTime(TimeSpan.FromSeconds(-5)), Is.EqualTo("0:00:00"));
+            Assert.That(LogInvestigatorText.RoundTime(TimeSpan.FromSeconds(-5)), Is.EqualTo("-0:00:05"));
+            Assert.That(LogInvestigatorText.ParseAgo("-15"), Is.EqualTo(TimeSpan.FromMinutes(15)));
+            Assert.That(LogInvestigatorText.ParseAgo("15"), Is.Null);
         });
     }
 

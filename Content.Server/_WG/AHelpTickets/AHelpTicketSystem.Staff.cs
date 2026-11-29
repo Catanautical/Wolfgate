@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server._WG.IdReissue;
 using Content.Server._WG.ShipAdmin;
 using Content.Server._WG.Unstuck;
 using Content.Server.Administration.Logs;
@@ -42,6 +43,7 @@ public sealed partial class AHelpTicketSystem
     [Dependency] private SharedStorageSystem _storage = default!;
     [Dependency] private WGShipAdminSystem _shipAdmin = default!;
     [Dependency] private WGUnstuckSystem _unstuck = default!;
+    [Dependency] private WGIdReissueSystem _idReissue = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
 
     /// <summary>How long a ticket waits before the same request for help can go out again.</summary>
@@ -62,6 +64,7 @@ public sealed partial class AHelpTicketSystem
         SubscribeNetworkEvent<AHelpTicketPlayerCloseMessage>(OnPlayerClose);
         SubscribeNetworkEvent<AHelpTicketShipJumpMessage>(OnShipJump);
         SubscribeNetworkEvent<AHelpTicketGuideMessage>(OnGuide);
+        SubscribeNetworkEvent<AHelpTicketProvideIdMessage>(OnProvideId);
     }
 
     #region Viewers
@@ -171,6 +174,35 @@ public sealed partial class AHelpTicketSystem
         _adminLog.Add(LogType.Teleport, LogImpact.Medium,
             $"{ToPrettyString(staff.AttachedEntity):staff} used Unstick on {ToPrettyString(body):player} from the ahelp ticket panel: {(moved ? "moved" : "not moved")}");
         _bwoink.WGStaffLine(msg.Player, Loc.GetString(moved ? "wg-ahelp-unstick-done" : "wg-ahelp-unstick-failed",
+            ("staff", FormattedMessage.EscapeText(staff.Name)),
+            ("result", FormattedMessage.EscapeText(result))), playSound: false);
+    }
+
+    #endregion
+
+    #region ID and PDA
+
+    /// <summary>
+    /// Puts the player's own ID back in its PDA and in their hands, or prints a new pair when it is gone, and notes
+    /// the result in the ticket.
+    /// </summary>
+    private void OnProvideId(AHelpTicketProvideIdMessage msg, EntitySessionEventArgs args)
+    {
+        var staff = args.SenderSession;
+        if (!_admins.HasAdminFlag(staff, Content.Shared.Administration.AdminFlags.Admin) || !_bwoink.WGCanAnswer(staff, msg.Player))
+            return;
+
+        if (!_players.TryGetSessionById(msg.Player, out var session) || session.AttachedEntity is not { } body)
+        {
+            _bwoink.WGStaffLine(msg.Player, Loc.GetString("wg-ahelp-id-no-body"), playSound: false);
+            return;
+        }
+
+        var done = _idReissue.Provide(body, out var result);
+        if (done)
+            _popup.PopupEntity(Loc.GetString("wg-ahelp-id-player"), body, body, PopupType.Medium);
+
+        _bwoink.WGStaffLine(msg.Player, Loc.GetString(done ? "wg-ahelp-id-done" : "wg-ahelp-id-failed",
             ("staff", FormattedMessage.EscapeText(staff.Name)),
             ("result", FormattedMessage.EscapeText(result))), playSound: false);
     }

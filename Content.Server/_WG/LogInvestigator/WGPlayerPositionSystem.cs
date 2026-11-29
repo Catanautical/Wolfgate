@@ -3,6 +3,7 @@ using Content.Server.Database;
 using Content.Server.GameTicking;
 using Content.Shared._WG.LogInvestigator;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
@@ -74,6 +75,8 @@ public sealed class WGPlayerPositionSystem : EntitySystem
         {
             if (session.Status != SessionStatus.InGame
                 || session.AttachedEntity is not { } body
+                // A ghost or aghost witnessed nothing in the flesh; leaving them out keeps them off Nearby.
+                || HasComp<GhostComponent>(body)
                 || !TryComp(body, out TransformComponent? xform)
                 || xform.MapID == default)
                 continue;

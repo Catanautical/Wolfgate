@@ -758,6 +758,14 @@ public sealed partial class AHelpTicketsControl : Control
 
             var loadout = AddButton(Actions, "wg-ahelp-action-loadout", "wg-ahelp-action-loadout-tooltip", OpenLoadout);
             _actionStates.Add((loadout, () => Info() is { Connected: true, NetEntity: not null }, loadout.ToolTip));
+
+            var id = AddButton(Actions, "wg-ahelp-action-id", "wg-ahelp-action-id-tooltip", null);
+            id.OnPressed += _ =>
+            {
+                if (AdminUIHelpers.TryConfirm(id, _confirmations) && SelectedPlayer is { } owner)
+                    _tickets.ProvideId(owner);
+            };
+            _actionStates.Add((id, () => Info() is { Connected: true, NetEntity: not null }, id.ToolTip));
         }
 
         AddAction(Actions, "wg-ahelp-action-kick", "kick", () => Info() is { } info ? $"kick \"{info.Username}\"" : null, confirm: true,

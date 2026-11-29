@@ -23,3 +23,14 @@ wg-id-reissue-cooldown = I printed you a card not long ago. Come back in { $minu
 }.
 wg-id-reissue-void-name = voided ID card ({ $name })
 wg-id-reissue-door-hint = Your ship doesn't know you without your ID. Lost it? The shipyard dealer at Caelestinus Central can reissue it.
+
+## Provide ID/PDA (staff)
+
+wg-id-provide-no-player = The player isn't in a body.
+wg-id-provide-no-record = No card of theirs is left and nothing is known of their ID to print from.
+wg-id-provide-printed = Their card was gone, so a new ID and PDA were printed into their hands{ $moved ->
+    [0] .
+   *[other] , with the papers of { $moved } docked ships.
+}
+wg-id-provide-returned = Their ID, back in its PDA, is in their hands.
+wg-id-provide-new-pda = Their ID is in their hands, in a new PDA, since their old one was gone.
