@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.RegularExpressions;
 using Content.Server._WG.IdReissue;
 using Content.Server._WG.ShipAdmin;
 using Content.Server._WG.Unstuck;
@@ -54,6 +55,9 @@ public sealed partial class AHelpTicketSystem
 
     private readonly Dictionary<int, TimeSpan> _lastAssist = new();
 
+    /// <summary>A setting's key: control names joined by dots, from the options window's master tab down.</summary>
+    private static readonly Regex SettingKey = new(@"^[A-Za-z][A-Za-z0-9_]{0,63}(\.[A-Za-z][A-Za-z0-9_]{0,63}){2,5}$", RegexOptions.Compiled);
+
     private void InitializeStaff()
     {
         SubscribeNetworkEvent<AHelpTicketViewMessage>(OnView);
@@ -65,6 +69,8 @@ public sealed partial class AHelpTicketSystem
         SubscribeNetworkEvent<AHelpTicketShipJumpMessage>(OnShipJump);
         SubscribeNetworkEvent<AHelpTicketGuideMessage>(OnGuide);
         SubscribeNetworkEvent<AHelpTicketProvideIdMessage>(OnProvideId);
+        SubscribeNetworkEvent<AHelpTicketSettingMessage>(OnSetting);
+        SubscribeNetworkEvent<AHelpTicketHistoryRequest>(OnHistoryRequest);
     }
 
     #region Viewers
@@ -397,6 +403,28 @@ public sealed partial class AHelpTicketSystem
             return;
 
         _bwoink.WGShareGuide(staff, msg.Player, guide.ID, Loc.GetString(guide.Name));
+    }
+
+    /// <summary>Posts a setting in the player's ticket as a link that opens the options window on it.</summary>
+    private void OnSetting(AHelpTicketSettingMessage msg, EntitySessionEventArgs args)
+    {
+        // The options window is client UI, so the server can only check the key's shape; it goes into markup.
+        var staff = args.SenderSession;
+        if (!_bwoink.WGCanAnswer(staff, msg.Player) || !IsSettingKey(msg.Setting))
+            return;
+
+        _bwoink.WGShareSetting(staff, msg.Player, msg.Setting);
+    }
+
+    /// <summary>Whether a setting key is safe to post: control names joined by dots, nothing that could break markup.</summary>
+    public static bool IsSettingKey(string key)
+    {
+        return SettingKey.IsMatch(key);
+    }
+
+    private void OnHistoryRequest(AHelpTicketHistoryRequest msg, EntitySessionEventArgs args)
+    {
+        _bwoink.WGResendStaffHistory(args.SenderSession);
     }
 
     #endregion

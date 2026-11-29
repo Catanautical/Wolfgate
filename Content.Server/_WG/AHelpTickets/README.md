@@ -23,6 +23,10 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
   staffer is typing in the same ahelp, Guidebook and the macro menu.
 - Guidebook picks a guidebook page and posts it in the ticket as a link that opens it ([wgguide="ID"/], written by
   the server only for an ID it knows), for the player and staff alike.
+- Setting picks a setting from the Options window and posts it the same way ([wgsetting="KEY"/]); the link opens
+  Options on its tab with the search narrowed to it. The key is the setting's control names from the window down
+  (`WolfgateTabs.ChatTab.FlashAHelpCheckBox`, listed by `OptionsUIController.WgSettings`); the server only checks its
+  shape. Keybinds and unnamed controls can't be linked.
 - Request assistance pings the other staff who see the ticket: a sound of its own (`wg.ahelp.assist_sound`, the desk
   bell), sent apart from chat so it plays even with admin chat hidden, and an admin chat line with an Open ticket link
   (`[ahelpticket=KEY/]`). It is noted in the ticket's chat for staff, once per ticket every 30 s; with nobody else
@@ -31,13 +35,17 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
   their job again, into their bag or hands, for free or charged to their bank (all or nothing). The price is fetched
   when the popup opens, and a charge is refused if the price changed since. Staff get a line in the ticket's chat,
   the player a chat message, and it is admin logged.
-- The panel's own notices (assistance requests, loadout and ID/PDA results, unstick results, guidebook links) are
-  live only: they show in the panel and replay after a reconnect this round, but aren't stored with the ticket. Other
+- The panel's own notices (assistance requests, loadout and ID/PDA results, unstick results, guidebook and setting
+  links) are live only: they show in the panel and replay after a reconnect this round, but aren't stored with the
+  ticket. Other
   lines are, including system lines such as connects and bans while a ticket is open. The admin log keeps the loadout,
   ID/PDA and unstick record.
 - Picking a macro stages it with what it will do; Send fires it. Admin only resets on each ticket change. Bring here,
   Respawn, Unstick and Kick take two clicks; actions that need the player online or in a body grey out without one.
 - A line sent while a closed ticket is shown opens a new ticket, and the panel moves to it.
+- The panel asks for the round's lines when it is built (`AHelpTicketHistoryRequest`), on top of the push on connect
+  and readmin, which can reach the client before it knows it is staff and land in a player window that is then
+  replaced. Lines that come twice show once.
 - An admin-only note on a player with no ticket this round opens none.
 - Who has a ticket open is tracked per staffer (`AHelpTicketViewMessage`) and shown as "Viewing" in the chat's
   bar between the chat and the reply box (with who is typing on its right) and in the list. A staffer with no mouse or typing in the panel for 5 minutes stops counting.
@@ -99,10 +107,13 @@ Entry points: `AHelpTicketSystem` (server; fed by `BwoinkSystem.WGTicketLine`), 
 - [`Content.Client/_WG/AHelpTickets/WGGuidePickerWindow.cs`](../../../Content.Client/_WG/AHelpTickets/WGGuidePickerWindow.cs)
 - [`Content.Client/_WG/AHelpTickets/WGLoadoutGrantWindow.cs`](../../../Content.Client/_WG/AHelpTickets/WGLoadoutGrantWindow.cs)
 - [`Content.Client/_WG/AHelpTickets/WGPlayerAHelpUIHandler.cs`](../../../Content.Client/_WG/AHelpTickets/WGPlayerAHelpUIHandler.cs)
+- [`Content.Client/_WG/AHelpTickets/WGSettingLinkTag.cs`](../../../Content.Client/_WG/AHelpTickets/WGSettingLinkTag.cs)
+- [`Content.Client/_WG/AHelpTickets/WGSettingPickerWindow.cs`](../../../Content.Client/_WG/AHelpTickets/WGSettingPickerWindow.cs)
 - [`Content.Client/_WG/AHelpTickets/WGTicketAHelpUIHandler.cs`](../../../Content.Client/_WG/AHelpTickets/WGTicketAHelpUIHandler.cs)
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/AHelpTickets/AHelpTicketHistoryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/AHelpTickets/AHelpTicketHistoryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/AHelpTickets/AHelpTicketPanelTest.cs`](../../../Content.IntegrationTests/Tests/_WG/AHelpTickets/AHelpTicketPanelTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/AHelpTickets/AHelpTicketTest.cs`](../../../Content.IntegrationTests/Tests/_WG/AHelpTickets/AHelpTicketTest.cs)
 

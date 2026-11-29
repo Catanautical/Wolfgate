@@ -141,6 +141,18 @@ public sealed class AHelpTicketClientSystem : EntitySystem
         RaiseNetworkEvent(new AHelpTicketGuideMessage(player, guide));
     }
 
+    /// <summary>Posts a setting in the player's ticket as a link that opens the options window on it.</summary>
+    public void ShareSetting(NetUserId player, string setting)
+    {
+        RaiseNetworkEvent(new AHelpTicketSettingMessage(player, setting));
+    }
+
+    /// <summary>Asks for this round's ahelp lines again, for a ticket panel built after they were sent.</summary>
+    public void RequestHistory()
+    {
+        RaiseNetworkEvent(new AHelpTicketHistoryRequest());
+    }
+
     /// <summary>The local player has had the last staff reply on screen.</summary>
     public void SendSeen()
     {

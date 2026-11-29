@@ -31,6 +31,7 @@
                         <CheckBox Name="PlaySound" Access="Public" Text="{Loc 'wg-ahelp-tickets-play-sound'}" Pressed="True" />
                         <Control HorizontalExpand="True" />
                         <Button Name="GuideButton" Text="{Loc 'wg-ahelp-guide-button'}" ToolTip="{Loc 'wg-ahelp-guide-button-tooltip'}" StyleClasses="OpenRight" />
+                        <Button Name="SettingButton" Text="{Loc 'wg-ahelp-setting-button'}" ToolTip="{Loc 'wg-ahelp-setting-button-tooltip'}" StyleClasses="OpenBoth" />
                         <OptionButton Name="Macros" StyleClasses="OpenLeft" />
                     </BoxContainer>
                 </BoxContainer>

@@ -132,14 +132,40 @@ public sealed partial class BwoinkSystem
         _sawmill.Info($"{staffName} closed ticket #{number} of {channel} as {state}");
     }
 
+    /// <summary>
+    /// Sends a staffer this round's ahelp lines again. A ticket panel asks when it is built: the push on connect or
+    /// readmin can reach the client before it knows it is staff, and then lands in a window that is thrown away.
+    /// </summary>
+    public void WGResendStaffHistory(ICommonSession staff)
+    {
+        if (_adminManager.GetAdminData(staff) == null)
+            return;
+
+        _wgStaffReplayed.Remove(staff.UserId);
+        WgReplayStaffHistory(staff);
+    }
+
     /// <summary>Posts a guidebook page link in the player's ahelp, for staff and the player alike.</summary>
     public void WGShareGuide(ICommonSession staff, NetUserId channel, string guideId, string title)
     {
-        var category = GetAHelpCategory(channel);
-        var text = Loc.GetString("wg-ahelp-guide-shared",
+        WGShareLink(channel, Loc.GetString("wg-ahelp-guide-shared",
             ("staff", FormattedMessage.EscapeText(staff.Name)),
             ("title", FormattedMessage.EscapeText(title)),
-            ("id", guideId));
+            ("id", guideId)));
+    }
+
+    /// <summary>Posts a link to a setting in the player's ahelp, for staff and the player alike.</summary>
+    public void WGShareSetting(ICommonSession staff, NetUserId channel, string setting)
+    {
+        WGShareLink(channel, Loc.GetString("wg-ahelp-setting-shared",
+            ("staff", FormattedMessage.EscapeText(staff.Name)),
+            ("key", setting)));
+    }
+
+    /// <summary>A notice with a link in it, which bwoinks the player.</summary>
+    private void WGShareLink(NetUserId channel, string text)
+    {
+        var category = GetAHelpCategory(channel);
         var staffMsg = new BwoinkTextMessage(channel, SystemUserId, $"{CategoryTag(category)} {text}", playSound: false, category: category, wgSystem: true);
         var admins = GetTargetAdmins(category);
         foreach (var admin in admins)

@@ -288,6 +288,21 @@ public sealed class AHelpTicketGuideMessage(NetUserId player, string guide) : En
     public readonly string Guide = guide;
 }
 
+/// <summary>
+/// Staff to server: post a setting in the player's ticket as a link that opens the options window on it. The key is
+/// the setting's control names from the options window down, such as <c>WolfgateTabs.ChatTab.FlashAHelpCheckBox</c>.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketSettingMessage(NetUserId player, string setting) : EntityEventArgs
+{
+    public readonly NetUserId Player = player;
+    public readonly string Setting = setting;
+}
+
+/// <summary>Staff to server: send this round's ahelp lines again, as a newly built ticket panel asks.</summary>
+[Serializable, NetSerializable]
+public sealed class AHelpTicketHistoryRequest : EntityEventArgs;
+
 /// <summary>Staff to server: put the player's own ID back in its PDA and in their hands, or print a new pair.</summary>
 [Serializable, NetSerializable]
 public sealed class AHelpTicketProvideIdMessage(NetUserId player) : EntityEventArgs

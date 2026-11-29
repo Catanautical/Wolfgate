@@ -16,9 +16,13 @@ public sealed class WGTicketAHelpUIHandler : IAHelpUIHandler
 {
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private IUserInterfaceManager _ui = default!;
+    [Dependency] private IEntityManager _entities = default!;
 
     private readonly NetUserId _owner;
     private readonly Dictionary<NetUserId, WGAHelpChatPanel> _panels = new();
+
+    /// <summary>Every line shown, so one sent again isn't shown twice.</summary>
+    private readonly HashSet<(NetUserId Channel, NetUserId Sender, DateTime SentAt, string Text)> _received = new();
 
     private DefaultWindow? _window;
     private IClydeWindow? _clydeWindow;
@@ -32,6 +36,10 @@ public sealed class WGTicketAHelpUIHandler : IAHelpUIHandler
     {
         IoCManager.InjectDependencies(this);
         _owner = owner;
+
+        // The round's lines may have come before the client knew it was staff, into a window since thrown away.
+        if (_entities.TrySystem<AHelpTicketClientSystem>(out var tickets))
+            tickets.RequestHistory();
     }
 
     public bool IsAdmin => true;
@@ -44,6 +52,10 @@ public sealed class WGTicketAHelpUIHandler : IAHelpUIHandler
 
     public void Receive(SharedBwoinkSystem.BwoinkTextMessage message)
     {
+        // The history can come twice, pushed on connect and asked for by this panel.
+        if (!_received.Add((message.UserId, message.TrueSender, message.SentAt, message.Text)))
+            return;
+
         EnsurePanel(message.UserId).ReceiveLine(message);
         Control?.OnLine(message.UserId);
     }
@@ -246,5 +258,6 @@ public sealed class WGTicketAHelpUIHandler : IAHelpUIHandler
         _clydeWindow = null;
         Control = null;
         _panels.Clear();
+        _received.Clear();
     }
 }

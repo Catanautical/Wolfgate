@@ -69,6 +69,10 @@ public sealed class WGPlayerAHelpUIHandler : IAHelpUIHandler
 
     public void Receive(SharedBwoinkSystem.BwoinkTextMessage message)
     {
+        // Staff lines replayed on a readmin can arrive before the client knows it is staff again; they aren't the player's.
+        if (message.UserId != _owner)
+            return;
+
         EnsureInit();
         _chat!.ReceiveLine(message);
         if (!message.WGSystem)

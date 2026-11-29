@@ -63,6 +63,7 @@ public sealed partial class AHelpTicketsControl : Control
     private TimeSpan _collisionLeft;
     private WGLoadoutGrantWindow? _loadoutWindow;
     private WGGuidePickerWindow? _guideWindow;
+    private WGSettingPickerWindow? _settingWindow;
     private WGCaseFilePanel? _casePanel;
     private WGAHelpMacroPrototype? _pendingMacro;
 
@@ -130,6 +131,7 @@ public sealed partial class AHelpTicketsControl : Control
         MacroSend.OnPressed += _ => ConfirmMacro();
         MacroCancel.OnPressed += _ => ShowMacroConfirm(null);
         GuideButton.OnPressed += _ => OpenGuidePicker();
+        SettingButton.OnPressed += _ => OpenSettingPicker();
 
         // Case files hold logs, so only staff who may read logs get the column.
         CaseToggle.Visible = _admin.HasFlag(AdminFlags.Logs);
@@ -612,6 +614,7 @@ public sealed partial class AHelpTicketsControl : Control
         ExportButton.Disabled = !hasPlayer;
         Macros.Disabled = !hasPlayer;
         GuideButton.Disabled = !hasPlayer;
+        SettingButton.Disabled = !hasPlayer;
 
         // One line each for the ticket and the player, clipped with the whole text on hover, so they never wrap.
         var title = ticket == null
@@ -925,6 +928,22 @@ public sealed partial class AHelpTicketsControl : Control
         _guideWindow.OpenCentered();
     }
 
+    /// <summary>Lets the staffer pick a setting to post in the chat as a link that opens the options window on it.</summary>
+    private void OpenSettingPicker()
+    {
+        if (SelectedPlayer is not { } player)
+            return;
+
+        _settingWindow?.Close();
+        _settingWindow = new WGSettingPickerWindow();
+        _settingWindow.Picked += setting =>
+        {
+            if (SelectedPlayer == player)
+                _tickets.ShareSetting(player, setting);
+        };
+        _settingWindow.OpenCentered();
+    }
+
     /// <summary>Asks whether to give the player's loadout for free or charge them for it.</summary>
     private void OpenLoadout()
     {
@@ -1048,6 +1067,7 @@ public sealed partial class AHelpTicketsControl : Control
         _tickets.View(null);
         _loadoutWindow?.Close();
         _guideWindow?.Close();
+        _settingWindow?.Close();
         _tickets.TicketsChanged -= OnTicketsChanged;
         _tickets.CardReceived -= OnCardReceived;
         _adminSystem.PlayerListChanged -= OnPlayersChanged;

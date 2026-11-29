@@ -39,6 +39,7 @@ wg-ahelp-loadout-given = [color=#7fd48a]{ $staff } gave the player their loadout
 wg-ahelp-assist-cooldown = You asked for help with this ticket a moment ago; ask again in { $seconds } s.
 wg-ahelp-assist-nobody = No other staff who see this ticket are online to ask.
 wg-ahelp-guide-shared = [color=#8fb8ff]{ $staff } shared the guidebook page "{ $title }":[/color] [wgguide="{ $id }"/]
+wg-ahelp-setting-shared = [color=#8fb8ff]{ $staff } shared a setting:[/color] [wgsetting="{ $key }"/]
 wg-ahelp-loadout-player = Staff gave you your job loadout again ({ $count } items){ $charged ->
     [0] .
    *[other] ; { $charged } credits were taken from your bank.
@@ -191,6 +192,17 @@ wg-ahelp-guide-search = Search pages
 wg-ahelp-guide-hint = Pick a page to post it in the ticket.
 wg-ahelp-guide-none = No pages match.
 wg-ahelp-guide-link = [Open in guidebook: { $title }]
+
+## Setting links
+
+wg-ahelp-setting-button = Setting
+wg-ahelp-setting-button-tooltip = Share a setting with the player as a link that opens Options on it.
+wg-ahelp-setting-title = Share a setting
+wg-ahelp-setting-search = Search settings or tabs
+wg-ahelp-setting-hint = Pick a setting to post it in the ticket.
+wg-ahelp-setting-none = No settings match.
+wg-ahelp-setting-link = [Open in Options: { $label }]
+wg-ahelp-setting-link-gone = (a setting that is no longer in Options)
 
 ## History and search
 
