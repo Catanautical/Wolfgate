@@ -46,10 +46,10 @@ public sealed class WGResizeEdge : Control
         base.ExitedTree();
     }
 
-    // A child added later would otherwise sit above the strip.
+    // A child added later would otherwise cover the strip; overlays that ignore the mouse can stay above it.
     private void OnSiblingAdded(Control child)
     {
-        if (child != this && Parent != null)
+        if (child != this && child.MouseFilter != MouseFilterMode.Ignore && Parent != null)
             SetPositionLast();
     }
 

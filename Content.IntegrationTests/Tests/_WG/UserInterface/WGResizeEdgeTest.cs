@@ -54,8 +54,11 @@ public sealed class WGResizeEdgeTest
                     Assert.That(At(ui, window, w / 2f, h + 4), Is.InstanceOf<WGResizeEdge>(), $"{name}: no grab just past the bottom edge");
                     Assert.That(At(ui, window, w - 10, h / 2f), Is.Not.InstanceOf<WGResizeEdge>(), $"{name}: the grab reaches too far in");
                     Assert.That(At(ui, window, w + 10, h / 2f), Is.Not.InstanceOf<WGResizeEdge>(), $"{name}: the grab reaches too far out");
-                    Assert.That(window.GetChild(window.ChildCount - 1), Is.InstanceOf<WGResizeEdge>(), $"{name}: the strip isn't on top");
                     Assert.That(window.Children.OfType<WGResizeEdge>().Count(), Is.EqualTo(1));
+                    // Overlays that ignore the mouse, like the branding header, may sit above it.
+                    var above = window.Children.SkipWhile(c => c is not WGResizeEdge).Skip(1);
+                    Assert.That(above.Where(c => c.MouseFilter != Control.MouseFilterMode.Ignore), Is.Empty,
+                        $"{name}: a control that takes presses sits above the strip");
                 });
             }
 
