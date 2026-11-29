@@ -47,15 +47,15 @@ public sealed class WolfgateTileCaption : Control
         };
     }
 
+    // Two lines high whatever the text, so the measure never needs the wrap.
     protected override Vector2 MeasureOverride(Vector2 availableSize)
     {
-        if (float.IsFinite(availableSize.X))
-            Wrap(availableSize.X);
-
         var size = base.MeasureOverride(availableSize);
         return new Vector2(0, size.Y);
     }
 
+    // Wraps only here: a parent can measure again at a wider width, such as a scroll container at its whole width,
+    // without arranging again, and a wrap in the measure would then stick.
     protected override Vector2 ArrangeOverride(Vector2 finalSize)
     {
         Wrap(finalSize.X);
@@ -66,12 +66,14 @@ public sealed class WolfgateTileCaption : Control
     protected override void StylePropertiesChanged()
     {
         _wrappedWidth = -1;
+        InvalidateArrange();
         base.StylePropertiesChanged();
     }
 
     protected override void UIScaleChanged()
     {
         _wrappedWidth = -1;
+        InvalidateArrange();
         base.UIScaleChanged();
     }
 
