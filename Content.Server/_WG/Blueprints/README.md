@@ -10,9 +10,12 @@ floor. Shards are ordinary items, so anyone can take them. Use a shard on any po
 Blueprint Construct (10, 25 or 45 s by tier), then use the Construct on an R&D console to add the pattern's recipes to
 that console's research server, printed at the protolathe, for the round.
 
-A hunt ends when every shard has been decoded or destroyed, or when it is abandoned (shards still at the site are
-removed, carried ones stay). The site is then released and the locator recalibrates for five minutes. Expeditions and
-hunts never share a site (`WGPlanetPoiSite.BlueprintClaim`).
+A hunt ends when every shard has been decoded or destroyed, or when it is abandoned (shards lying at the site are
+removed; carried ones and ones taken off the site stay). The site is then released and the locator recalibrates for
+five minutes. A site with no shard left in it is released early, while the hunt runs on. Expeditions and hunts never
+share a site (`WGPlanetPoiSite.BlueprintClaim`), and hunts only use sites expeditions do: no city, depot, camp, wreck,
+operation or cleared site. Shards and Constructs can't go in a safety deposit box, so nothing carries into the next
+round.
 
 In the Codex tab green nodes are known, amber ones can be hunted, dull amber ones are being hunted and red ones need
 their prerequisites first; a technology can't be located until its prerequisites are known. The Relics tab lists relics
@@ -104,10 +107,8 @@ recipes in the protolathe's `WGBlueprintPatterns` pack. The full design and late
 - [`Content.Server/Research/Systems/ResearchSystem.PointSource.cs`](../../Research/Systems/ResearchSystem.PointSource.cs): no passive points; science earns them actively to fund hunts
 - [`Content.Server/Research/Systems/ResearchSystem.Server.cs`](../../Research/Systems/ResearchSystem.Server.cs): tier-1 technology is free on every server
 - [`Content.Shared/Research/Systems/SharedResearchSystem.cs`](../../../Content.Shared/Research/Systems/SharedResearchSystem.cs)
-  - tier-3 technology is recovered by hunting, not points
+  - technology past tier 1 is recovered by hunting, not points
   - technology is recovered by hunts, not bought
-- [`Resources/Prototypes/_Mono/Entities/Objects/Electronics/datafarms.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Electronics/datafarms.yml): research datafarms are decoding arrays
-- [`Resources/Prototypes/_Mono/Entities/Structures/Machines/datafarms.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/Machines/datafarms.yml): research datafarms are decoding arrays; nothing earns points passively
 - [`Resources/Prototypes/Entities/Structures/Machines/Computers/computers.yml`](../../../Resources/Prototypes/Entities/Structures/Machines/Computers/computers.yml)
   - the console opens the Codex window; points research is gone
   - the Codex window replaces the points research window

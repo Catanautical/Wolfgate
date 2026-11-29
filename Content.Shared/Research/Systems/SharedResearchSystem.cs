@@ -70,7 +70,7 @@ public abstract partial class SharedResearchSystem : EntitySystem
         if (tech.Hidden)
             return false;
 
-        if (WGIsHuntOnly(tech.ID)) // WOLFGATE(Blueprints): tier-3 technology is recovered by hunting, not points
+        if (WGIsHuntOnly(tech.ID)) // WOLFGATE(Blueprints): technology past tier 1 is recovered by hunting, not points
             return false;
 
         if (!component.SupportedDisciplines.Contains(tech.Discipline))

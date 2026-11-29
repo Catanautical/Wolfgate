@@ -1,10 +1,7 @@
 - type: entity
   id: DataFarmResearchCircuitboard
   parent: BaseMachineCircuitboard
-  # WOLFGATE(Blueprints) START: research datafarms are decoding arrays
-  # name: data farm (research) circuitboard
-  name: decoding array circuitboard
-  # WOLFGATE END
+  name: data farm (research) circuitboard
   description: Looks like you could use a screwdriver to change the board type. Unable to be flatpacked due to complex components.
   components:
   - type: Sprite

@@ -44,9 +44,24 @@ public sealed partial class WGBlueprintSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private WGPlanetPoiSystem _pois = default!;
+
+    /// <summary>How often running hunts are checked for a site with no shard left in it.</summary>
+    private static readonly TimeSpan SiteCheckInterval = TimeSpan.FromSeconds(5);
+    private TimeSpan _nextSiteCheck;
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        if (_timing.CurTime < _nextSiteCheck)
+            return;
+
+        _nextSiteCheck = _timing.CurTime + SiteCheckInterval;
+        ReleaseEmptySites();
+    }
 
     public override void Initialize()
     {
@@ -161,13 +176,14 @@ public sealed partial class WGBlueprintSystem : EntitySystem
             disciplines.AddRange(supported);
         }
 
+        // A hunt whose world is gone still shows, so it can be abandoned while its last shards are elsewhere.
         WGBlueprintHuntState? hunt = null;
-        if (ent.Comp.Hunt is { } active && TryComp<WGPlanetPoiComponent>(active.Ground, out var record)
-            && active.SiteIndex < record.Sites.Count)
+        if (ent.Comp.Hunt is { } active)
         {
+            var found = TryComp<WGPlanetPoiComponent>(active.Ground, out var record) && active.SiteIndex < record!.Sites.Count;
             hunt = new WGBlueprintHuntState(
-                Loc.GetString(record.Sites[active.SiteIndex].Name),
-                Name(active.Ground),
+                found ? Loc.GetString(record!.Sites[active.SiteIndex].Name) : Loc.GetString("wg-blueprint-locator-site-lost"),
+                found ? Name(active.Ground) : Loc.GetString("wg-blueprint-locator-world-lost"),
                 active.Tier,
                 active.Patterns.Select(p => p.Id).ToList(),
                 active.Shards.Count);
@@ -200,6 +216,10 @@ public sealed partial class WGBlueprintSystem : EntitySystem
     /// <summary>Unlocks a Construct's pattern on the locator's server and consumes it.</summary>
     public bool TryInsertConstruct(Entity<WGBlueprintLocatorComponent> ent, Entity<WGBlueprintConstructComponent> construct, EntityUid user)
     {
+        // Already used this tick, at another console.
+        if (EntityManager.IsQueuedForDeletion(construct) || TerminatingOrDeleted(construct))
+            return false;
+
         if (construct.Comp.Pattern is not { } patternId || !_proto.TryIndex(patternId, out var pattern))
             return false;
 
@@ -313,7 +333,9 @@ public sealed partial class WGBlueprintSystem : EntitySystem
 
     private void OnDecoded(Entity<WGBlueprintLocatorComponent> ent, ref WGBlueprintDecodeDoAfterEvent args)
     {
+        // A shard decoded at another console in the same tick is only queued for deletion yet.
         if (args.Handled || args.Cancelled || args.Used is not { } used
+            || EntityManager.IsQueuedForDeletion(used) || TerminatingOrDeleted(used)
             || !TryComp<WGBlueprintShardComponent>(used, out var shard)
             || shard.Pattern is not { } id || !_proto.TryIndex(id, out var pattern))
             return;

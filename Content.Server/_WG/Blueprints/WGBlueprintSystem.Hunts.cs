@@ -117,7 +117,10 @@ public sealed partial class WGBlueprintSystem
         return true;
     }
 
-    /// <summary>Picks a free planet site whose rating suits the tier.</summary>
+    /// <summary>
+    /// Picks a free planet site whose rating suits the tier, among those expeditions use: no city, depot, camp, wreck,
+    /// operation or cleared site.
+    /// </summary>
     private bool TryPickSite(int tier, out EntityUid ground, out int index)
     {
         var free = new List<(EntityUid Ground, int Index)>();
@@ -130,7 +133,8 @@ public sealed partial class WGBlueprintSystem
             for (var i = 0; i < record.Sites.Count; i++)
             {
                 var site = record.Sites[i];
-                if (site.BlueprintClaim == null && site.ExpeditionClaim == null && site.ContractClaim == null && TierOf(site.Difficulty) == tier)
+                if (site is { Expeditions: true, City: false, Cleared: false, BlueprintClaim: null, ExpeditionClaim: null, ContractClaim: null }
+                    && TierOf(site.Difficulty) == tier)
                     free.Add((uid, i));
             }
         }
@@ -229,7 +233,9 @@ public sealed partial class WGBlueprintSystem
         _popup.PopupEntity(Loc.GetString("wg-blueprint-locator-abandoned"), ent, args.Actor);
     }
 
-    /// <summary>Ends the hunt early: shards still at the site go, shards someone carries stay theirs.</summary>
+    /// <summary>
+    /// Ends the hunt early: shards lying at the site go. Shards someone carries, and shards taken off the site, stay.
+    /// </summary>
     public void Abandon(Entity<WGBlueprintLocatorComponent> ent)
     {
         if (ent.Comp.Hunt is not { } hunt)
@@ -241,12 +247,54 @@ public sealed partial class WGBlueprintSystem
                 continue;
 
             shard.Locator = null;
-            if (!IsCarried(uid))
+            if (AtSite(hunt, uid) && !IsCarried(uid))
                 QueueDel(uid);
         }
 
         hunt.Shards.Clear();
         EndHunt(ent);
+    }
+
+    /// <summary>Whether the shard is inside the hunt's site, carried or not.</summary>
+    public bool AtSite(WGBlueprintHunt hunt, EntityUid uid)
+    {
+        if (!TryComp<WGPlanetPoiComponent>(hunt.Ground, out var record) || hunt.SiteIndex >= record.Sites.Count
+            || !TryComp<MapGridComponent>(hunt.Ground, out var grid))
+            return false;
+
+        var coords = _transform.GetMoverCoordinates(uid);
+        if (_transform.GetGrid(coords) != hunt.Ground)
+            return false;
+
+        var tile = _map.LocalToTile(hunt.Ground, grid, coords);
+        return record.Sites[hunt.SiteIndex].Bounds.Contains(tile);
+    }
+
+    /// <summary>
+    /// Frees the site of a hunt that has no shard left in it, so a crew holding its shards undecoded doesn't keep the
+    /// site from expeditions and contracts; the hunt itself runs on until the shards are used or it is abandoned.
+    /// </summary>
+    public void ReleaseEmptySites()
+    {
+        var query = EntityQueryEnumerator<WGBlueprintLocatorComponent>();
+        while (query.MoveNext(out var uid, out var comp))
+        {
+            if (comp.Hunt is not { } hunt)
+                continue;
+
+            if (hunt.Shards.Count == 0)
+            {
+                EndHunt((uid, comp));
+                continue;
+            }
+
+            if (!TryComp<WGPlanetPoiComponent>(hunt.Ground, out var record) || hunt.SiteIndex >= record.Sites.Count)
+                continue;
+
+            var site = record.Sites[hunt.SiteIndex];
+            if (site.BlueprintClaim == uid && !hunt.Shards.Any(shard => AtSite(hunt, shard)))
+                site.BlueprintClaim = null;
+        }
     }
 
     private bool IsCarried(EntityUid uid)

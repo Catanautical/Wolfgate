@@ -35,6 +35,7 @@ public sealed class WGBlueprintTest
         var tileDefs = server.ResolveDependency<ITileDefinitionManager>();
         var maps = server.System<SharedMapSystem>();
         var blueprints = server.System<WGBlueprintSystem>();
+        var transforms = server.System<SharedTransformSystem>();
 
         var groundMap = EntityUid.Invalid;
         var shipMap = EntityUid.Invalid;
@@ -65,6 +66,25 @@ public sealed class WGBlueprintTest
                     site.Tiles.Add(new Vector2i(x, y));
                 }
 
+                record.Sites.Add(site);
+            }
+
+            // Moderate sites a hunt must pass over: a city, one expeditions don't use, and a cleared one.
+            for (var i = 0; i < 3; i++)
+            {
+                var start = 40 + i * 10;
+                var site = new WGPlanetPoiSite
+                {
+                    Name = "wg-blueprint-locator-title",
+                    Bounds = new Box2i(start, 0, start + 6, 6),
+                    Difficulty = DifficultyRating.Moderate,
+                    Signal = EntityUid.Invalid,
+                    City = i == 0,
+                    Expeditions = i != 1,
+                    Cleared = i == 2,
+                };
+                maps.SetTile(ground.Owner, ground.Comp, new Vector2i(start, 0), floor);
+                site.Tiles.Add(new Vector2i(start, 0));
                 record.Sites.Add(site);
             }
 
@@ -120,7 +140,23 @@ public sealed class WGBlueprintTest
             research.ModifyServerPoints(researchServer, 1500 - serverComp.Points, serverComp);
             Assert.That(blueprints.TryLocate(locator, locatorUid, new List<string> { "WGPatternOmnitool" }, out error), Is.True, error);
             Assert.That(serverComp.Points, Is.EqualTo(500), "The fee wasn't taken from research points.");
+
+            // A shard taken off the site frees the site, and abandoning the hunt leaves that shard alone.
+            var kept = locator.Comp.Hunt!.Shards.Single();
+            transforms.SetCoordinates(kept, new EntityCoordinates(ship.Owner, 0.5f, 0.5f));
+            blueprints.ReleaseEmptySites();
+            Assert.That(record.Sites[0].BlueprintClaim, Is.Null, "A site with no shard left in it stayed claimed.");
+            Assert.That(locator.Comp.Hunt, Is.Not.Null, "Taking the shard off the site ended the hunt.");
             blueprints.Abandon(locator);
+            Assert.That(entMan.IsQueuedForDeletion(kept) || entMan.Deleted(kept), Is.False, "Abandon removed a shard taken off the site.");
+
+            // A shard still lying at the site goes with the hunt.
+            locator.Comp.Fees = new[] { 0, 0, 0 };
+            locator.Comp.NextHunt = TimeSpan.Zero;
+            Assert.That(blueprints.TryLocate(locator, locatorUid, new List<string> { "WGPatternOmnitool" }, out error), Is.True, error);
+            var stray = locator.Comp.Hunt!.Shards.Single();
+            blueprints.Abandon(locator);
+            Assert.That(entMan.IsQueuedForDeletion(stray) || entMan.Deleted(stray), Is.True, "Abandon left a shard at the site.");
 
             // A Construct unlocks its pattern's recipes on the server; a second copy is refused.
             var construct = constructs[0];

@@ -21,6 +21,8 @@ wg-blueprint-locator-chip = {$name} ✕
 wg-blueprint-locator-chip-tooltip = Remove from the request
 wg-blueprint-locator-hunt-header = Active hunt
 wg-blueprint-locator-hunt = [bold]{$site}[/bold] on {$world} (tier {$tier}): {$patterns}. Shards still out: {$remaining}.
+wg-blueprint-locator-site-lost = A lost site
+wg-blueprint-locator-world-lost = a world that is gone
 wg-blueprint-locator-abandon = Abandon
 wg-blueprint-locator-locate = Locate
 wg-blueprint-locator-pick = Pick up to {$max} patterns of one tier.
@@ -185,3 +187,22 @@ wg-codex-state-huntable = Add it to a hunt request to locate its shards.
 wg-codex-state-foreign = This server can't use it.
 wg-codex-generic-unlock = • {$text}
 wg-codex-pattern-hunting = {$name} (being hunted)
+
+## Items
+
+ent-WGBlueprintShard = pattern shard
+    .desc = A sliver of glyph-etched crystal holding part of a lost design. Any R&D console can decode it.
+ent-WGBlueprintConstruct = blueprint construct
+    .desc = A sealed pattern case. Use it on an R&D console to teach its research server the pattern.
+
+## Research datafarms are decoding arrays (Mono prototypes, renamed here)
+
+ent-DataFarmResearchCircuitboard = decoding array circuitboard
+ent-DatafarmResearch = decoding array
+    .desc = A power-hungry rack of processors that tears through pattern shard glyphs. Every powered one linked to a research server makes that server's R&D consoles decode shards faster.
+ent-DatafarmResearchFaction = bolted decoding array
+    .desc = A power-hungry rack of processors that tears through pattern shard glyphs. Every powered one linked to a research server makes that server's R&D consoles decode shards faster. It's bolted to the floor.
+    .suffix = Faction
+ent-DatafarmResearchFaction200 = bolted decoding array
+    .desc = A power-hungry rack of processors that tears through pattern shard glyphs. Every powered one linked to a research server makes that server's R&D consoles decode shards faster. It's bolted to the floor.
+    .suffix = Outpost

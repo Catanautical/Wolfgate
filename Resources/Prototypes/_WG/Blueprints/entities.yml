@@ -2,8 +2,6 @@
 - type: entity
   parent: BaseItem
   id: WGBlueprintShard
-  name: pattern shard
-  description: A sliver of glyph-etched crystal holding part of a lost design. Any R&D console can decode it.
   components:
   - type: Sprite
     sprite: Objects/Specific/Xenoarchaeology/artifact_fragments.rsi
@@ -16,14 +14,15 @@
     color: "#b040e0"
   - type: StaticPrice
     price: 500
+  - type: Tag
+    tags:
+    - SafetyDepositBlacklist # patterns are recovered each round, not carried over
   - type: WGBlueprintShard
 
 # A decoded pattern, ready for a research console.
 - type: entity
   parent: BaseItem
   id: WGBlueprintConstruct
-  name: blueprint construct
-  description: A sealed pattern case. Use it on an R&D console to teach its research server the pattern.
   components:
   - type: Sprite
     sprite: Objects/Misc/diskcases.rsi
@@ -33,4 +32,7 @@
     size: Small
   - type: StaticPrice
     price: 1500
+  - type: Tag
+    tags:
+    - SafetyDepositBlacklist # patterns are recovered each round, not carried over
   - type: WGBlueprintConstruct

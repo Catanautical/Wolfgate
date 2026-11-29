@@ -70,6 +70,9 @@ public sealed partial class WGBlueprintLocatorWindow : FancyWindow
     private Vector2 _home = Vector2.Zero;
     private bool _placed;
 
+    /// <summary>Minutes of cooldown the status shows, or -1 when not cooling; a change rebuilds the window.</summary>
+    private int _cooldownMinutes = -1;
+
     public WGBlueprintLocatorWindow()
     {
         RobustXamlLoader.Load(this);
@@ -161,18 +164,33 @@ public sealed partial class WGBlueprintLocatorWindow : FancyWindow
         Rebuild();
     }
 
+    /// <summary>The server sends nothing when the cooldown runs out, so the window notices it here.</summary>
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        if (_state is { } state && CooldownMinutes(state) != _cooldownMinutes)
+            Rebuild();
+    }
+
+    private int CooldownMinutes(WGBlueprintLocatorState state)
+    {
+        var left = state.NextHunt - _timing.CurTime;
+        return left > TimeSpan.Zero ? (int) Math.Ceiling(left.TotalMinutes) : -1;
+    }
+
     private void Rebuild()
     {
         if (_state is not { } state)
             return;
 
-        var cooling = _timing.CurTime < state.NextHunt;
+        _cooldownMinutes = CooldownMinutes(state);
+        var cooling = _cooldownMinutes >= 0;
         var status = !state.Linked
             ? Loc.GetString("wg-blueprint-locator-status-unlinked")
             : state.Hunt != null
                 ? Loc.GetString("wg-blueprint-locator-status-hunting")
                 : cooling
-                    ? Loc.GetString("wg-blueprint-locator-status-cooldown", ("minutes", Math.Ceiling((state.NextHunt - _timing.CurTime).TotalMinutes)))
+                    ? Loc.GetString("wg-blueprint-locator-status-cooldown", ("minutes", _cooldownMinutes))
                     : Loc.GetString("wg-blueprint-locator-status-ready");
         StatusLabel.Text = state.ServerName is { } server
             ? Loc.GetString("wg-codex-status", ("server", server), ("status", status))
@@ -285,7 +303,7 @@ public sealed partial class WGBlueprintLocatorWindow : FancyWindow
             if (!_proto.TryIndex<TechDisciplinePrototype>(id, out var discipline))
                 continue;
 
-            var inDiscipline = techs.Where(t => t.Discipline.Id == id).ToList();
+            var inDiscipline = techs.Where(t => t.GetAllDisciplines().Any(d => d.Id == id)).ToList();
             if (inDiscipline.Count == 0)
                 continue;
 
