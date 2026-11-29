@@ -30,20 +30,20 @@ public sealed class WGResizeEdge : Control
         MouseFilter = MouseFilterMode.Pass;
     }
 
-    protected override void EnteredTree()
+    // Tracked from parenting rather than tree entry, so children a parent adds before it is shown can't cover the strip.
+    protected override void Parented(Control newParent)
     {
-        base.EnteredTree();
-        _parent = Parent;
-        if (_parent != null)
-            _parent.OnChildAdded += OnSiblingAdded;
+        base.Parented(newParent);
+        _parent = newParent;
+        _parent.OnChildAdded += OnSiblingAdded;
     }
 
-    protected override void ExitedTree()
+    protected override void Deparented()
     {
         if (_parent != null)
             _parent.OnChildAdded -= OnSiblingAdded;
         _parent = null;
-        base.ExitedTree();
+        base.Deparented();
     }
 
     // A child added later would otherwise cover the strip; overlays that ignore the mouse can stay above it.
