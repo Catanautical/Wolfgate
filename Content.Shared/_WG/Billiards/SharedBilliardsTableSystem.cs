@@ -9,6 +9,7 @@ using Content.Shared.Popups;
 using Content.Shared.SSDIndicator;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Network;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._WG.Billiards;
@@ -27,6 +28,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private INetManager _net = default!;
 
     public const float MinShotPower = 0.03f;
 
@@ -340,7 +342,8 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
             Dirty(root, table);
         }
 
-        UserInterface.TryOpenUi(root, WGBilliardsUiKey.Key, user, predicted: true);
+        // Predicted opens are raised from the client only; the server opens it directly.
+        UserInterface.TryOpenUi(root, WGBilliardsUiKey.Key, user, predicted: _net.IsClient);
     }
 
     /// <summary>Racks a one-piece table. Pieces of a larger table rack when the game's piece is first opened.</summary>
