@@ -1603,8 +1603,9 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
 
     private void WriteSavedPresets(List<SavedPreset> presets)
     {
-        var text = string.Join('|', presets.Select(p => string.Join(';', p.Name, p.Types, p.Impacts, p.Text, p.Exclude,
-            p.NonPlayers ? "1" : "0", p.Oldest ? "1" : "0", p.Role.ToString(), p.Prototype, p.MinDamage)));
+        // An explicit array: the params span overload compiles to an inline array, which the client sandbox refuses.
+        var text = string.Join('|', presets.Select(p => string.Join(';', new[] { p.Name, p.Types, p.Impacts, p.Text, p.Exclude,
+            p.NonPlayers ? "1" : "0", p.Oldest ? "1" : "0", p.Role.ToString(), p.Prototype, p.MinDamage })));
         _cfg.SetCVar(LogInvestigatorCVars.SavedPresets, text);
         _cfg.SaveToFile();
     }

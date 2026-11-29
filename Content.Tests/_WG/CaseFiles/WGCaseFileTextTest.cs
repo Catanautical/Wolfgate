@@ -65,7 +65,10 @@ public sealed class WGCaseFileTextTest
 
         Assert.That(chunks, Has.Count.GreaterThan(1));
         Assert.That(chunks.All(c => c.Length <= WGCaseFileText.ChunkLength));
-        var said = string.Join(" ", chunks).Replace("Header\n", string.Empty).Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        Assert.That(chunks[0], Does.StartWith("Header"));
+
+        // The header may go in a message of its own when the first piece doesn't fit beside it.
+        var said = string.Join(" ", chunks).Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1);
         Assert.That(said, Is.EqualTo(words.Split(' ')));
     }
 }
