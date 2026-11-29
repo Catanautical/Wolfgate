@@ -1,9 +1,11 @@
 using System.Linq;
 using Content.Server._WG.PlanetPois;
+using Content.Server.Parallax;
 using Content.Server.Storage.Components;
 using Content.Shared._WG.Blueprints;
 using Content.Shared.Database;
 using Content.Shared.Mobs.Components;
+using Content.Shared.Parallax.Biomes;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.Salvage;
@@ -79,7 +81,7 @@ public sealed partial class WGBlueprintSystem
             return false;
         }
 
-        var fee = ent.Comp.Fees[Math.Clamp(tier - 1, 0, ent.Comp.Fees.Length - 1)];
+        var fee = ByTier(ent.Comp.Fees, tier);
         var fromPoints = 0;
         if (_research.TryGetClientServer(ent, out var serverUid, out var server))
             fromPoints = Math.Clamp(server.Points, 0, fee);
@@ -148,6 +150,12 @@ public sealed partial class WGBlueprintSystem
         return true;
     }
 
+    /// <summary>A per-tier value, the last one standing in for higher tiers; default when the list is empty.</summary>
+    public static T ByTier<T>(T[] values, int tier) where T : struct
+    {
+        return values.Length == 0 ? default : values[Math.Clamp(tier - 1, 0, values.Length - 1)];
+    }
+
     /// <summary>The hunt tier a site's rating belongs to.</summary>
     public static int TierOf(DifficultyRating rating)
     {
@@ -164,6 +172,10 @@ public sealed partial class WGBlueprintSystem
     {
         if (!TryComp<MapGridComponent>(hunt.Ground, out var grid))
             return;
+
+        // With nobody near, the site's terrain may not be laid yet; a shard would find no floor, or rock laid over it later.
+        if (TryComp<BiomeComponent>(hunt.Ground, out var biome))
+            _biome.WgLoadArea((hunt.Ground, biome, grid), site.Bounds);
 
         bool InSite(Vector2i tile) => tile.X >= site.Bounds.Left && tile.X < site.Bounds.Right
             && tile.Y >= site.Bounds.Bottom && tile.Y < site.Bounds.Top;
@@ -241,18 +253,24 @@ public sealed partial class WGBlueprintSystem
         if (ent.Comp.Hunt is not { } hunt)
             return;
 
+        DropShards(hunt);
+        EndHunt(ent);
+    }
+
+    /// <summary>Lets go of a hunt's shards: those lying at the site are removed, the rest stay where they are.</summary>
+    private void DropShards(WGBlueprintHunt hunt)
+    {
         foreach (var uid in hunt.Shards.ToList())
         {
             if (!TryComp<WGBlueprintShardComponent>(uid, out var shard))
                 continue;
 
             shard.Locator = null;
-            if (AtSite(hunt, uid) && !IsCarried(uid))
+            if (!TerminatingOrDeleted(uid) && AtSite(hunt, uid) && !IsCarried(uid))
                 QueueDel(uid);
         }
 
         hunt.Shards.Clear();
-        EndHunt(ent);
     }
 
     /// <summary>Whether the shard is inside the hunt's site, carried or not.</summary>
@@ -326,18 +344,15 @@ public sealed partial class WGBlueprintSystem
         UpdateUi(ent);
     }
 
+    /// <summary>A console taken apart abandons its hunt, so rebuilding it can't leave shards behind at a released site.</summary>
     private void OnLocatorShutdown(Entity<WGBlueprintLocatorComponent> ent, ref ComponentShutdown args)
     {
         if (ent.Comp.Hunt is not { } hunt)
             return;
 
-        foreach (var uid in hunt.Shards)
-        {
-            if (TryComp<WGBlueprintShardComponent>(uid, out var shard))
-                shard.Locator = null;
-        }
-
-        if (TryComp<WGPlanetPoiComponent>(hunt.Ground, out var record) && hunt.SiteIndex < record.Sites.Count)
+        DropShards(hunt);
+        if (TryComp<WGPlanetPoiComponent>(hunt.Ground, out var record) && hunt.SiteIndex < record.Sites.Count
+            && record.Sites[hunt.SiteIndex].BlueprintClaim == ent.Owner)
             record.Sites[hunt.SiteIndex].BlueprintClaim = null;
 
         ent.Comp.Hunt = null;

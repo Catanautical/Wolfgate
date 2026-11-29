@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Server._NF.Bank;
 using Content.Server._WG.PlanetPois;
+using Content.Server.Parallax;
 using Content.Server.Power.EntitySystems;
 using Content.Server.Research.Components;
 using Content.Server.Research.Systems;
@@ -35,6 +36,7 @@ public sealed partial class WGBlueprintSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private BankSystem _bank = default!;
+    [Dependency] private BiomeSystem _biome = default!;
     [Dependency] private EntityStorageSystem _entityStorage = default!;
     [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private PowerReceiverSystem _power = default!;
@@ -53,9 +55,26 @@ public sealed partial class WGBlueprintSystem : EntitySystem
     private static readonly TimeSpan SiteCheckInterval = TimeSpan.FromSeconds(5);
     private TimeSpan _nextSiteCheck;
 
+    /// <summary>Open locators whose server's points changed; sent together at most once a second.</summary>
+    private readonly HashSet<EntityUid> _pointsDirty = new();
+    private static readonly TimeSpan PointsResendInterval = TimeSpan.FromSeconds(1);
+    private TimeSpan _nextPointsResend;
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        if (_pointsDirty.Count > 0 && _timing.CurTime >= _nextPointsResend)
+        {
+            _nextPointsResend = _timing.CurTime + PointsResendInterval;
+            foreach (var uid in _pointsDirty)
+            {
+                if (TryComp<WGBlueprintLocatorComponent>(uid, out var locator) && _ui.IsUiOpen(uid, WGBlueprintLocatorUiKey.Key))
+                    UpdateUi((uid, locator));
+            }
+
+            _pointsDirty.Clear();
+        }
+
         if (_timing.CurTime < _nextSiteCheck)
             return;
 
@@ -68,7 +87,7 @@ public sealed partial class WGBlueprintSystem : EntitySystem
         SubscribeLocalEvent<WGBlueprintLocatorComponent, BoundUIOpenedEvent>(OnLocatorOpened);
         SubscribeLocalEvent<WGBlueprintLocatorComponent, WGBlueprintLocateMessage>(OnLocate);
         SubscribeLocalEvent<WGBlueprintLocatorComponent, WGBlueprintAbandonMessage>(OnAbandon);
-        SubscribeLocalEvent<WGBlueprintLocatorComponent, ResearchServerPointsChangedEvent>(OnResearchChanged);
+        SubscribeLocalEvent<WGBlueprintLocatorComponent, ResearchServerPointsChangedEvent>(OnPointsChanged);
         SubscribeLocalEvent<WGBlueprintLocatorComponent, ResearchRegistrationChangedEvent>(OnResearchChanged);
         SubscribeLocalEvent<WGBlueprintLocatorComponent, TechnologyDatabaseModifiedEvent>(OnResearchChanged);
         SubscribeLocalEvent<WGBlueprintLocatorComponent, WGBlueprintDecodeDoAfterEvent>(OnDecoded);
@@ -84,6 +103,13 @@ public sealed partial class WGBlueprintSystem : EntitySystem
     {
         if (args.UiKey is WGBlueprintLocatorUiKey)
             UpdateUi(ent);
+    }
+
+    /// <summary>Points can change every tick under active science, so their resend waits for <see cref="Update"/>.</summary>
+    private void OnPointsChanged(Entity<WGBlueprintLocatorComponent> ent, ref ResearchServerPointsChangedEvent args)
+    {
+        if (_ui.IsUiOpen(ent.Owner, WGBlueprintLocatorUiKey.Key))
+            _pointsDirty.Add(ent);
     }
 
     private void OnResearchChanged<T>(Entity<WGBlueprintLocatorComponent> ent, ref T args)
@@ -318,7 +344,7 @@ public sealed partial class WGBlueprintSystem : EntitySystem
             return;
         }
 
-        var time = ent.Comp.DecodeTimes[Math.Clamp(pattern.Tier - 1, 0, ent.Comp.DecodeTimes.Length - 1)] * WGBlueprintDecode.Scale(CountArrays(ent));
+        var time = ByTier(ent.Comp.DecodeTimes, pattern.Tier) * WGBlueprintDecode.Scale(CountArrays(ent));
         var doAfter = new DoAfterArgs(EntityManager, user, TimeSpan.FromSeconds(time), new WGBlueprintDecodeDoAfterEvent(), ent, ent, shard)
         {
             BreakOnMove = true,

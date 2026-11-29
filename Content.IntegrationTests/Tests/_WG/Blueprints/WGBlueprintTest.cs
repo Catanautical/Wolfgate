@@ -220,6 +220,22 @@ public sealed class WGBlueprintTest
                 .FirstOrDefault(p => p.Technology is { } t && proto.Index(t).GetAllDisciplines().All(d => !supported.Contains(d)));
             if (foreign != null)
                 Assert.That(blueprints.Fits(locatorUid, foreign), Is.False);
+
+            // A console taken apart drops its hunt: the shard left at the site goes and the site is freed.
+            var secondUid = entMan.SpawnEntity("ComputerResearchAndDevelopment", new EntityCoordinates(ship.Owner, 0.5f, 0.5f));
+            var second = new Entity<WGBlueprintLocatorComponent>(secondUid, entMan.GetComponent<WGBlueprintLocatorComponent>(secondUid));
+            second.Comp.Fees = new[] { 0, 0, 0 };
+            var free = proto.EnumeratePrototypes<WGBlueprintPatternPrototype>()
+                .First(p => p.Tier == 1 && blueprints.Fits(secondUid, p) && !blueprints.IsOwned(secondUid, p) && blueprints.PrerequisitesKnown(secondUid, p));
+            Assert.That(blueprints.TryLocate(second, secondUid, new List<string> { free.ID }, out error), Is.True, error);
+            var orphan = second.Comp.Hunt!.Shards.Single();
+            entMan.DeleteEntity(secondUid);
+            Assert.That(entMan.IsQueuedForDeletion(orphan) || entMan.Deleted(orphan), Is.True, "A removed console left its shard at the site.");
+            Assert.That(record.Sites[0].BlueprintClaim, Is.Null, "A removed console kept its site claimed.");
+
+            // Per-tier values: the last stands in for higher tiers, and an empty list gives nothing.
+            Assert.That(WGBlueprintSystem.ByTier(new[] { 1, 2 }, 3), Is.EqualTo(2));
+            Assert.That(WGBlueprintSystem.ByTier(new int[0], 2), Is.Zero);
         });
 
         await server.WaitPost(() =>

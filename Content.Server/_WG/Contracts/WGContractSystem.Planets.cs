@@ -122,7 +122,8 @@ public sealed partial class WGContractSystem
             return null;
 
         var site = record.Sites[index];
-        return site.ExpeditionClaim == null && (site.ContractClaim == null || site.ContractClaim == contract.Home) ? index : null;
+        return site.ExpeditionClaim == null && site.BlueprintClaim == null
+            && (site.ContractClaim == null || site.ContractClaim == contract.Home) ? index : null;
     }
 
     /// <summary>Holds a finished link's site for the next link of its chain.</summary>
@@ -130,6 +131,7 @@ public sealed partial class WGContractSystem
     {
         if (world == null || ExcludedWorlds.Contains(world) || !TryComp<WGPlanetPoiComponent>(ground, out var record)
             || index >= record.Sites.Count || record.Sites[index].ExpeditionClaim != null
+            || record.Sites[index].BlueprintClaim != null
             || record.Sites[index].ContractClaim is { } other && other != offer.Home)
             return;
 

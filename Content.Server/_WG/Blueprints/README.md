@@ -12,7 +12,8 @@ that console's research server, printed at the protolathe, for the round.
 
 A hunt ends when every shard has been decoded or destroyed, or when it is abandoned (shards lying at the site are
 removed; carried ones and ones taken off the site stay). The site is then released and the locator recalibrates for
-five minutes. A site with no shard left in it is released early, while the hunt runs on. Expeditions and hunts never
+five minutes. A site with no shard left in it is released early, while the hunt runs on, and a console taken apart
+abandons its hunt. The site's terrain is loaded before shards are placed, as nobody may be near it yet. Expeditions and hunts never
 share a site (`WGPlanetPoiSite.BlueprintClaim`), and hunts only use sites expeditions do: no city, depot, camp, wreck,
 operation or cleared site. Shards and Constructs can't go in a safety deposit box, so nothing carries into the next
 round.
