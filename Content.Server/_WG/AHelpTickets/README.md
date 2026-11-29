@@ -2,8 +2,9 @@
 
 Ahelps as numbered tickets. A player's first message opens a ticket; the first staff reply (in game or from Discord)
 claims it; Resolve, Reject or IC issue close it, and a message after that opens a new one. Round end closes whatever
-is still open. Every ticket and line is stored for good (`wolfgate_ahelp_ticket`, `wolfgate_ahelp_message`), and
-each ticket has its own Discord forum thread, renamed and archived when it closes.
+is still open. Every ticket and its lines are stored for good (`wolfgate_ahelp_ticket`, `wolfgate_ahelp_message`),
+apart from the panel notices listed below, and each ticket has its own Discord forum thread, renamed and archived when
+it closes.
 
 Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_panel`, on by default):
 
@@ -30,9 +31,10 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
   their job again, into their bag or hands, for free or charged to their bank (all or nothing). The price is fetched
   when the popup opens, and a charge is refused if the price changed since. Staff get a line in the ticket's chat,
   the player a chat message, and it is admin logged.
-- These staff lines (assistance, loadout, unstick, guidebook links) are live only: they show in the panel and replay
-  after a reconnect this round, but the stored transcript holds what the player and staff wrote, not system lines.
-  The admin log keeps the loadout and unstick record.
+- The panel's own notices (assistance requests, loadout and ID/PDA results, unstick results, guidebook links) are
+  live only: they show in the panel and replay after a reconnect this round, but aren't stored with the ticket. Other
+  lines are, including system lines such as connects and bans while a ticket is open. The admin log keeps the loadout,
+  ID/PDA and unstick record.
 - Picking a macro stages it with what it will do; Send fires it. Admin only resets on each ticket change. Bring here,
   Respawn, Unstick and Kick take two clicks; actions that need the player online or in a body grey out without one.
 - A line sent while a closed ticket is shown opens a new ticket, and the panel moves to it.
