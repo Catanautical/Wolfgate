@@ -951,20 +951,24 @@ public sealed class LogInvestigatorEui : BaseEui
     {
         var found = new List<LogRow>();
         int? after = null;
+        var exhausted = false;
         for (var page = 0; page < ReportPages && found.Count < ReportRows; page++)
         {
             var (rows, hasMore, _) = await _db.GetInvestigatorLogsAsync(query, _roundStart, after, ReportRows, false, cancel);
             found.AddRange(rows.Where(filter));
             if (!hasMore || rows.Count == 0)
+            {
+                exhausted = true;
                 break;
+            }
+
             after = rows[^1].Id;
-            if (page == ReportPages - 1 && _reportCut.Value is { } cut)
-                cut.Cut = true;
         }
 
-        // Matches past the limit are left out too.
-        if (found.Count > ReportRows && _reportCut.Value is { } over)
-            over.Cut = true;
+        // Complete only when every candidate was read and every match fits; stopping at the page or match limit with
+        // candidates left, or dropping matches past the limit, cuts the report short.
+        if ((!exhausted || found.Count > ReportRows) && _reportCut.Value is { } cut)
+            cut.Cut = true;
 
         return found.Take(ReportRows).ToList();
     }
