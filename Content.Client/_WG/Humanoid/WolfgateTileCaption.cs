@@ -78,7 +78,8 @@ public sealed class WolfgateTileCaption : Control
     /// <summary>Splits the name for a width in UI units; does nothing if that width is already done.</summary>
     public void Wrap(float width)
     {
-        if (width <= 0 || MathF.Abs(width - _wrappedWidth) < 0.5f)
+        // Any shrink can clip a line that just fitted; a tiny growth can't unclip one.
+        if (width <= 0 || width >= _wrappedWidth && width - _wrappedWidth < 0.5f)
             return;
 
         _wrappedWidth = width;
@@ -137,7 +138,8 @@ public sealed class WolfgateTileCaption : Control
     /// <summary>Longest prefix length of <paramref name="text"/> that fits with <paramref name="suffix"/>, at least one character.</summary>
     private static int FitLength(string text, float width, Func<string, float> measure, string suffix)
     {
-        var best = Math.Min(1, text.Length);
+        // The first whole character, even when it is a surrogate pair.
+        var best = text.Length > 1 && char.IsHighSurrogate(text[0]) && char.IsLowSurrogate(text[1]) ? 2 : Math.Min(1, text.Length);
         for (var length = 1; length <= text.Length; length++)
         {
             // Never split a surrogate pair.

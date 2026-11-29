@@ -41,4 +41,13 @@ public sealed class WolfgateTileCaptionTest
         Assert.That(first + second.TrimEnd('…'), Does.StartWith("Supercalifragilistic"));
         Assert.That(Measure(second), Is.LessThanOrEqualTo(96));
     }
+
+    [Test]
+    public void TooWideEmojiIsNotSplitInHalf()
+    {
+        // Two emoji, each one surrogate pair 12 units wide, in 8 units: each line holds one whole pair.
+        var (first, second) = WolfgateTileCaption.Split("\U0001F43A\U0001F43A", 8, Measure);
+        Assert.That(first, Is.EqualTo("\U0001F43A"));
+        Assert.That(second, Is.EqualTo("\U0001F43A…"));
+    }
 }
