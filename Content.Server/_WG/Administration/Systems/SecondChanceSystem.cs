@@ -112,9 +112,12 @@ public sealed partial class SecondChanceSystem : EntitySystem
         if (through == null && _mind.TryGetMind(target, out _, out var mind))
             through = mind.OwnedEntity ?? mind.LastMob;
 
+        // A remembered body may have been taken over since; the offer is only ever for the player picked.
         string message;
         if (through == null)
             message = Loc.GetString("wg-second-chance-error-no-body");
+        else if (TryResolve(through.Value, out var resolved, out _) && resolved.UserId != target)
+            message = Loc.GetString("wg-second-chance-error-occupied", ("entity", ToPrettyString(through.Value)));
         else
             TryOffer(through.Value, admin, out message);
 

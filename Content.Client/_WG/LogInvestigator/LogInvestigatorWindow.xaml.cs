@@ -73,6 +73,9 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
     /// <summary>Bumped by each search, so a live poll sent for an older one is dropped.</summary>
     private int _searchGeneration;
     private int _pollGeneration = -1;
+
+    /// <summary>The id given to the last live poll; only its reply is taken.</summary>
+    private int _poll;
     private bool _awaitingFirstPage;
     private bool _buildingReport;
     private TimeSpan _sinceLive;
@@ -92,7 +95,8 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
     private sealed record CategoryEntry(WGLogCategoryPrototype Category, CheckBox Box, List<(LogType Type, CheckBox Box)> Types, Control Header, BoxContainer Children, Button Expand);
 
     /// <summary>A query, after the log with this id; with the flag, the logs newer than it.</summary>
-    public event Action<LogQuery, int?, bool>? QueryRequested;
+    /// <summary>A query, the log to page after, whether it is a live poll for newer logs, and that poll's id.</summary>
+    public event Action<LogQuery, int?, bool, int>? QueryRequested;
     public event Action<int>? RoundRequested;
     public event Action<LogReportKind, LogQuery, LogPoint?, int>? ReportRequested;
 
@@ -202,7 +206,9 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
 
         if (roundChanged && hadRound)
         {
+            // Accounts carry over to a round they played in; entity ids belong to their round and don't.
             _chosenPlayers.RemoveAll(p => _players.All(known => known.Id != p));
+            _chosenEntities.Clear();
             // Another round's rows would be timed against this round's start; they go, and the round is searched anew.
             ClearResults();
         }
@@ -374,7 +380,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
     /// </summary>
     private void AddNewer(LogInvestigatorPageMsg page)
     {
-        if (_pollGeneration != _searchGeneration || _awaitingFirstPage)
+        if (page.Poll != _poll || _pollGeneration != _searchGeneration || _awaitingFirstPage)
             return;
 
         if (page.HasMore)
@@ -411,7 +417,8 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         if (_total is { } total)
             _total = total + count;
 
-        if (FindBox.Text.Trim().Length > 0)
+        // Folding may join a new row to the run below it, so then the list is built again as a search would build it.
+        if (FindBox.Text.Trim().Length > 0 || CollapseBox.Pressed)
         {
             ShowRows();
         }
@@ -465,7 +472,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
             return;
 
         _pollGeneration = _searchGeneration;
-        QueryRequested?.Invoke(query, Newest(), true);
+        QueryRequested?.Invoke(query, Newest(), true, ++_poll);
     }
 
     public void ShowReport(LogReport report)
@@ -539,14 +546,8 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         if (_reportFilter is not { } filter)
             return;
 
-        _chosenPlayers.Clear();
-        _chosenPlayers.AddRange(filter.Players);
-        _chosenEntities.Clear();
-        AllPlayersBox.Pressed = false;
-        FromEdit.Text = filter.FromSeconds is { } from ? LogInvestigatorText.RoundTime(TimeSpan.FromSeconds(from)) : string.Empty;
-        ToEdit.Text = filter.ToSeconds is { } to ? LogInvestigatorText.RoundTime(TimeSpan.FromSeconds(to)) : string.Empty;
-        UpdateChips();
-        Search();
+        // The report's own filter, its text included, so a search word left from before can't hide what it found.
+        Prefill(filter, null, new List<string>());
     }
 
     /// <summary>Whether a control is the given one or inside it.</summary>
@@ -598,7 +599,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         UpdatePending();
         UpdateCount();
         UpdateEmpty();
-        QueryRequested?.Invoke(_loadedQuery, null, false);
+        QueryRequested?.Invoke(_loadedQuery, null, false, 0);
     }
 
     /// <summary>The filters no longer match the list; the Search button says so.</summary>
@@ -620,7 +621,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         _hasMore = false;
         MoreButton.Disabled = true;
         var last = _loadedQuery.Ascending ? _rows.Max(r => r.Id) : _rows.Min(r => r.Id);
-        QueryRequested?.Invoke(_loadedQuery, last, false);
+        QueryRequested?.Invoke(_loadedQuery, last, false, 0);
     }
 
     /// <summary>Builds and asks for a report, anchoring a timeline on the picked log when no window is set.</summary>
@@ -1352,7 +1353,7 @@ public sealed partial class LogInvestigatorWindow : DefaultWindow
         {
             var button = new Button
             {
-                Text = impact.ToString(),
+                Text = Loc.GetString($"wg-log-investigator-impact-{impact.ToString().ToLowerInvariant()}"),
                 ToggleMode = true,
                 Pressed = true,
                 StyleClasses = { "OpenBoth" },

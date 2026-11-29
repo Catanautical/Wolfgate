@@ -8,10 +8,14 @@ namespace Content.Client.Administration.UI.PlayerPanel;
 // Provide loadout and Provide ID/PDA on the Player Panel, as the ticket panel offers them.
 public sealed partial class PlayerPanel
 {
-    /// <summary>Adds Provide loadout and Provide ID/PDA in a row of their own under the panel's buttons, for staff with the Admin flag.</summary>
+    /// <summary>
+    /// Adds Provide loadout and Provide ID/PDA in a row of their own under the panel's buttons, for staff with the Admin
+    /// flag who also answer ahelps: the server only takes either from staff who may answer the player's ahelp.
+    /// </summary>
     private void WGAddLoadoutButton()
     {
-        if (!_adminManager.HasFlag(AdminFlags.Admin) || JobWhitelistsButton.Parent?.Parent is not { } root)
+        if (!_adminManager.HasFlag(AdminFlags.Admin) || !_adminManager.HasFlag(AdminFlags.Adminhelp)
+            || JobWhitelistsButton.Parent?.Parent is not { } root)
             return;
 
         var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, Align = BoxContainer.AlignMode.Center };

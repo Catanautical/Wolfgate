@@ -196,12 +196,16 @@ public sealed class AHelpTicketAssistAlertMessage(int key, string sound) : Entit
     public readonly string Sound = sound;
 }
 
-/// <summary>Staff to server: give the player their job loadout again, free or paid from their bank.</summary>
+/// <summary>
+/// Staff to server: give the player their job loadout again, free or paid from their bank. A charge names the price
+/// staff were shown, and is refused if the loadout costs something else by now.
+/// </summary>
 [Serializable, NetSerializable]
-public sealed class AHelpTicketLoadoutMessage(NetUserId player, bool charge) : EntityEventArgs
+public sealed class AHelpTicketLoadoutMessage(NetUserId player, bool charge, int price) : EntityEventArgs
 {
     public readonly NetUserId Player = player;
     public readonly bool Charge = charge;
+    public readonly int Price = price;
 }
 
 /// <summary>Staff to server: the transcript of a stored ticket.</summary>
@@ -234,10 +238,14 @@ public sealed class AHelpTicketSearchResultsMessage(string text, List<AHelpTicke
     public readonly List<AHelpTicketHistoryEntry> Results = results;
 }
 
-/// <summary>Server to a player: their ticket's number and state, and whether staff have seen their last line.</summary>
+/// <summary>
+/// Server to a player: their ticket's number and state, and whether staff have seen their last line. The key names
+/// the ticket for this round, before it has a number.
+/// </summary>
 [Serializable, NetSerializable]
-public sealed class AHelpTicketPlayerStatusMessage(int number, AHelpTicketState state, string? handler, bool staffSeen = false) : EntityEventArgs
+public sealed class AHelpTicketPlayerStatusMessage(int key, int number, AHelpTicketState state, string? handler, bool staffSeen = false) : EntityEventArgs
 {
+    public readonly int Key = key;
     public readonly int Number = number;
     public readonly AHelpTicketState State = state;
     public readonly string? Handler = handler;
@@ -252,8 +260,10 @@ public sealed class AHelpTicketSeenMessage : EntityEventArgs
 
 /// <summary>Player to server: they close their own open ticket.</summary>
 [Serializable, NetSerializable]
-public sealed class AHelpTicketPlayerCloseMessage : EntityEventArgs
+public sealed class AHelpTicketPlayerCloseMessage(int key) : EntityEventArgs
 {
+    /// <summary>The ticket the player was shown, so a late click can't close one opened since.</summary>
+    public readonly int Key = key;
 }
 
 /// <summary>Staff to server: move the player out of whatever they are stuck in, to the nearest clear floor.</summary>

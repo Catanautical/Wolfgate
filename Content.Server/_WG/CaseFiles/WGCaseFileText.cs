@@ -38,14 +38,16 @@ public static class WGCaseFileText
         return result;
     }
 
-    /// <summary>Splits evidence lines into ahelp messages no longer than <see cref="ChunkLength"/> each.</summary>
+    /// <summary>
+    /// Splits evidence lines into ahelp messages no longer than <see cref="ChunkLength"/> each. A line too long for
+    /// one message is split across several, so nothing is cut.
+    /// </summary>
     public static List<string> Chunk(string header, IEnumerable<string> lines)
     {
         var chunks = new List<string>();
         var current = new StringBuilder(header);
-        foreach (var raw in lines)
+        foreach (var line in lines.SelectMany(Pieces))
         {
-            var line = raw.Length > ChunkLength ? raw[..(ChunkLength - 1)] + "…" : raw;
             if (current.Length > 0 && current.Length + 1 + line.Length > ChunkLength)
             {
                 chunks.Add(current.ToString());
@@ -60,5 +62,21 @@ public static class WGCaseFileText
         if (current.Length > 0)
             chunks.Add(current.ToString());
         return chunks;
+    }
+
+    /// <summary>A line in pieces of at most <see cref="ChunkLength"/>, broken at a space where there is one.</summary>
+    private static IEnumerable<string> Pieces(string line)
+    {
+        while (line.Length > ChunkLength)
+        {
+            var cut = line.LastIndexOf(' ', ChunkLength - 1, ChunkLength / 2);
+            if (cut <= 0)
+                cut = ChunkLength;
+
+            yield return line[..cut];
+            line = line[cut..].TrimStart();
+        }
+
+        yield return line;
     }
 }

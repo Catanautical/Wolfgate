@@ -211,6 +211,7 @@ public sealed class AHelpTicketPanelTest
         await client.WaitPost(() => clientBwoink.Send(me, "I need help", true, false));
         await WaitFor(pair, () => tickets.GetOpenTicket(me) != null, "the player's ticket to open");
         var key = tickets.GetOpenTicket(me)!.Key;
+        await WaitFor(pair, () => clientTickets.OwnStatus?.Key == key, "the player to hear of their ticket");
 
         await client.WaitPost(() => clientTickets.CloseOwnTicket());
         await WaitFor(pair, () => tickets.Tickets.Single(t => t.Key == key).State == AHelpTicketState.ClosedByPlayer,

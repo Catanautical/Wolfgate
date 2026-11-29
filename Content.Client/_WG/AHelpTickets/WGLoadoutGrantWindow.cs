@@ -18,8 +18,10 @@ public sealed class WGLoadoutGrantWindow : DefaultWindow
     private readonly Button _free;
     private readonly Button _charge;
 
-    /// <summary>The staffer chose; true charges the player.</summary>
-    public event Action<bool>? Chosen;
+    /// <summary>The staffer chose: whether to charge the player, and the price they were shown.</summary>
+    public event Action<bool, int>? Chosen;
+
+    private int _price;
 
     /// <param name="player">Who gets the loadout, as shown.</param>
     public WGLoadoutGrantWindow(string player)
@@ -63,7 +65,7 @@ public sealed class WGLoadoutGrantWindow : DefaultWindow
 
         tickets.CardReceived += OnCard;
         window.OnClose += () => tickets.CardReceived -= OnCard;
-        window.Chosen += charge => tickets.GiveLoadout(player, charge);
+        window.Chosen += (charge, price) => tickets.GiveLoadout(player, charge, price);
         tickets.RequestCard(player);
         window.OpenCentered();
         return window;
@@ -79,6 +81,7 @@ public sealed class WGLoadoutGrantWindow : DefaultWindow
             return;
         }
 
+        _price = cost;
         SetText(Loc.GetString("wg-ahelp-loadout-prompt", ("player", _player), ("price", cost)));
         _free.Disabled = false;
         _charge.Disabled = cost == 0;
@@ -92,7 +95,7 @@ public sealed class WGLoadoutGrantWindow : DefaultWindow
 
     private void Choose(bool charge)
     {
-        Chosen?.Invoke(charge);
+        Chosen?.Invoke(charge, _price);
         Close();
     }
 }

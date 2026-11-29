@@ -131,17 +131,19 @@ public sealed class WGAHelpChatPanel : BoxContainer
         inputRow.AddChild(sendButton);
         AddChild(inputRow);
 
-        OnVisibilityChanged += _ => MarkSeen();
+        OnVisibilityChanged += _ => MarkSeen(scroll: true);
     }
 
     /// <summary>Clears the unread count once the panel is on screen, its window included.</summary>
-    private void MarkSeen()
+    /// <param name="scroll">Coming on screen jumps to the newest line; a line arriving while reading doesn't.</param>
+    private void MarkSeen(bool scroll)
     {
         if (!VisibleInTree)
             return;
 
         Unread = 0;
-        _stickFrames = 2;
+        if (scroll)
+            _stickFrames = 2;
         if (_otherUnseen)
         {
             _otherUnseen = false;
@@ -152,7 +154,7 @@ public sealed class WGAHelpChatPanel : BoxContainer
     protected override void EnteredTree()
     {
         base.EnteredTree();
-        MarkSeen();
+        MarkSeen(scroll: true);
     }
 
     private void Send(string text)
@@ -229,7 +231,7 @@ public sealed class WGAHelpChatPanel : BoxContainer
         {
             _otherUnseen = true;
             if (VisibleInTree)
-                MarkSeen();
+                MarkSeen(scroll: false);
         }
         if (atBottom || own || fromPlayer == _viewerIsPlayer)
             _stickFrames = 2;

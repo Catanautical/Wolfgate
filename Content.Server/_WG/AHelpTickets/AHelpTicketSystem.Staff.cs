@@ -140,7 +140,7 @@ public sealed partial class AHelpTicketSystem
     private void OnPlayerClose(AHelpTicketPlayerCloseMessage msg, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;
-        if (!_open.TryGetValue(session.UserId, out var ticket))
+        if (!_open.TryGetValue(session.UserId, out var ticket) || ticket.Info.Key != msg.Key)
             return;
 
         Close(ticket, AHelpTicketState.ClosedByPlayer, session.Name, DateTime.UtcNow);
@@ -215,7 +215,8 @@ public sealed partial class AHelpTicketSystem
     private void OnAssist(AHelpTicketAssistMessage msg, EntitySessionEventArgs args)
     {
         var staff = args.SenderSession;
-        if (!_tickets.TryGetValue(msg.Key, out var ticket) || ticket.Retired || !_bwoink.WGCanAnswer(staff, ticket.Info.Player))
+        if (!_tickets.TryGetValue(msg.Key, out var ticket) || ticket.Retired || ticket.Info.State.IsClosed()
+            || !_bwoink.WGCanAnswer(staff, ticket.Info.Player))
             return;
 
         if (_lastAssist.TryGetValue(msg.Key, out var last) && _timing.RealTime - last < AssistCooldown)
@@ -345,6 +346,12 @@ public sealed partial class AHelpTicketSystem
         }
 
         var price = loadouts.Sum(l => Math.Max(0, l.Price));
+        if (msg.Charge && price != msg.Price)
+        {
+            _bwoink.WGStaffLine(msg.Player, Loc.GetString("wg-ahelp-loadout-repriced", ("quoted", msg.Price), ("price", price)), playSound: false);
+            return;
+        }
+
         if (msg.Charge && price > 0 && !_bank.TryBankWithdraw(body, price))
         {
             _bwoink.WGStaffLine(msg.Player, Loc.GetString("wg-ahelp-loadout-broke", ("price", price)), playSound: false);

@@ -30,6 +30,7 @@ wg-ahelp-assist-chat = { $staff } asks for help with { $number ->
 } from { $player }.
 wg-ahelp-assist-chat-wrapped = [color=#ffb347]{ $text }[/color] [ahelpticket={ $key }/]
 wg-ahelp-loadout-none = [color=#ffb347]No loadout to give: the player needs a body, a job and a loadout picked for it.[/color]
+wg-ahelp-loadout-repriced = [color=#ffb347]The loadout costs { $price } credits now, not the { $quoted } shown, so nothing was given or charged. Open Provide loadout again.[/color]
 wg-ahelp-loadout-broke = [color=#ffb347]The player can't afford their loadout ({ $price } credits), so nothing was given.[/color]
 wg-ahelp-loadout-given = [color=#7fd48a]{ $staff } gave the player their loadout ({ $count } items){ $charged ->
     [0] {" "}for free
@@ -104,6 +105,7 @@ wg-ahelp-tickets-section-actions = Quick actions
 wg-ahelp-tickets-case-file = Case file
 wg-ahelp-tickets-case-file-tooltip = Shows the case files beside the ticket, to collect evidence and paste it to the player.
 wg-ahelp-export-header = Ticket #{ $number } · round { $round } · { $character } ({ $username }) · { $state }
+wg-ahelp-export-scope = Every ahelp line with this player this round follows, from this ticket and any others.
 wg-ahelp-assist-link = [Open ticket]
 wg-ahelp-chat-placeholder = Type a message and press Enter
 wg-ahelp-chat-send = Send

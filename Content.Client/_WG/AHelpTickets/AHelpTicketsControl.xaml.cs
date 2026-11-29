@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using Content.Client.Administration.Managers;
 using Content.Client.Administration.Systems;
@@ -16,6 +17,7 @@ using Robust.Client.Console;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Client.UserInterface.CustomControls;
 using Robust.Client.UserInterface.XAML;
 using Robust.Shared.Configuration;
 using Robust.Shared.Network;
@@ -64,6 +66,15 @@ public sealed partial class AHelpTicketsControl : Control
     private WGCaseFilePanel? _casePanel;
     private WGAHelpMacroPrototype? _pendingMacro;
 
+    /// <summary>The window width the case column adds: its own width, its margin and the info column it would squeeze.</summary>
+    private const float CaseColumnRoom = 340;
+
+    /// <summary>The hosting window's minimum width without the case column.</summary>
+    private float? _baseMinWidth;
+
+    /// <summary>Tickets known to be open, so the panel moves only to one that has just opened.</summary>
+    private readonly HashSet<int> _knownOpen = new();
+
     /// <summary>Each player's entry from the admin list while they were last online.</summary>
     private readonly Dictionary<NetUserId, PlayerInfo> _known = new();
 
@@ -110,7 +121,12 @@ public sealed partial class AHelpTicketsControl : Control
         ReopenButton.OnPressed += _ => Act(AHelpTicketAction.Reopen);
         AssistButton.OnPressed += _ => Assist();
         ExportButton.OnPressed += _ => Export();
-        AdminOnly.OnToggled += args => PlaySound.Disabled = args.Pressed;
+        AdminOnly.OnToggled += args =>
+        {
+            PlaySound.Disabled = args.Pressed;
+            // A staged macro says whether it posts a reply or a note; that changes with this.
+            ShowMacroConfirm(_pendingMacro);
+        };
         MacroSend.OnPressed += _ => ConfirmMacro();
         MacroCancel.OnPressed += _ => ShowMacroConfirm(null);
         GuideButton.OnPressed += _ => OpenGuidePicker();
@@ -165,7 +181,11 @@ public sealed partial class AHelpTicketsControl : Control
     {
         if (!_tickets.Tickets.ContainsKey(key))
         {
-            Placeholder.Text = Loc.GetString("wg-ahelp-tickets-link-gone");
+            // With a chat on screen the placeholder is hidden, so the notice goes where typing warnings do.
+            if (SelectedPlayer == null)
+                Placeholder.Text = Loc.GetString("wg-ahelp-tickets-link-gone");
+            else
+                ShowNotice(Loc.GetString("wg-ahelp-tickets-link-gone"));
             return;
         }
 
@@ -197,7 +217,13 @@ public sealed partial class AHelpTicketsControl : Control
         if (CurrentTicket() is { } ticket && args.PlayerName == ticket.Username)
             return;
 
-        Collision.Text = Loc.GetString("wg-ahelp-tickets-collision", ("name", args.PlayerName));
+        ShowNotice(Loc.GetString("wg-ahelp-tickets-collision", ("name", args.PlayerName)));
+    }
+
+    /// <summary>A warning above the chat for a few seconds.</summary>
+    private void ShowNotice(string text)
+    {
+        Collision.Text = text;
         Collision.Visible = true;
         _collisionLeft = CollisionShown;
     }
@@ -245,9 +271,21 @@ public sealed partial class AHelpTicketsControl : Control
     {
         Repopulate();
 
+        var justOpened = false;
+        if (ticket == null)
+        {
+            _knownOpen.Clear();
+            _knownOpen.UnionWith(_tickets.Tickets.Values.Where(t => !t.State.IsClosed()).Select(t => t.Key));
+        }
+        else if (ticket.State.IsClosed())
+            _knownOpen.Remove(ticket.Key);
+        else
+            justOpened = _knownOpen.Add(ticket.Key);
+
         // The chat belongs to the player, not the ticket: a line sent while a closed ticket is shown opens a new one,
-        // and the panel moves to it so its buttons act on the ticket the chat is now part of.
-        if (ticket != null && ticket.Player == SelectedPlayer && !ticket.State.IsClosed() && ticket.Key != _selectedKey
+        // and the panel moves to it so its buttons act on the ticket the chat is now part of. Only the opening moves
+        // it; later updates to that ticket leave a closed one the staffer picked on screen.
+        if (justOpened && ticket!.Player == SelectedPlayer && ticket.Key != _selectedKey
             && (CurrentTicket() is not { } shown || shown.State.IsClosed()))
         {
             OpenTicket(ticket.Key);
@@ -325,6 +363,10 @@ public sealed partial class AHelpTicketsControl : Control
         _handler.ShowPanel(player);
         if (changed)
         {
+            // Delivery choices and a staged macro are for one player; they don't carry over to the next.
+            AdminOnly.Pressed = false;
+            PlaySound.Disabled = false;
+            ShowMacroConfirm(null);
             Collision.Visible = false;
             Ships.RemoveAllChildren();
             ShipsHeading.Visible = false;
@@ -385,6 +427,8 @@ public sealed partial class AHelpTicketsControl : Control
                 ("username", ticket.Username),
                 ("character", ticket.Character),
                 ("state", ticket.State.ToString())));
+            // The chat holds every line with the player this round, which can span several tickets.
+            text.AppendLine(Loc.GetString("wg-ahelp-export-scope"));
         }
         else if (Info() is { } info)
         {
@@ -615,7 +659,27 @@ public sealed partial class AHelpTicketsControl : Control
             CaseColumn.AddChild(_casePanel);
         }
 
+        FitCaseColumn(show);
         UpdateSelection();
+    }
+
+    /// <summary>
+    /// The case column adds its width to the window rather than taking it from the info column, whose buttons would
+    /// otherwise be cut off. A popped-out panel is in an OS window the staffer sizes themselves.
+    /// </summary>
+    private void FitCaseColumn(bool show)
+    {
+        for (var at = Parent; at != null; at = at.Parent)
+        {
+            if (at is not DefaultWindow window)
+                continue;
+
+            _baseMinWidth ??= window.MinSize.X;
+            window.MinSize = new Vector2(_baseMinWidth.Value + (show ? CaseColumnRoom : 0), window.MinSize.Y);
+            if (window.Size.X < window.MinSize.X)
+                window.SetSize = new Vector2(window.MinSize.X, window.Size.Y);
+            return;
+        }
     }
 
     private static string PlayerName(string character, string username)

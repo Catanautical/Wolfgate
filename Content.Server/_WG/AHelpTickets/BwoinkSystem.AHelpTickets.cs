@@ -30,15 +30,27 @@ public sealed partial class BwoinkSystem
 
     /// <summary>
     /// Sends a line to the player's Discord ahelp thread. Awaited on the main thread: the player lookup reads the
-    /// database, and the round id and character name aren't safe to read from another thread.
+    /// database, and the round id and character name aren't safe to read from another thread. Both are taken before
+    /// the lookup, so they are the line's own even if the round ends meanwhile.
     /// </summary>
     private async Task WGRelayToThread(NetUserId user, string author, string text, bool adminOnly)
     {
         try
         {
+            var round = _gameTicker.RoundId;
+            var character = _minds.GetCharacterName(user);
+            var closes = _discordChatLink.WGCloseCount(user);
             var lookup = await _playerLocator.LookupIdAsync(user);
-            _discordChatLink.SendAhelpMessage(user, lookup?.Username ?? "Unknown", author, text, adminOnly,
-                _gameTicker.RoundId, _minds.GetCharacterName(user));
+
+            // The line's ticket closed during the lookup: with no thread yet, the one this line opens is archived as
+            // that ticket; with one, it is a newer ticket's, and the line stays out of it (it is in the transcript).
+            var late = _discordChatLink.WGClosedSince(user, closes, out var archiveAfter);
+            if (late && archiveAfter == null)
+                return;
+
+            _discordChatLink.SendAhelpMessage(user, lookup?.Username ?? "Unknown", author, text, adminOnly, round, character);
+            if (archiveAfter is { } closed)
+                _discordChatLink.WGCloseAhelpThread(user, closed.Number, closed.State);
         }
         catch (Exception e)
         {

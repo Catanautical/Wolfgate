@@ -67,7 +67,16 @@ public sealed class LogInvestigatorEui : BaseEui
     private CancellationTokenSource _tailCancel = new();
 
     /// <summary>The report being built read as many rows as it may of some kind, so it may be missing some.</summary>
-    private bool _reportCut;
+    /// <summary>
+    /// The report being built read as many rows as it may of some kind, so it may be missing some. Async-local, so
+    /// each report has its own: one still finishing can't mark the report that replaced it.
+    /// </summary>
+    private readonly AsyncLocal<ReportCut?> _reportCut = new();
+
+    private sealed class ReportCut
+    {
+        public bool Cut;
+    }
 
     /// <summary>The round load in progress, if any; queries and reports wait for it.</summary>
     private Task? _roundLoad;
@@ -385,15 +394,24 @@ public sealed class LogInvestigatorEui : BaseEui
     {
         if (msg is { Newer: true, AfterId: { } newest })
         {
-            await RunNewer(msg.Query, newest);
+            await RunNewer(msg.Query, newest, msg.Poll);
             return;
         }
 
         await WaitForRound();
         var cancel = Renew(ref _searchCancel);
         var query = msg.Query;
-        query.RoundId = _roundId;
         var first = msg.AfterId == null;
+
+        // A Near point is a place in the round it was picked in; in another round it names nobody who was there.
+        if (query.Near != null && query.RoundId != _roundId)
+        {
+            if (CanSend)
+                SendMessage(new LogInvestigatorPageMsg(new List<LogRow>(), true, false, 0, note: Loc.GetString("wg-log-investigator-note-other-round")));
+            return;
+        }
+
+        query.RoundId = _roundId;
 
         _sawmill.Info($"Log investigator query from {Player.Name}: round {query.RoundId}, {query.Players.Length} players, {query.Entities.Length} entities, {query.Types?.Count.ToString() ?? "all"} types, text \"{query.Text}\"");
         var stopwatch = new Robust.Shared.Timing.Stopwatch();
@@ -434,7 +452,7 @@ public sealed class LogInvestigatorEui : BaseEui
     /// The logs newer than the top of a newest-first list, so it stays live. It doesn't cancel a search or report in
     /// progress; a newer poll replaces an older one.
     /// </summary>
-    private async Task RunNewer(LogQuery query, int newest)
+    private async Task RunNewer(LogQuery query, int newest, int poll)
     {
         if (IsShutDown || _roundLoad is { IsCompleted: false } || _roundLoadFailed || query.RoundId != _roundId || query.Near != null)
             return;
@@ -446,7 +464,7 @@ public sealed class LogInvestigatorEui : BaseEui
         cancel.ThrowIfCancellationRequested();
 
         if (rows.Count > 0 && CanSend)
-            SendMessage(new LogInvestigatorPageMsg(rows, false, hasMore, null, newer: true));
+            SendMessage(new LogInvestigatorPageMsg(rows, false, hasMore, null, newer: true, poll: poll));
     }
 
     /// <summary>
@@ -535,7 +553,7 @@ public sealed class LogInvestigatorEui : BaseEui
 
     /// <summary>
     /// Narrows a query with a Near point to the players within its radius at the point's moment. False when nobody
-    /// was.
+    /// was. Asking for logs involving all of the chosen players keeps that: every one of them has to have been there.
     /// </summary>
     private async Task<bool> ApplyNear(LogQuery query, CancellationToken cancel)
     {
@@ -547,6 +565,9 @@ public sealed class LogInvestigatorEui : BaseEui
         var found = LogReports.Nearby(near, radius, positions, new Dictionary<Guid, string>(), new HashSet<Guid>())
             .Select(n => n.Player)
             .ToHashSet();
+
+        if (query.AllPlayers && query.Players.Length > 0)
+            return query.Players.All(found.Contains);
 
         if (query.Players.Length > 0)
             found.IntersectWith(query.Players);
@@ -565,8 +586,14 @@ public sealed class LogInvestigatorEui : BaseEui
         await WaitForRound();
         var cancel = Renew(ref _reportCancel);
         var query = request.Query;
+
+        // A picked log's place is in the round it was picked in; asked of another round it names unrelated players.
+        if ((request.Point != null || query.Near != null) && query.RoundId != _roundId)
+            throw new InvalidOperationException(Loc.GetString("wg-log-investigator-note-other-round"));
+
         query.RoundId = _roundId;
-        _reportCut = false;
+        var cut = new ReportCut();
+        _reportCut.Value = cut;
         var radius = Math.Clamp(request.Radius, 1, 200);
 
         var report = request.Kind switch
@@ -584,7 +611,7 @@ public sealed class LogInvestigatorEui : BaseEui
             throw new InvalidOperationException(Loc.GetString("wg-log-investigator-failed-report-input"));
 
         // A report that hit the row cap says so first, so nobody reads a partial fight as the whole of it.
-        if (_reportCut)
+        if (cut.Cut)
         {
             var sections = new List<LogReportSection> { new(Loc.GetString("wg-log-report-cut-title"), new List<string> { Loc.GetString("wg-log-report-cut", ("rows", ReportRows)) }) };
             sections.AddRange(report.Sections);
@@ -905,8 +932,8 @@ public sealed class LogInvestigatorEui : BaseEui
     private async Task<List<LogRow>> Rows(LogQuery query, CancellationToken cancel)
     {
         var (rows, more, _) = await _db.GetInvestigatorLogsAsync(query, _roundStart, null, ReportRows, false, cancel);
-        if (more)
-            _reportCut = true;
+        if (more && _reportCut.Value is { } cut)
+            cut.Cut = true;
 
         return rows;
     }
@@ -926,9 +953,13 @@ public sealed class LogInvestigatorEui : BaseEui
             if (!hasMore || rows.Count == 0)
                 break;
             after = rows[^1].Id;
-            if (page == ReportPages - 1)
-                _reportCut = true;
+            if (page == ReportPages - 1 && _reportCut.Value is { } cut)
+                cut.Cut = true;
         }
+
+        // Matches past the limit are left out too.
+        if (found.Count > ReportRows && _reportCut.Value is { } over)
+            over.Cut = true;
 
         return found.Take(ReportRows).ToList();
     }

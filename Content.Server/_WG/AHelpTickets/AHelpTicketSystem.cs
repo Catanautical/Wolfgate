@@ -319,6 +319,9 @@ public sealed partial class AHelpTicketSystem : EntitySystem
 
         _tickets[ticket.Info.Key] = ticket;
         _open[player] = ticket;
+
+        // The player sees the new ticket at once, unnumbered until the database gives it one.
+        SendPlayerStatus(ticket);
         return ticket;
     }
 
@@ -419,7 +422,8 @@ public sealed partial class AHelpTicketSystem : EntitySystem
             Log.Error($"Ahelp player card for {msg.Player} failed: {e}");
         }
 
-        if (staff.Status == SessionStatus.InGame)
+        // Rechecked: staff rights can be taken away while the database answers.
+        if (staff.Status == SessionStatus.InGame && _bwoink.WGCanAnswer(staff, msg.Player))
             RaiseNetworkEvent(card, staff);
     }
 
@@ -432,7 +436,7 @@ public sealed partial class AHelpTicketSystem : EntitySystem
         try
         {
             var (ticket, lines) = await _db.GetAhelpTicketTranscriptAsync(msg.Number);
-            if (staff.Status == SessionStatus.InGame)
+            if (staff.Status == SessionStatus.InGame && _admins.HasAdminFlag(staff, AdminFlags.Adminhelp))
                 RaiseNetworkEvent(new AHelpTicketTranscriptMessage(ticket, lines), staff);
         }
         catch (Exception e)
@@ -450,7 +454,7 @@ public sealed partial class AHelpTicketSystem : EntitySystem
         try
         {
             var results = await _db.SearchAhelpTicketsAsync(Trim(msg.Text, 200), SearchLimit);
-            if (staff.Status == SessionStatus.InGame)
+            if (staff.Status == SessionStatus.InGame && _admins.HasAdminFlag(staff, AdminFlags.Adminhelp))
                 RaiseNetworkEvent(new AHelpTicketSearchResultsMessage(msg.Text, results), staff);
         }
         catch (Exception e)
@@ -543,7 +547,8 @@ public sealed partial class AHelpTicketSystem : EntitySystem
 
     /// <summary>
     /// Writes new tickets, their lines and changes, then forgets retired tickets that are fully written. A flush
-    /// already running is waited for first, so the returned task covers everything queued before the call.
+    /// already running is waited for first, so the returned task covers an attempt at everything queued before the
+    /// call. It does not promise the writes landed: a failed write is logged and stays queued for a later flush.
     /// </summary>
     public async Task FlushAsync()
     {
@@ -684,7 +689,7 @@ public sealed partial class AHelpTicketSystem : EntitySystem
         if (!_players.TryGetSessionById(ticket.Info.Player, out var session) || session.Status != SessionStatus.InGame)
             return;
 
-        RaiseNetworkEvent(new AHelpTicketPlayerStatusMessage(ticket.Info.Number, ticket.Info.State, ticket.Info.AssigneeName, ticket.StaffSeen), session);
+        RaiseNetworkEvent(new AHelpTicketPlayerStatusMessage(ticket.Info.Key, ticket.Info.Number, ticket.Info.State, ticket.Info.AssigneeName, ticket.StaffSeen), session);
     }
 
     /// <summary>Whether this is the ticket the player sees: their open one, or their newest when none is open.</summary>

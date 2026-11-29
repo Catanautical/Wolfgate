@@ -24,11 +24,15 @@ Staff get the ticket panel instead of the per-player list (`wg.ahelp.tickets_pan
   the server only for an ID it knows), for the player and staff alike.
 - Request assistance pings the other staff who see the ticket: a sound of its own (`wg.ahelp.assist_sound`, the desk
   bell), sent apart from chat so it plays even with admin chat hidden, and an admin chat line with an Open ticket link
-  (`[ahelpticket=KEY/]`). It is noted in the ticket, once per ticket every 30 s; with nobody else online, the staffer
-  is told so and nothing is noted.
+  (`[ahelpticket=KEY/]`). It is noted in the ticket's chat for staff, once per ticket every 30 s; with nobody else
+  online, the staffer is told so and nothing is noted.
 - Provide loadout (Admin flag; on the ticket panel and the Player Panel) hands the player the loadout they picked for
   their job again, into their bag or hands, for free or charged to their bank (all or nothing). The price is fetched
-  when the popup opens. Staff get a line in the ticket, the player a chat message, and it is admin logged.
+  when the popup opens, and a charge is refused if the price changed since. Staff get a line in the ticket's chat,
+  the player a chat message, and it is admin logged.
+- These staff lines (assistance, loadout, unstick, guidebook links) are live only: they show in the panel and replay
+  after a reconnect this round, but the stored transcript holds what the player and staff wrote, not system lines.
+  The admin log keeps the loadout and unstick record.
 - Picking a macro stages it with what it will do; Send fires it. Admin only resets on each ticket change. Bring here,
   Respawn, Unstick and Kick take two clicks; actions that need the player online or in a body grey out without one.
 - A line sent while a closed ticket is shown opens a new ticket, and the panel moves to it.

@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Linq;
 using Content.Server._WG.CaseFiles;
 using NUnit.Framework;
@@ -53,5 +54,18 @@ public sealed class WGCaseFileTextTest
         Assert.That(chunks.All(c => c.Length <= WGCaseFileText.ChunkLength));
         Assert.That(chunks[0], Does.StartWith("Header"));
         Assert.That(string.Join("\n", chunks).Count(c => c == 'x'), Is.EqualTo(4000));
+    }
+
+    /// <summary>A note longer than one message is split across messages, not cut.</summary>
+    [Test]
+    public void LongLinesAreSplitNotCut()
+    {
+        var words = string.Join(" ", Enumerable.Range(0, 400).Select(i => $"word{i}"));
+        var chunks = WGCaseFileText.Chunk("Header", new[] { words });
+
+        Assert.That(chunks, Has.Count.GreaterThan(1));
+        Assert.That(chunks.All(c => c.Length <= WGCaseFileText.ChunkLength));
+        var said = string.Join(" ", chunks).Replace("Header\n", string.Empty).Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        Assert.That(said, Is.EqualTo(words.Split(' ')));
     }
 }

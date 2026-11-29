@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Content.Server.Administration.Logs;
 using Content.Server.Administration.Managers;
 using Content.Server.Administration.Systems;
 using Content.Server.GameTicking;
@@ -24,6 +25,7 @@ namespace Content.Server._WG.CaseFiles;
 public sealed class WGCaseFileSystem : EntitySystem
 {
     [Dependency] private IAdminManager _admins = default!;
+    [Dependency] private IAdminLogManager _adminLogs = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IResourceManager _resources = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -46,6 +48,9 @@ public sealed class WGCaseFileSystem : EntitySystem
     private int _round;
     private int _nextId = 1;
     private bool _dirty;
+
+    /// <summary>Ended rounds whose files failed to save, kept to try again rather than lost.</summary>
+    private readonly Dictionary<int, List<WGCaseFile>> _unsaved = new();
     private TimeSpan _nextSave;
 
     public override void Initialize()
@@ -70,17 +75,20 @@ public sealed class WGCaseFileSystem : EntitySystem
         base.Shutdown();
         _players.PlayerStatusChanged -= OnPlayerStatus;
         Save();
+        RetryUnsaved();
     }
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        if (!_dirty || _timing.RealTime < _nextSave)
+        if (!_dirty && _unsaved.Count == 0 || _timing.RealTime < _nextSave)
             return;
 
         _nextSave = _timing.RealTime + SaveInterval;
-        Save();
+        if (_dirty)
+            Save();
+        RetryUnsaved();
     }
 
     /// <summary>This round's case files.</summary>
@@ -102,7 +110,11 @@ public sealed class WGCaseFileSystem : EntitySystem
     /// <summary>The round is over: its files are saved for good and the next round starts with none.</summary>
     private void OnRoundRestart(RoundRestartCleanupEvent ev)
     {
-        Save();
+        // A round that won't save keeps its files in memory to try again; the next round starts empty either way.
+        if (!Save() && _round != 0)
+            _unsaved[_round] = _cases.Values.OrderBy(c => c.Id).ToList();
+
+        _dirty = false;
         _cases.Clear();
         _nextId = 1;
         _round = 0;
@@ -125,28 +137,68 @@ public sealed class WGCaseFileSystem : EntitySystem
         return Folder / $"round-{round}.json";
     }
 
-    /// <summary>Writes this round's files to disk; a round with none writes nothing.</summary>
-    private void Save()
+    /// <summary>
+    /// Writes this round's files to disk; a round with none writes nothing. A failed write stays dirty, so the next
+    /// pass tries again.
+    /// </summary>
+    private bool Save()
     {
-        _dirty = false;
         if (_round == 0)
-            return;
+        {
+            _dirty = false;
+            return true;
+        }
 
+        if (!Write(_round, _cases.Values.OrderBy(c => c.Id).ToList()))
+        {
+            _dirty = true;
+            return false;
+        }
+
+        _dirty = false;
+        return true;
+    }
+
+    /// <summary>Tries again to write ended rounds that failed to save.</summary>
+    private void RetryUnsaved()
+    {
+        foreach (var (round, files) in _unsaved.ToList())
+        {
+            if (Write(round, files))
+                _unsaved.Remove(round);
+        }
+    }
+
+    private bool Write(int round, List<WGCaseFile> files)
+    {
         try
         {
             _resources.UserData.CreateDir(Folder);
-            var files = _cases.Values.OrderBy(c => c.Id).ToList();
-            _resources.UserData.WriteAllText(RoundPath(_round), JsonSerializer.Serialize(files, Json));
+            _resources.UserData.WriteAllText(RoundPath(round), JsonSerializer.Serialize(files, Json));
+            return true;
         }
         catch (Exception e)
         {
-            Log.Error($"Saving case files for round {_round} failed: {e}");
+            Log.Error($"Saving case files for round {round} failed: {e}");
+            return false;
         }
     }
 
     /// <summary>A past round's files, marked read-only; empty when there are none.</summary>
     private List<WGCaseFile> LoadArchive(int round)
     {
+        // Not on disk yet: its save failed and is being retried.
+        if (_unsaved.TryGetValue(round, out var pending))
+        {
+            var copies = JsonSerializer.Deserialize<List<WGCaseFile>>(JsonSerializer.Serialize(pending, Json), Json) ?? new List<WGCaseFile>();
+            foreach (var file in copies)
+            {
+                file.Archived = true;
+            }
+
+            return copies;
+        }
+
         try
         {
             if (!_resources.UserData.TryReadAllText(RoundPath(round), out var text))
@@ -328,9 +380,11 @@ public sealed class WGCaseFileSystem : EntitySystem
 
     /// <summary>
     /// Posts the picked entries in the player's ticket as the staffer's reply. Entity ids and every username but the
-    /// player's own are taken out; character names stay.
+    /// player's own are taken out; character names stay. The usernames to take out are everyone connected since the
+    /// server started and everyone the database lists as playing the rounds the entries come from, since a file can
+    /// outlive the restart that forgets who was on.
     /// </summary>
-    private void OnPaste(WGCaseFilePasteMessage msg, EntitySessionEventArgs args)
+    private async void OnPaste(WGCaseFilePasteMessage msg, EntitySessionEventArgs args)
     {
         var staff = args.SenderSession;
         if (!CanUse(staff) || !_bwoink.WGCanAnswer(staff, msg.Player) || msg.EntryIds.Count == 0)
@@ -349,6 +403,24 @@ public sealed class WGCaseFileSystem : EntitySystem
 
         var keep = _players.TryGetPlayerData(msg.Player, out var data) ? data.UserName : null;
         var usernames = _players.GetAllPlayerData().Select(p => p.UserName).ToList();
+        foreach (var round in entries.Select(e => e.LogRound ?? file.RoundId).Append(file.RoundId).Distinct())
+        {
+            try
+            {
+                usernames.AddRange((await _adminLogs.Round(round)).Players.Select(p => p.LastSeenUserName));
+            }
+            catch (Exception e)
+            {
+                // Without the round's players a username might go through unredacted, so nothing is pasted.
+                Log.Error($"Looking up the players of round {round} for a case file paste failed: {e}");
+                return;
+            }
+        }
+
+        // Rechecked after the lookups: the staffer may have lost rights or left meanwhile.
+        if (staff.Status != SessionStatus.InGame || !CanUse(staff) || !_bwoink.WGCanAnswer(staff, msg.Player))
+            return;
+
         var hidden = Loc.GetString("wg-case-paste-hidden");
         var deleted = Loc.GetString("wg-case-paste-deleted");
 

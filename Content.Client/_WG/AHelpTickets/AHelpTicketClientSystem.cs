@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._WG.AHelpTickets;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -149,13 +150,14 @@ public sealed class AHelpTicketClientSystem : EntitySystem
     /// <summary>The local player closes their own open ticket.</summary>
     public void CloseOwnTicket()
     {
-        RaiseNetworkEvent(new AHelpTicketPlayerCloseMessage());
+        if (OwnStatus is { } status)
+            RaiseNetworkEvent(new AHelpTicketPlayerCloseMessage(status.Key));
     }
 
     /// <summary>Gives the player their job loadout again, free or paid from their bank.</summary>
-    public void GiveLoadout(NetUserId player, bool charge)
+    public void GiveLoadout(NetUserId player, bool charge, int price)
     {
-        RaiseNetworkEvent(new AHelpTicketLoadoutMessage(player, charge));
+        RaiseNetworkEvent(new AHelpTicketLoadoutMessage(player, charge, price));
     }
 
     public void RequestTranscript(int number)
@@ -170,7 +172,10 @@ public sealed class AHelpTicketClientSystem : EntitySystem
 
     private void OnList(AHelpTicketListMessage msg)
     {
-        // A fresh list follows a reconnect or round end, when the server has forgotten what this staffer was viewing.
+        // A fresh list follows a reconnect or round end, when the server has forgotten what this staffer was viewing,
+        // or a permission change, when it may not have: clear a view the new list no longer holds.
+        if (_viewing is { } viewing && msg.Tickets.All(t => t.Key != viewing))
+            RaiseNetworkEvent(new AHelpTicketViewMessage(null));
         _viewing = null;
         _tickets.Clear();
         foreach (var ticket in msg.Tickets)

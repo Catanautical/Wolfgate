@@ -194,22 +194,28 @@ public sealed class LogInvestigatorEuiState : EuiStateBase
 /// newer than <see cref="AfterId"/> instead, for keeping a newest-first list live.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class LogInvestigatorQueryMsg(LogQuery query, int? afterId, bool newer = false) : EuiMessageBase
+public sealed class LogInvestigatorQueryMsg(LogQuery query, int? afterId, bool newer = false, int poll = 0) : EuiMessageBase
 {
     public readonly LogQuery Query = query;
     public readonly int? AfterId = afterId;
     public readonly bool Newer = newer;
+
+    /// <summary>Names a live poll, so its reply can't be taken for another's.</summary>
+    public readonly int Poll = poll;
 }
 
 /// <summary>Server to client: a page of results; <see cref="Newer"/> rows go above the ones shown.</summary>
 [Serializable, NetSerializable]
 public sealed class LogInvestigatorPageMsg(List<LogRow> rows, bool replace, bool hasMore, int? total, bool newer = false,
-    Guid[]? resolvedPlayers = null, string? note = null) : EuiMessageBase
+    Guid[]? resolvedPlayers = null, string? note = null, int poll = 0) : EuiMessageBase
 {
     public readonly List<LogRow> Rows = rows;
     public readonly bool Replace = replace;
     public readonly bool HasMore = hasMore;
     public readonly bool Newer = newer;
+
+    /// <summary>The live poll this answers, for <see cref="Newer"/> pages.</summary>
+    public readonly int Poll = poll;
 
     /// <summary>How many logs match, counted with the first page only; null when not counted.</summary>
     public readonly int? Total = total;

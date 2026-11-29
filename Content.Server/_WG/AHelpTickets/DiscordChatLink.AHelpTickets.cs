@@ -15,6 +15,37 @@ public sealed partial class DiscordChatLink
     /// <summary>Creations whose ticket closed before the thread existed: archive the thread once it does.</summary>
     private readonly Dictionary<Task<ulong?>, (int Number, AHelpTicketState State)> _wgClosedBeforeCreated = new();
 
+    /// <summary>How many tickets each player has had closed, and the latest, so a line held up can tell it missed one.</summary>
+    private readonly Dictionary<NetUserId, (int Count, int Number, AHelpTicketState State)> _wgCloses = new();
+
+    /// <summary>A mark to hand to <see cref="WGClosedSince"/> later.</summary>
+    public int WGCloseCount(NetUserId userId)
+    {
+        lock (_wgThreadLock)
+        {
+            return _wgCloses.TryGetValue(userId, out var closes) ? closes.Count : 0;
+        }
+    }
+
+    /// <summary>
+    /// Whether a ticket of the player's closed since the mark was taken. If so, <paramref name="archiveAfter"/> is the
+    /// closed ticket when the player has no thread now: a line sent then opens one that should be archived at once.
+    /// When they do have one, it belongs to a newer ticket and the late line should stay out of it.
+    /// </summary>
+    public bool WGClosedSince(NetUserId userId, int mark, out (int Number, AHelpTicketState State)? archiveAfter)
+    {
+        archiveAfter = null;
+        lock (_wgThreadLock)
+        {
+            if (!_wgCloses.TryGetValue(userId, out var closes) || closes.Count == mark)
+                return false;
+
+            if (!_ahelpThreads.ContainsKey(userId) && !_wgPendingThreads.ContainsKey(userId))
+                archiveAfter = (closes.Number, closes.State);
+            return true;
+        }
+    }
+
     /// <summary>
     /// The player's thread: its id, or the creation to wait for. Starts the creation when there is neither, and then
     /// says so with <c>Creating</c>. Messages are sent from the thread pool, so this is locked.
@@ -65,6 +96,9 @@ public sealed partial class DiscordChatLink
         ulong threadId;
         lock (_wgThreadLock)
         {
+            var count = _wgCloses.TryGetValue(userId, out var closes) ? closes.Count : 0;
+            _wgCloses[userId] = (count + 1, number, state);
+
             if (_wgPendingThreads.Remove(userId, out var pending))
             {
                 _wgClosedBeforeCreated[pending] = (number, state);
