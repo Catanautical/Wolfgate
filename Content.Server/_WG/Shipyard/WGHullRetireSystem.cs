@@ -63,7 +63,13 @@ public sealed partial class WGHullRetireSystem : EntitySystem
         public List<EntityUid> Entities = new();
         public int Next;
         public bool Retried;
+
+        /// <summary>Times the copy started over because something aboard was deleted mid-copy.</summary>
+        public int Restarts;
     }
+
+    /// <summary>Most times a copy starts over for entities deleted mid-copy before it is left to the strip and retry.</summary>
+    private const int MaxRestarts = 3;
 
     public override void Initialize()
     {
@@ -196,6 +202,16 @@ public sealed partial class WGHullRetireSystem : EntitySystem
                 if (_timer.Elapsed.TotalMilliseconds >= TickBudgetMs)
                     return;
 
+                // The copy spans ticks; an entity deleted since it began can't be written, and whatever pointed at it
+                // would save as "invalid". Start over from the hull as it is now.
+                if (TerminatingOrDeleted(copy.Entities[copy.Next]) && copy.Restarts < MaxRestarts)
+                {
+                    copy.Restarts++;
+                    copy.Serializer = null;
+                    copy.Next = 0;
+                    return;
+                }
+
                 copy.Serializer.SerializeEntity(copy.Entities[copy.Next]);
                 copy.Next++;
             }
@@ -230,12 +246,12 @@ public sealed partial class WGHullRetireSystem : EntitySystem
 
     private EntitySerializer BeginCopy(RetiringHull hull, HullCopy copy)
     {
-        _shipyard.WGPruneDeadKeys(hull.Grid);
-
-        // The event can add entities to save, such as a grid's chunk entities.
+        // The event can add entities to save, such as a grid's chunk entities, and its handlers can delete some, so
+        // dead keys are pruned after it.
         copy.Roots = new HashSet<EntityUid> { hull.Grid };
         var maps = new HashSet<MapId> { Transform(hull.Grid).MapID };
         RaiseLocalEvent(new BeforeSerializationEvent(copy.Roots, maps, FileCategory.Grid));
+        _shipyard.WGPruneDeadKeys(hull.Grid);
 
         var serializer = new EntitySerializer(_dependencies, CopyOptions());
         var entities = new HashSet<EntityUid>();
