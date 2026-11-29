@@ -575,7 +575,7 @@ public sealed class WGMentorHelpSystem : EntitySystem
         _bwoink.PostAHelpNote(player,
             Loc.GetString("wg-mhelp-ahelp-sent", ("admin", staff.Name)),
             Loc.GetString("wg-mhelp-from-ahelp"));
-        _bwoink.ResolveAHelp(player, staff.Name);
+        _bwoink.ResolveAHelp(staff, player);
         Notice(player, Loc.GetString("wg-mhelp-from-ahelp"));
 
         _adminLog.Add(LogType.WGMentorHelp, LogImpact.Low,
