@@ -1,3 +1,4 @@
+#nullable enable
 using System.Linq;
 using Content.Server._WG.CaseFiles;
 using NUnit.Framework;
