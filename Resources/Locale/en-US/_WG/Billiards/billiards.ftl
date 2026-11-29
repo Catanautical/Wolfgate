@@ -28,6 +28,14 @@ wg-billiards-players-anyone = Anyone can play
 wg-billiards-players-solo = 1 player
 wg-billiards-players-range = 1-{ $max } players
 
+wg-billiards-examine-mode = A game of [color=yellow]{ $mode }[/color] is on the table.
+wg-billiards-examine-turn = It's [color=white]{ $player }[/color]'s shot.
+wg-billiards-examine-score = { $player }: { $score }
+wg-billiards-examine-lives = { $player }: { $score ->
+    [one] 1 life
+   *[other] { $score } lives
+}
+
 wg-billiards-callout-your-turn = Your turn!
 wg-billiards-callout-ball-in-hand = Ball in hand!
 
@@ -59,3 +67,10 @@ wg-billiards-popup-eight-spotted = The 8 goes back on the foot spot.
 wg-billiards-popup-life-lost = { $player } loses a life.
 wg-billiards-popup-out = { $player } is out!
 wg-billiards-popup-rerack = Table cleared!
+wg-billiards-popup-foul-nohit = { $player } hits nothing. Foul, ball in hand.
+wg-billiards-popup-foul-wrongball = { $player } hits the wrong ball first. Foul, ball in hand.
+wg-billiards-popup-jolt = The balls go rolling as the deck lurches!
+wg-billiards-popup-jolt-sunk = The jolt drops { $count } { $count ->
+    [one] ball
+   *[other] balls
+}!

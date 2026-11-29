@@ -7,6 +7,10 @@
   components:
   - type: Flatpack
     entity: WGBilliardsTableKit
+  - type: WGFlatpackFootprint
+    tiles:
+    - -1,0
+    - 1,0
   - type: Sprite
     layers:
     - state: service_music
@@ -20,7 +24,8 @@
   name: billiards table kit
   categories: [ HideSpawnMenu ]
   components:
-  # The table's footprint, which never collides: flatpacks only unpack what has fixtures, and check the tiles are free for it.
+  # The table's footprint, which never collides: flatpacks only unpack what has fixtures, and check its middle tile is
+  # free for it. WGFlatpackFootprint on the flatpack checks the tiles either side.
   - type: Physics
     bodyType: Static
     canCollide: false

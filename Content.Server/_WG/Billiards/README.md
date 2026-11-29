@@ -30,6 +30,22 @@ Differences from the Omu original: Wolfgate IDs and namespaces; the window's pan
 (`BilliardsStyles`) since Wolfgate's StyleNano has no sheetlets; tables without a balls layer still replay shots for
 the window, which always draws the billiards table art; and using a table without a cue opens it to watch.
 
+Additions over the Omu original:
+- **Fouls in Solids & Stripes.** After the break, hitting nothing or hitting another group's ball first (or the 8
+  before your group is down) gives the opponent ball in hand. Sinking the 8 on a foul loses.
+- **Rematches.** The last winner breaks the next rack.
+- **Seating and restarts.** Whoever starts a game takes the first seat. A seated player can't restart a game in
+  progress unless they are the only one playing.
+- **Examining a table** shows the game, whose shot it is, and the scores.
+- **Fine aim.** The mouse wheel turns the aim half a degree at a time.
+- **Ship impacts.** An impact jolts every table on the grid. `ShuttleSystem.Impact.cs` raises `WGGridJoltEvent` with
+  the velocity it throws loose items at, and the balls roll with it. A jolt is nobody's shot: no turn passes and
+  nothing scores. Pocketed balls stay down, a pocketed cue ball comes back in hand, an early 8 is spotted, and a cleared
+  table is racked again.
+- **Bonk.** The table bonks clumsy climbers like other tables, and the RMC pool table now does too.
+- **Flatpack footprint.** `WGFlatpackFootprint` makes the flatpack check all three tiles before unpacking.
+  `SharedFlatpackSystem` itself checks only the tile it lies on, and now respects an earlier refusal.
+
 Construction reach: `ConstructionReachSystem` answers a `WGConstructionReachEvent` raised from a marked hook in
 `ConstructionSystem.Initial.cs`, measuring reach to the nearest tile of a `TilesNotBlocked` footprint, so the
 three-tile table can be built from either end.
@@ -43,6 +59,7 @@ three-tile table can be built from either end.
 
 - [`Content.Server/_WG/Billiards/BilliardsTableSystem.cs`](BilliardsTableSystem.cs)
 - [`Content.Server/_WG/Billiards/ConstructionReachSystem.cs`](ConstructionReachSystem.cs)
+- [`Content.Server/_WG/Billiards/WGGridJoltEvent.cs`](WGGridJoltEvent.cs)
 
 ### Shared
 
@@ -52,6 +69,7 @@ three-tile table can be built from either end.
 - [`Content.Shared/_WG/Billiards/TilesNotBlocked.cs`](../../../Content.Shared/_WG/Billiards/TilesNotBlocked.cs)
 - [`Content.Shared/_WG/Billiards/WGBilliardsTableComponent.cs`](../../../Content.Shared/_WG/Billiards/WGBilliardsTableComponent.cs)
 - [`Content.Shared/_WG/Billiards/WGConstructionReachEvent.cs`](../../../Content.Shared/_WG/Billiards/WGConstructionReachEvent.cs)
+- [`Content.Shared/_WG/Billiards/WGFlatpackFootprintSystem.cs`](../../../Content.Shared/_WG/Billiards/WGFlatpackFootprintSystem.cs)
 
 ### Client
 
@@ -94,8 +112,10 @@ three-tile table can be built from either end.
 ## Non-modular edits
 
 - [`Content.Server/Construction/ConstructionSystem.Initial.cs`](../../Construction/ConstructionSystem.Initial.cs): a multi-tile footprint is in reach from its nearest tile
+- [`Content.Server/Shuttles/Systems/ShuttleSystem.Impact.cs`](../../Shuttles/Systems/ShuttleSystem.Impact.cs): anchored furniture with loose parts feels the jolt that throws loose items
+- [`Content.Shared/Construction/SharedFlatpackSystem.cs`](../../../Content.Shared/Construction/SharedFlatpackSystem.cs): a multi-tile footprint check may have refused the unpack
 - [`Resources/migration.yml`](../../../Resources/migration.yml): the Pool module gave way to Billiards
 - [`Resources/Prototypes/_Nuclear14/Entities/Structures/Furniture/table.yml`](../../../Resources/Prototypes/_Nuclear14/Entities/Structures/Furniture/table.yml): playable billiards
-- [`Resources/Prototypes/_RMC14/Entities/Structures/Furniture/Tables/tables_64x64.yml`](../../../Resources/Prototypes/_RMC14/Entities/Structures/Furniture/Tables/tables_64x64.yml): playable billiards
+- [`Resources/Prototypes/_RMC14/Entities/Structures/Furniture/Tables/tables_64x64.yml`](../../../Resources/Prototypes/_RMC14/Entities/Structures/Furniture/Tables/tables_64x64.yml): playable billiards, and a clumsy vault bonks like other tables
 
 <!-- WOLFGATE-GENERATED END -->

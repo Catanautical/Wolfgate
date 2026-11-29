@@ -11,6 +11,50 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
     private const int Solids = 0b0000_0000_1111_1110;
     private const int Stripes = 0b1111_1110_0000_0000;
 
+    /// <summary>Table units per second of ball speed for each metre per second the grid is jolted.</summary>
+    private const float JoltScale = 0.6f;
+
+    /// <summary>Jolts that would roll the balls slower than this leave them where they are.</summary>
+    private const float MinJoltSpeed = 0.15f;
+
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    /// <summary>Each rolling table's shot, already run to its end when it was taken, by shot number.</summary>
+    private readonly Dictionary<EntityUid, (int Shot, BilliardsSimulation Simulation)> _finished = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<WGGridJoltEvent>(OnGridJolt);
+        SubscribeLocalEvent<WGBilliardsTableComponent, ComponentShutdown>(OnShutdown);
+    }
+
+    /// <summary>Rolls every ball on the given table as if the floor under it lurched with this world velocity.</summary>
+    public bool TryJolt(Entity<WGBilliardsTableComponent> ent, Vector2 worldVelocity)
+    {
+        var table = ent.Comp;
+        var speed = MathF.Min(worldVelocity.Length() * JoltScale, BilliardsSimulation.MaxSpeed);
+        if (!float.IsFinite(speed) || speed < MinJoltSpeed || table.Balls.Count != BilliardsSimulation.BallCount)
+            return false;
+
+        if (table.ShotEnd != null)
+            ResolveShot(ent);
+
+        var local = (-_transform.GetWorldRotation(ent)).RotateVec(worldVelocity);
+        table.ShotVelocity = Vector2.Zero;
+        table.Jolt = Vector2.Normalize(local) * speed;
+        table.Shots++;
+        table.Aimer = null;
+        table.AimPower = 0f;
+        table.ShotStart = Timing.CurTime;
+        table.ShotEnd = Timing.CurTime + TimeSpan.FromSeconds(ShotSeconds(ent));
+        Dirty(ent);
+
+        Popup.PopupEntity(Loc.GetString("wg-billiards-popup-jolt"), ent);
+        return true;
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -23,11 +67,82 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
         }
     }
 
-    protected override float ShotSeconds(WGBilliardsTableComponent table)
+    /// <summary>Runs the shot to its end now and keeps the result for <see cref="ResolveShot"/>.</summary>
+    protected override float ShotSeconds(Entity<WGBilliardsTableComponent> ent)
     {
-        var simulation = new BilliardsSimulation(table.Balls, table.ShotVelocity);
+        var table = ent.Comp;
+        var simulation = new BilliardsSimulation(table.Balls, table.ShotVelocity, table.Jolt);
         simulation.Finish();
+        _finished[ent] = (table.Shots, simulation);
         return simulation.Elapsed;
+    }
+
+    private void OnShutdown(Entity<WGBilliardsTableComponent> ent, ref ComponentShutdown args)
+    {
+        _finished.Remove(ent);
+    }
+
+    /// <summary>The finished run of the table's current shot, from when it was taken or, after a reload, anew.</summary>
+    private BilliardsSimulation FinishedShot(Entity<WGBilliardsTableComponent> ent)
+    {
+        var table = ent.Comp;
+        if (_finished.Remove(ent, out var cached) && cached.Shot == table.Shots)
+            return cached.Simulation;
+
+        var simulation = new BilliardsSimulation(table.Balls, table.ShotVelocity, table.Jolt);
+        simulation.Finish();
+        return simulation;
+    }
+
+    private void OnGridJolt(ref WGGridJoltEvent args)
+    {
+        var query = EntityQueryEnumerator<WGBilliardsTableComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var table, out var xform))
+        {
+            if (xform.GridUid != args.Grid || !xform.Anchored)
+                continue;
+
+            // Only the piece holding a multi-piece table's game has balls anyone sees.
+            if (table.MultiTile && GetRoot((uid, table)) != uid)
+                continue;
+
+            TryJolt((uid, table), args.Velocity);
+        }
+    }
+
+    /// <summary>
+    /// Settles balls a jolt moved. It is nobody's shot: no turn passes and nothing scores, but pocketed balls stay
+    /// down, a pocketed cue ball comes back in hand, an early 8 is spotted and a cleared table is racked again.
+    /// </summary>
+    private void SettleJolt(Entity<WGBilliardsTableComponent> ent, List<int> sunk)
+    {
+        var table = ent.Comp;
+        if (sunk.Count > 0)
+            Popup.PopupEntity(Loc.GetString("wg-billiards-popup-jolt-sunk", ("count", sunk.Count)), ent);
+
+        if (table.Finished || table.Mode is BilliardsMode.Unselected or BilliardsMode.Freeplay)
+            return;
+
+        if (table.Mode == BilliardsMode.SolidsStripes)
+        {
+            if (sunk.Contains(EightBall))
+            {
+                var spot = BilliardsSimulation.FreeSpot(table.Balls, BilliardsSimulation.FootSpot);
+                table.Balls[EightBall] = new BilliardsBall(spot, false);
+                Popup.PopupEntity(Loc.GetString("wg-billiards-popup-eight-spotted"), ent);
+            }
+
+            CountGroups(table);
+            return;
+        }
+
+        if (ObjectBallsLeft(table) > 0)
+            return;
+
+        table.Balls = BilliardsSimulation.Rack();
+        table.AwaitingBreak = true;
+        table.BallInHand = false;
+        Popup.PopupEntity(Loc.GetString("wg-billiards-popup-rerack"), ent);
     }
 
     private static int PocketedMask(WGBilliardsTableComponent table)
@@ -84,8 +199,7 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
     private void ResolveShot(Entity<WGBilliardsTableComponent> ent)
     {
         var table = ent.Comp;
-        var simulation = new BilliardsSimulation(table.Balls, table.ShotVelocity);
-        simulation.Finish();
+        var simulation = FinishedShot(ent);
 
         var sunk = simulation.PocketOrder.Where(ball => ball != BilliardsSimulation.CueBall).ToList();
 
@@ -95,8 +209,6 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
         }
 
         var scratched = simulation.Pocketed[BilliardsSimulation.CueBall];
-        var breaking = table.AwaitingBreak;
-        table.AwaitingBreak = false;
         if (scratched)
         {
             var spot = BilliardsSimulation.FreeSpot(table.Balls, BilliardsSimulation.HeadSpot);
@@ -106,6 +218,17 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
 
         table.ShotStart = null;
         table.ShotEnd = null;
+
+        if (table.Jolt != Vector2.Zero)
+        {
+            table.Jolt = Vector2.Zero;
+            SettleJolt(ent, sunk);
+            Dirty(ent);
+            return;
+        }
+
+        var breaking = table.AwaitingBreak;
+        table.AwaitingBreak = false;
         table.LastActivity = Timing.CurTime;
 
         if (table.Mode == BilliardsMode.Freeplay || table.Turn >= table.Players.Count)
@@ -128,7 +251,7 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
                     ScoreCasual(ent, sunk.Count);
                     break;
                 case BilliardsMode.SolidsStripes:
-                    ScoreSolidsStripes(ent, sunk, scratched, breaking);
+                    ScoreSolidsStripes(ent, sunk, scratched, breaking, simulation.FirstHit);
                     break;
                 case BilliardsMode.Killer:
                     ScoreKiller(ent, sunk.Count, scratched, breaking);
@@ -157,7 +280,30 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
         AdvanceTurn(table);
     }
 
-    private void ScoreSolidsStripes(Entity<WGBilliardsTableComponent> ent, List<int> sunk, bool scratched, bool breaking)
+    /// <summary>
+    /// Whether the shot fouled by its first contact: hitting nothing, or, after the break, hitting first a ball that
+    /// isn't the shooter's (the 8 once their group is down, any but the 8 on an open table).
+    /// </summary>
+    private static bool FirstHitFoul(int group, int pocketedBefore, int firstHit, bool breaking)
+    {
+        if (firstHit < 0)
+            return true;
+
+        if (breaking)
+            return false;
+
+        if (group == 0)
+            return firstHit == EightBall;
+
+        var onEight = (group & ~pocketedBefore) == 0;
+        return onEight ? firstHit != EightBall : (group & (1 << firstHit)) == 0;
+    }
+
+    private void ScoreSolidsStripes(Entity<WGBilliardsTableComponent> ent,
+        List<int> sunk,
+        bool scratched,
+        bool breaking,
+        int firstHit)
     {
         var table = ent.Comp;
         if (breaking && sunk.Remove(EightBall))
@@ -170,11 +316,12 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
         var sunkMask = sunk.Aggregate(0, (mask, ball) => mask | (1 << ball));
         var shooter = table.Turn;
         var opponent = table.Players.Count == 2 ? 1 - shooter : -1;
+        var group = GroupMask(table, shooter);
+        var pocketedBefore = PocketedMask(table) & ~sunkMask;
+        var foul = !scratched && FirstHitFoul(group, pocketedBefore, firstHit, breaking);
 
         if (sunk.Contains(EightBall))
         {
-            var group = GroupMask(table, shooter);
-            var pocketedBefore = PocketedMask(table) & ~sunkMask;
             var cleared = group != 0 && (group & ~pocketedBefore) == 0;
             if (!cleared)
             {
@@ -183,7 +330,17 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
             }
 
             CountGroups(table);
-            Finish(ent, cleared && !scratched ? shooter : opponent);
+            Finish(ent, cleared && !scratched && !foul ? shooter : opponent);
+            return;
+        }
+
+        if (foul)
+        {
+            var key = firstHit < 0 ? "wg-billiards-popup-foul-nohit" : "wg-billiards-popup-foul-wrongball";
+            Popup.PopupEntity(Loc.GetString(key, ("player", table.Players[shooter].Name)), ent);
+            CountGroups(table);
+            AdvanceTurn(table);
+            table.BallInHand = true;
             return;
         }
 

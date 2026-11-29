@@ -21,6 +21,7 @@ public sealed class BilliardsTableControl : Control
     private const float TubeX = 2.40625f;
     private const float TubeTop = 1f - BilliardsSimulation.BallRadius;
     private const float FallAcceleration = 5f;
+    private const float FineAimDegrees = 0.5f;
 
     private static readonly ProtoId<ShaderPrototype> Shader = "WGBilliardsBalls";
     private static readonly SpriteSpecifier TableSprite =
@@ -43,6 +44,8 @@ public sealed class BilliardsTableControl : Control
     private readonly float[] _returnSpeed = new float[BilliardsSimulation.BallCount];
 
     private Vector2 _direction = Vector2.UnitX;
+    private Vector2 _pointed = Vector2.UnitX;
+    private Angle _fineAim;
     private float _power;
     private Vector2? _pullStart;
     private bool _canAim;
@@ -87,9 +90,12 @@ public sealed class BilliardsTableControl : Control
         _ballInHand = ballInHand;
     }
 
-    protected override void ExitedTree()
+    protected override void Dispose(bool disposing)
     {
-        base.ExitedTree();
+        base.Dispose(disposing);
+
+        if (!disposing)
+            return;
 
         _stage.Dispose();
         _shader.Dispose();
@@ -230,11 +236,27 @@ public sealed class BilliardsTableControl : Control
             if (offset.LengthSquared() < 0.0001f)
                 return;
 
-            _direction = Vector2.Normalize(offset);
+            _pointed = Vector2.Normalize(offset);
+            _direction = _fineAim.RotateVec(_pointed);
         }
 
         _aiming = true;
         OnAim?.Invoke(_direction, _power);
+    }
+
+    /// <summary>The wheel turns the aim a fraction of a degree at a time, for thin cuts.</summary>
+    protected override void MouseWheel(GUIMouseWheelEventArgs args)
+    {
+        base.MouseWheel(args);
+
+        if (!_canAim || _placing || _pullStart != null || args.Delta.Y == 0f)
+            return;
+
+        _fineAim += Angle.FromDegrees(FineAimDegrees * MathF.Sign(args.Delta.Y));
+        _direction = _fineAim.RotateVec(_pointed);
+        _aiming = true;
+        OnAim?.Invoke(_direction, _power);
+        args.Handle();
     }
 
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
@@ -246,9 +268,12 @@ public sealed class BilliardsTableControl : Control
 
         if (args.Function == EngineKeyFunctions.UIClick && _placing)
         {
-            _placing = false;
+            // A click before the mouse has found a free spot keeps the ball in hand.
             if (_placeAt is { } spot)
+            {
+                _placing = false;
                 OnPlace?.Invoke(spot);
+            }
         }
         else if (args.Function == EngineKeyFunctions.UIClick)
         {
@@ -261,6 +286,7 @@ public sealed class BilliardsTableControl : Control
             else if (_power >= SharedBilliardsTableSystem.MinShotPower)
             {
                 OnShoot?.Invoke(_direction, _power);
+                _fineAim = Angle.Zero;
                 CancelPull();
             }
         }

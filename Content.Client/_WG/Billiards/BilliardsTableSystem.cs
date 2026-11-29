@@ -62,34 +62,47 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
         {
             if (!_displays.TryGetValue(uid, out var display))
             {
-                display = new Display(_prototype.Index(Shader).InstanceUnique(), table.Shots);
-                display.Shader.SetParameter("extent", SpriteExtent);
-                display.Shader.SetParameter("flipped", 0f);
-                display.Shader.SetParameter("stage", 0f);
-                display.Shader.SetParameter("background", 0f);
-                display.Shader.SetParameter("guideNormal", Vector2.Zero);
+                display = new Display(table.Shots);
                 _displays.Add(uid, display);
 
-                // Tables without a balls layer still replay shots for the window.
+                // Tables without a balls layer still replay shots for the window, but need no shader of their own.
                 if (_sprite.LayerMapTryGet((uid, sprite), WGBilliardsTableLayers.Balls, out var layer, false))
                 {
-                    display.Layered = true;
-                    sprite.LayerSetShader(layer, display.Shader);
+                    var shader = _prototype.Index(Shader).InstanceUnique();
+                    shader.SetParameter("extent", SpriteExtent);
+                    shader.SetParameter("flipped", 0f);
+                    shader.SetParameter("stage", 0f);
+                    shader.SetParameter("background", 0f);
+                    shader.SetParameter("guideNormal", Vector2.Zero);
+                    display.Shader = shader;
+                    sprite.LayerSetShader(layer, shader);
                     _sprite.LayerSetScale((uid, sprite), layer, BallLayerScale);
                 }
             }
 
             Animate((uid, table), display, frameTime);
 
-            if (!display.Layered)
+            if (display.Shader is not { } layerShader)
                 continue;
 
+            // Only push uniforms while something on the table changes: balls rolling, a cue drawn, the view turned.
+            var aiming = IsAiming((uid, table));
             var facing = (_transform.GetWorldRotation(uid) + _eye.CurrentEye.Rotation).GetCardinalDir();
-            var feltShift = (-facing.ToAngle()).RotateVec(new Vector2(0f, Apron / 2f));
-            display.Shader.SetParameter("origin", new Vector2(-SpriteMargin) - feltShift);
+            if (!display.Changed && display.Simulation == null && !aiming && !display.WasAiming
+                && facing == display.Facing)
+            {
+                continue;
+            }
 
-            var pull = IsAiming((uid, table)) ? table.AimPower : -1f;
-            ApplyShader(display, display.Shader, display.Balls, table.AimDirection, pull, 0f);
+            display.Changed = false;
+            display.WasAiming = aiming;
+            display.Facing = facing;
+
+            var feltShift = (-facing.ToAngle()).RotateVec(new Vector2(0f, Apron / 2f));
+            layerShader.SetParameter("origin", new Vector2(-SpriteMargin) - feltShift);
+
+            var pull = aiming ? table.AimPower : -1f;
+            ApplyShader(display, layerShader, display.Balls, table.AimDirection, pull, 0f);
         }
     }
 
@@ -153,11 +166,14 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
     {
         _rolling.Remove(ent);
         if (_displays.Remove(ent, out var display))
-            display.Shader.Dispose();
+            display.Shader?.Dispose();
     }
 
     private void OnState(Entity<WGBilliardsTableComponent> ent, ref AfterAutoHandleStateEvent args)
     {
+        if (_displays.TryGetValue(ent, out var display))
+            display.Changed = true;
+
         var settled = false;
         if (ent.Comp.ShotEnd != null)
             _rolling.Add(ent);
@@ -223,7 +239,7 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
         if (display.Simulation is not { } simulation || display.Shots != table.Shots)
         {
             var seenFromStart = display.Shots != table.Shots;
-            simulation = new BilliardsSimulation(table.Balls, table.ShotVelocity);
+            simulation = new BilliardsSimulation(table.Balls, table.ShotVelocity, table.Jolt);
             display.Simulation = simulation;
             display.Shots = table.Shots;
             display.Contacts = 0;
@@ -261,24 +277,25 @@ public sealed class BilliardsTableSystem : SharedBilliardsTableSystem
         _audio.PlayEntity(table.ContactSound, Filter.Local(), ent, false, ContactAudio);
     }
 
-    /// <summary>One table's replayed balls and their spin, and the shader that draws them on its sprite.</summary>
+    /// <summary>One table's replayed balls and their spin, and the shader that draws them on its sprite, if it has one.</summary>
     private sealed class Display
     {
-        public readonly ShaderInstance Shader;
         public readonly Vector2[] Balls = new Vector2[BilliardsSimulation.BallCount];
         public readonly Quaternion[] Spins = new Quaternion[BilliardsSimulation.BallCount];
         public readonly Vector2[] SpinAxis = new Vector2[BilliardsSimulation.BallCount];
         public readonly Vector2[] SpinTurn = new Vector2[BilliardsSimulation.BallCount];
+        public ShaderInstance? Shader;
         public BilliardsSimulation? Simulation;
-        public bool Layered;
+        public bool Changed = true;
+        public bool WasAiming;
+        public Direction Facing = Direction.Invalid;
         public int Shots;
         public int Contacts;
         public float Elapsed;
         public float NextContactSound;
 
-        public Display(ShaderInstance shader, int shots)
+        public Display(int shots)
         {
-            Shader = shader;
             Shots = shots;
             Array.Fill(Spins, Quaternion.Identity);
             Array.Fill(SpinTurn, Vector2.UnitY);

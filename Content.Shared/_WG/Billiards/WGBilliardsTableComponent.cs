@@ -57,6 +57,10 @@ public sealed partial class WGBilliardsTableComponent : Component
     [DataField, AutoNetworkedField]
     public Vector2 ShotVelocity;
 
+    /// <summary>Velocity given to every ball by a jolt of the grid, in table space. Zero for a normal shot.</summary>
+    [DataField, AutoNetworkedField]
+    public Vector2 Jolt;
+
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField, AutoNetworkedField]
     public TimeSpan? ShotStart;
 

@@ -25,7 +25,16 @@
         - TableMask
         layer:
         - TableLayer
+        - BulletImpassable
+  # Like any table: vaulting it clumsily bonks your head, and walking on the felt is soft underfoot.
   - type: Climbable
+  - type: Bonkable
+    bonkDamage:
+      types:
+        Blunt: 4
+  - type: FootstepModifier
+    footstepSoundCollection:
+      collection: FootstepCarpet
   - type: Damageable
     damageContainer: StructuralInorganic
     damageModifierSet: Wood

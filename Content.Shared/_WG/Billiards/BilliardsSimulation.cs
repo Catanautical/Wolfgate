@@ -50,19 +50,31 @@ public sealed class BilliardsSimulation
     private int _steps;
     private bool _moving;
 
-    public BilliardsSimulation(IReadOnlyList<BilliardsBall> balls, Vector2 cueVelocity)
+    /// <param name="jolt">Velocity given to every ball on the table, as when the ship it stands on is hit.</param>
+    public BilliardsSimulation(IReadOnlyList<BilliardsBall> balls, Vector2 cueVelocity, Vector2 jolt = default)
     {
         for (var ball = 0; ball < BallCount; ball++)
         {
             Positions[ball] = balls[ball].Position;
             Pocketed[ball] = balls[ball].Pocketed;
+            if (Pocketed[ball])
+                continue;
+
+            _velocities[ball] = jolt;
+            _moving |= jolt != Vector2.Zero;
         }
 
-        _velocities[CueBall] = cueVelocity;
-        _moving = cueVelocity != Vector2.Zero && !Pocketed[CueBall];
+        if (Pocketed[CueBall])
+            return;
+
+        _velocities[CueBall] += cueVelocity;
+        _moving |= _velocities[CueBall] != Vector2.Zero;
     }
 
     public int Contacts { get; private set; }
+
+    /// <summary>The first ball the cue ball touched, or -1 if it touched none.</summary>
+    public int FirstHit { get; private set; } = -1;
 
     public float Elapsed => _steps * StepSeconds;
 
@@ -240,6 +252,9 @@ public sealed class BilliardsSimulation
         var delta = Positions[second] - Positions[first];
         if (delta.LengthSquared() >= Reach * Reach)
             return;
+
+        if (first == CueBall && FirstHit < 0)
+            FirstHit = second;
 
         var approach = _velocities[second] - _velocities[first];
         var rewind = ImpactRewind(delta, approach);

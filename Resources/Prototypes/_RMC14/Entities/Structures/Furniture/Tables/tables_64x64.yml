@@ -90,14 +90,17 @@
   - type: Icon
     sprite: _RMC14/Structures/Furniture/Tables/tables_64x64.rsi
     state: table_pool2
-  # WOLFGATE(Billiards): playable billiards
+  # WOLFGATE(Billiards): playable billiards, and a clumsy vault bonks like other tables
   - type: WGBilliardsTable
-    range: 2.5
   - type: UserInterface
     interfaces:
       enum.WGBilliardsUiKey.Key:
         type: BilliardsBoundUserInterface
         interactionRange: 2.5
+  - type: Bonkable
+    bonkDamage:
+      types:
+        Blunt: 4
 
 - type: entity
   parent: BaseStructure

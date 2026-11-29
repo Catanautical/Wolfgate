@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Shared.Examine;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
@@ -32,8 +33,12 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
     private const float MinAimLength = 0.001f;
     private const int MaxPieces = 12;
 
+    /// <summary>Aiming only refreshes the idle timer this often, so it doesn't dirty the table every tick.</summary>
+    private static readonly TimeSpan ActivityResolution = TimeSpan.FromSeconds(1);
+
     private static readonly Vector2i[] Neighbours = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
 
+    /// <summary>Scratch list for main-thread piece lookups. The range check runs in parallel and uses its own.</summary>
     private readonly List<(EntityUid Uid, Vector2i Tile)> _pieces = new();
 
     public override void Initialize()
@@ -44,6 +49,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         SubscribeLocalEvent<WGBilliardsTableComponent, ActivateInWorldEvent>(OnActivate);
         SubscribeLocalEvent<WGBilliardsTableComponent, InteractUsingEvent>(OnInteractUsing);
         SubscribeLocalEvent<WGBilliardsTableComponent, BoundUserInterfaceCheckRangeEvent>(OnRangeCheck);
+        SubscribeLocalEvent<WGBilliardsTableComponent, ExaminedEvent>(OnExamined);
 
         Subs.BuiEvents<WGBilliardsTableComponent>(WGBilliardsUiKey.Key, subs =>
         {
@@ -75,10 +81,25 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         };
     }
 
+    public static string ModeName(BilliardsMode mode)
+    {
+        return mode switch
+        {
+            BilliardsMode.Casual => "wg-billiards-mode-casual",
+            BilliardsMode.SolidsStripes => "wg-billiards-mode-solids-stripes",
+            BilliardsMode.Killer => "wg-billiards-mode-killer",
+            BilliardsMode.FewestShots => "wg-billiards-mode-fewest-shots",
+            _ => "wg-billiards-mode-freeplay",
+        };
+    }
+
     /// <summary>The piece that holds the game: the lowest, then leftmost, of the table's pieces.</summary>
     public EntityUid GetRoot(Entity<WGBilliardsTableComponent> ent)
     {
-        CollectPieces(ent);
+        if (!ent.Comp.MultiTile)
+            return ent;
+
+        CollectPieces(ent, _pieces);
         var root = _pieces[0];
         foreach (var piece in _pieces)
         {
@@ -135,12 +156,21 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         return ent.Comp.Aimer is { } aimer && CanShoot(ent, aimer);
     }
 
+    /// <summary>
+    /// A new game can't be forced on a game in progress: only on an empty, finished or idle table, in free play, or by
+    /// the only seated player.
+    /// </summary>
     public bool CanStartGame(Entity<WGBilliardsTableComponent> ent, EntityUid user)
     {
         var table = ent.Comp;
-        return table.ShotEnd == null
-               && HoldsCue(user)
-               && (table.Players.Count == 0 || IsPlaying(table, user) || IsIdle(table));
+        if (table.ShotEnd != null || !HoldsCue(user))
+            return false;
+
+        return table.Players.Count == 0
+               || table.Finished
+               || IsIdle(table)
+               || table.Mode is BilliardsMode.Unselected or BilliardsMode.Freeplay
+               || table.Players.Count == 1 && IsPlaying(table, user);
     }
 
     public bool IsIdle(WGBilliardsTableComponent table)
@@ -170,7 +200,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         if (!TryGetEntity(table.Players[table.Turn].Entity, out var current))
             return true;
 
-        return !_transform.InRange(ent.Owner, current.Value, table.AbsentRange)
+        return !NearTable(ent, current.Value, table.AbsentRange)
                || _mobState.IsIncapacitated(current.Value)
                || (TryComp<SSDIndicatorComponent>(current.Value, out var ssd) && ssd.IsSSD);
     }
@@ -207,7 +237,8 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
     {
     }
 
-    protected virtual float ShotSeconds(WGBilliardsTableComponent table)
+    /// <summary>How long the shot just set up on the table rolls.</summary>
+    protected virtual float ShotSeconds(Entity<WGBilliardsTableComponent> ent)
     {
         return BilliardsSimulation.MaxSeconds;
     }
@@ -236,38 +267,62 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         return PlayerIndex(table, user) >= 0;
     }
 
-    /// <summary>Fills the piece list with this piece and every table piece joined to it.</summary>
-    private void CollectPieces(Entity<WGBilliardsTableComponent> ent)
+    /// <summary>Whether this piece is the one holding the table's game. Messages to other pieces are ignored.</summary>
+    private bool IsRoot(Entity<WGBilliardsTableComponent> ent)
     {
-        _pieces.Clear();
+        return GetRoot(ent) == ent.Owner;
+    }
+
+    /// <summary>Whether the target stands within range of any piece of the table.</summary>
+    private bool NearTable(Entity<WGBilliardsTableComponent> ent, EntityUid target, float range)
+    {
+        if (!ent.Comp.MultiTile)
+            return _transform.InRange(ent.Owner, target, range);
+
+        var pieces = new List<(EntityUid Uid, Vector2i Tile)>();
+        CollectPieces(ent, pieces);
+        var at = _transform.GetMapCoordinates(target);
+        foreach (var piece in pieces)
+        {
+            if (_transform.GetMapCoordinates(piece.Uid).InRange(at, range))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Fills the list with this piece and every table piece joined to it.</summary>
+    private void CollectPieces(Entity<WGBilliardsTableComponent> ent, List<(EntityUid Uid, Vector2i Tile)> pieces)
+    {
+        pieces.Clear();
         var xform = Transform(ent);
         if (!ent.Comp.MultiTile || !xform.Anchored || !TryComp(xform.GridUid, out MapGridComponent? grid))
         {
-            _pieces.Add((ent, Vector2i.Zero));
+            pieces.Add((ent, Vector2i.Zero));
             return;
         }
 
         var gridUid = xform.GridUid.Value;
-        _pieces.Add((ent, _map.TileIndicesFor(gridUid, grid, xform.Coordinates)));
-        for (var i = 0; i < _pieces.Count && _pieces.Count < MaxPieces; i++)
+        pieces.Add((ent, _map.TileIndicesFor(gridUid, grid, xform.Coordinates)));
+        for (var i = 0; i < pieces.Count && pieces.Count < MaxPieces; i++)
         {
             foreach (var offset in Neighbours)
             {
-                var tile = _pieces[i].Tile + offset;
+                var tile = pieces[i].Tile + offset;
                 foreach (var other in _map.GetAnchoredEntities(gridUid, grid, tile))
                 {
-                    if (!TryComp(other, out WGBilliardsTableComponent? table) || !table.MultiTile || Known(other))
+                    if (!TryComp(other, out WGBilliardsTableComponent? table) || !table.MultiTile || Known(pieces, other))
                         continue;
 
-                    _pieces.Add((other, tile));
+                    pieces.Add((other, tile));
                 }
             }
         }
     }
 
-    private bool Known(EntityUid uid)
+    private static bool Known(List<(EntityUid Uid, Vector2i Tile)> pieces, EntityUid uid)
     {
-        foreach (var piece in _pieces)
+        foreach (var piece in pieces)
         {
             if (piece.Uid == uid)
                 return true;
@@ -278,12 +333,20 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void Open(Entity<WGBilliardsTableComponent> ent, EntityUid user)
     {
-        UserInterface.TryOpenUi(GetRoot(ent), WGBilliardsUiKey.Key, user, predicted: true);
+        var root = GetRoot(ent);
+        if (TryComp(root, out WGBilliardsTableComponent? table) && table.Balls.Count != BilliardsSimulation.BallCount)
+        {
+            table.Balls = BilliardsSimulation.Rack();
+            Dirty(root, table);
+        }
+
+        UserInterface.TryOpenUi(root, WGBilliardsUiKey.Key, user, predicted: true);
     }
 
+    /// <summary>Racks a one-piece table. Pieces of a larger table rack when the game's piece is first opened.</summary>
     private void OnMapInit(Entity<WGBilliardsTableComponent> ent, ref MapInitEvent args)
     {
-        if (ent.Comp.Balls.Count == BilliardsSimulation.BallCount)
+        if (ent.Comp.MultiTile || ent.Comp.Balls.Count == BilliardsSimulation.BallCount)
             return;
 
         ent.Comp.Balls = BilliardsSimulation.Rack();
@@ -310,22 +373,41 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     /// <summary>
     /// On a multi-piece table the interface's own range is measured from the root piece and set wide enough to span
-    /// the table; this narrows it to players standing at one of the pieces.
+    /// the table; this narrows it to players standing at one of the pieces. Runs on worker threads.
     /// </summary>
     private void OnRangeCheck(Entity<WGBilliardsTableComponent> ent, ref BoundUserInterfaceCheckRangeEvent args)
     {
         if (!ent.Comp.MultiTile || args.Result == BoundUserInterfaceRangeResult.Fail)
             return;
 
-        var actor = _transform.GetMapCoordinates(args.Actor);
-        CollectPieces(ent);
-        foreach (var piece in _pieces)
+        if (!NearTable(ent, args.Actor, ent.Comp.Range))
+            args.Result = BoundUserInterfaceRangeResult.Fail;
+    }
+
+    /// <summary>Shows the game in progress, so onlookers needn't open the window.</summary>
+    private void OnExamined(Entity<WGBilliardsTableComponent> ent, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange || !TryComp(GetRoot(ent), out WGBilliardsTableComponent? table)
+            || table.Mode == BilliardsMode.Unselected)
         {
-            if (_transform.GetMapCoordinates(piece.Uid).InRange(actor, ent.Comp.Range))
-                return;
+            return;
         }
 
-        args.Result = BoundUserInterfaceRangeResult.Fail;
+        using (args.PushGroup(nameof(WGBilliardsTableComponent)))
+        {
+            args.PushMarkup(Loc.GetString("wg-billiards-examine-mode", ("mode", Loc.GetString(ModeName(table.Mode)))));
+
+            if (table.Finished)
+                args.PushMarkup(FinishMessage(table));
+            else if (table.Turn < table.Players.Count)
+                args.PushMarkup(Loc.GetString("wg-billiards-examine-turn", ("player", table.Players[table.Turn].Name)));
+
+            var key = table.Mode == BilliardsMode.Killer ? "wg-billiards-examine-lives" : "wg-billiards-examine-score";
+            foreach (var player in table.Players)
+            {
+                args.PushMarkup(Loc.GetString(key, ("player", player.Name), ("score", player.Score)));
+            }
+        }
     }
 
     private void OnUiClosed(Entity<WGBilliardsTableComponent> ent, ref BoundUIClosedEvent args)
@@ -339,27 +421,35 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void OnAim(Entity<WGBilliardsTableComponent> ent, ref BilliardsAimMessage args)
     {
-        if (!CanShoot(ent, args.Actor) || !TryReadAim(args.Direction, args.Power, out var direction, out var power))
+        if (!IsRoot(ent)
+            || !CanShoot(ent, args.Actor)
+            || !TryReadAim(args.Direction, args.Power, out var direction, out var power))
+        {
             return;
+        }
 
         ent.Comp.Aimer = args.Actor;
         ent.Comp.AimDirection = direction;
         ent.Comp.AimPower = power;
-        ent.Comp.LastActivity = Timing.CurTime;
         DirtyFields(ent.Owner,
             ent.Comp,
             null,
             nameof(WGBilliardsTableComponent.Aimer),
             nameof(WGBilliardsTableComponent.AimDirection),
-            nameof(WGBilliardsTableComponent.AimPower),
-            nameof(WGBilliardsTableComponent.LastActivity));
-        UpdateUi(ent);
+            nameof(WGBilliardsTableComponent.AimPower));
+
+        if (Timing.CurTime - ent.Comp.LastActivity < ActivityResolution)
+            return;
+
+        ent.Comp.LastActivity = Timing.CurTime;
+        DirtyField(ent.Owner, ent.Comp, nameof(WGBilliardsTableComponent.LastActivity));
     }
 
     private void OnPlaceCue(Entity<WGBilliardsTableComponent> ent, ref BilliardsPlaceCueMessage args)
     {
         var table = ent.Comp;
         if (!table.BallInHand
+            || !IsRoot(ent)
             || !CanShoot(ent, args.Actor)
             || !float.IsFinite(args.Position.X)
             || !float.IsFinite(args.Position.Y)
@@ -380,7 +470,8 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void OnShoot(Entity<WGBilliardsTableComponent> ent, ref BilliardsShootMessage args)
     {
-        if (!CanShoot(ent, args.Actor)
+        if (!IsRoot(ent)
+            || !CanShoot(ent, args.Actor)
             || !TryReadAim(args.Direction, args.Power, out var direction, out var power)
             || power < MinShotPower)
         {
@@ -389,13 +480,14 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
         var table = ent.Comp;
         table.ShotVelocity = direction * (power * BilliardsSimulation.MaxSpeed);
+        table.Jolt = Vector2.Zero;
         table.Shots++;
         table.Aimer = null;
         table.AimPower = 0f;
         table.BallInHand = false;
         table.ShotStart = Timing.CurTime;
         table.LastActivity = Timing.CurTime;
-        table.ShotEnd = Timing.CurTime + TimeSpan.FromSeconds(ShotSeconds(table));
+        table.ShotEnd = Timing.CurTime + TimeSpan.FromSeconds(ShotSeconds(ent));
         Dirty(ent);
 
         _audio.PlayPredicted(table.StrikeSound, ent, args.Actor);
@@ -404,14 +496,33 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void OnNewGame(Entity<WGBilliardsTableComponent> ent, ref BilliardsNewGameMessage args)
     {
-        if (!CanStartGame(ent, args.Actor) || !Enum.IsDefined(args.Mode) || args.Mode == BilliardsMode.Unselected)
+        if (!IsRoot(ent)
+            || !CanStartGame(ent, args.Actor)
+            || !Enum.IsDefined(args.Mode)
+            || args.Mode == BilliardsMode.Unselected)
+        {
             return;
+        }
 
         var table = ent.Comp;
         var limit = PlayerLimit(args.Mode);
         var starter = PlayerIndex(table, args.Actor);
+
+        // The last winner breaks the next rack if they're still at the table.
+        NetEntity? winner = table.Finished && table.Winner >= 0 && table.Winner < table.Players.Count
+            ? table.Players[table.Winner].Entity
+            : null;
+
         if (starter < 0)
+        {
+            // Someone new starting the table takes the first seat.
             table.Players.Clear();
+            if (limit > 0)
+            {
+                var name = Identity.Name(args.Actor, EntityManager);
+                table.Players.Add(new BilliardsPlayer(GetNetEntity(args.Actor), name, 0));
+            }
+        }
         else if (limit > 0 && starter >= limit)
         {
             var player = table.Players[starter];
@@ -428,7 +539,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         }
 
         table.Mode = args.Mode;
-        table.Turn = 0;
+        table.Turn = winner is { } previous ? Math.Max(0, table.Players.FindIndex(p => p.Entity == previous)) : 0;
         table.Aimer = null;
         table.BallInHand = false;
         table.SolidsPlayer = -1;
@@ -443,7 +554,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void OnJoin(Entity<WGBilliardsTableComponent> ent, ref BilliardsJoinMessage args)
     {
-        if (!CanJoin(ent, args.Actor))
+        if (!IsRoot(ent) || !CanJoin(ent, args.Actor))
             return;
 
         var table = ent.Comp;
@@ -456,7 +567,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void OnLeave(Entity<WGBilliardsTableComponent> ent, ref BilliardsLeaveMessage args)
     {
-        if (!CanLeave(ent, args.Actor))
+        if (!IsRoot(ent) || !CanLeave(ent, args.Actor))
             return;
 
         var table = ent.Comp;
@@ -495,7 +606,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
 
     private void OnSkip(Entity<WGBilliardsTableComponent> ent, ref BilliardsSkipMessage args)
     {
-        if (!CanSkip(ent, args.Actor))
+        if (!IsRoot(ent) || !CanSkip(ent, args.Actor))
             return;
 
         AdvanceTurn(ent.Comp);

@@ -105,6 +105,56 @@ public sealed class BilliardsSimulationTest
         Assert.That(replay.Pocketed, Is.EqualTo(whole.Pocketed));
     }
 
+    [Test]
+    public void JoltRollsEveryBallButPocketedOnes()
+    {
+        var balls = BilliardsSimulation.Rack();
+        balls[3] = new BilliardsBall(Vector2.Zero, true);
+
+        var simulation = new BilliardsSimulation(balls, Vector2.Zero, new Vector2(0f, 1.5f));
+        simulation.AdvanceTo(0.05f);
+
+        for (var ball = 0; ball < BilliardsSimulation.BallCount; ball++)
+        {
+            if (ball == 3)
+            {
+                Assert.That(simulation.Positions[ball], Is.EqualTo(Vector2.Zero), "A pocketed ball stays pocketed.");
+                continue;
+            }
+
+            Assert.That(simulation.Positions[ball].Y, Is.GreaterThan(balls[ball].Position.Y), $"Ball {ball} didn't roll.");
+        }
+
+        simulation.Finish();
+        Assert.That(simulation.Elapsed, Is.LessThanOrEqualTo(BilliardsSimulation.MaxSeconds));
+    }
+
+    [Test]
+    public void FirstHitIsTheFirstBallTheCueBallTouches()
+    {
+        var balls = Empty();
+        balls[BilliardsSimulation.CueBall] = new BilliardsBall(new Vector2(0.5f, 0.5f), false);
+        balls[5] = new BilliardsBall(new Vector2(1.0f, 0.5f), false);
+        balls[9] = new BilliardsBall(new Vector2(1.5f, 0.5f), false);
+
+        var straight = new BilliardsSimulation(balls, new Vector2(3f, 0f));
+        straight.Finish();
+        Assert.That(straight.FirstHit, Is.EqualTo(5));
+
+        var away = new BilliardsSimulation(balls, new Vector2(0f, 0.5f));
+        away.Finish();
+        Assert.That(away.FirstHit, Is.EqualTo(-1), "A shot into the rail touches no ball.");
+    }
+
+    [Test]
+    public void NoShotAndNoJoltLeavesTheTableStill()
+    {
+        var balls = BilliardsSimulation.Rack();
+        var simulation = new BilliardsSimulation(balls, Vector2.Zero);
+        simulation.Finish();
+        Assert.That(simulation.Elapsed, Is.Zero);
+    }
+
     /// <summary>A table with every object ball already pocketed.</summary>
     private static BilliardsBall[] Empty()
     {

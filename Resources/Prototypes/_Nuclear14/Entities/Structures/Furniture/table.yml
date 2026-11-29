@@ -289,7 +289,6 @@
     state: table_pool
   # WOLFGATE(Billiards): playable billiards
   - type: WGBilliardsTable
-    range: 2.5
   - type: UserInterface
     interfaces:
       enum.WGBilliardsUiKey.Key:

@@ -25,6 +25,7 @@ public sealed class BilliardsTableTest
         var xforms = em.System<SharedTransformSystem>();
 
         EntityUid root = default;
+        EntityUid farPiece = default;
         EntityUid alice = default;
         EntityUid bob = default;
 
@@ -51,7 +52,7 @@ public sealed class BilliardsTableTest
             }
 
             root = pieces[0];
-            var farPiece = pieces[5];
+            farPiece = pieces[5];
 
             // Beside the far end of the table: three tiles from the root piece, one from the nearest.
             alice = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid.Owner, 3.5f, 0.5f));
@@ -87,16 +88,19 @@ public sealed class BilliardsTableTest
                 Assert.That(hands.TryPickupAnyHand(player, cue), Is.True);
             }
 
+            Send(bob, new BilliardsShootMessage(Vector2.UnitX, 1f));
+            Assert.That(table.Shots, Is.EqualTo(0), "Bob shot before any game was picked.");
+
             Send(alice, new BilliardsNewGameMessage(BilliardsMode.Casual));
             Assert.That(table.Mode, Is.EqualTo(BilliardsMode.Casual));
+            Assert.That(table.Players, Has.Count.EqualTo(1), "Starting the game seats Alice.");
 
-            Send(alice, new BilliardsShootMessage(Vector2.UnitX, 1f));
-            Assert.That(table.Shots, Is.EqualTo(0), "Alice shot without a seat.");
-
-            Send(alice, new BilliardsJoinMessage());
             Send(bob, new BilliardsJoinMessage());
             Assert.That(table.Players, Has.Count.EqualTo(2));
             Assert.That(table.Turn, Is.EqualTo(0));
+
+            Send(bob, new BilliardsNewGameMessage(BilliardsMode.Killer));
+            Assert.That(table.Mode, Is.EqualTo(BilliardsMode.Casual), "Bob restarted a game in progress.");
 
             Send(bob, new BilliardsShootMessage(Vector2.UnitX, 1f));
             Assert.That(table.Shots, Is.EqualTo(0), "Bob shot out of turn.");
@@ -118,7 +122,8 @@ public sealed class BilliardsTableTest
             Assert.That(table.ShotEnd, Is.Null, "The shot should have come to rest.");
             Assert.That(table.Balls[BilliardsSimulation.CueBall].Position, Is.Not.EqualTo(BilliardsSimulation.HeadSpot));
 
-            xforms.SetCoordinates(alice, new EntityCoordinates(map.Grid.Owner, 7.5f, 0.5f));
+            // Within the window's own range of the root piece, but over two tiles from every piece.
+            xforms.SetCoordinates(alice, new EntityCoordinates(map.Grid.Owner, 1.5f, 4.5f));
         });
 
         await pair.RunTicksSync(30);
@@ -127,6 +132,71 @@ public sealed class BilliardsTableTest
         {
             Assert.That(ui.IsUiOpen(root, WGBilliardsUiKey.Key, alice), Is.False, "Alice walked away from the table.");
             Assert.That(ui.IsUiOpen(root, WGBilliardsUiKey.Key, bob), Is.True);
+
+            // A message sent to a piece that doesn't hold the game is ignored.
+            var table = em.GetComponent<WGBilliardsTableComponent>(root);
+            var shots = table.Shots;
+            var other = farPiece;
+            var shoot = new BilliardsShootMessage(Vector2.UnitX, 1f) { Actor = bob };
+            ui.RaiseUiMessage(other, WGBilliardsUiKey.Key, shoot);
+            Assert.That(table.Shots, Is.EqualTo(shots));
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task GridJoltRollsTheBallsWithoutTakingATurn()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+
+        EntityUid table = default;
+        List<BilliardsBall> before = default!;
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = em.System<SharedMapSystem>();
+            for (var x = -1; x <= 1; x++)
+            {
+                maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(x, 0), map.Tile.Tile);
+            }
+
+            table = em.SpawnEntity("WGBilliardsTable", new EntityCoordinates(map.Grid.Owner, 0.5f, 0.5f));
+            var comp = em.GetComponent<WGBilliardsTableComponent>(table);
+            comp.Mode = BilliardsMode.Casual;
+            before = new List<BilliardsBall>(comp.Balls);
+
+            var tooSoft = new Content.Server._WG.Billiards.WGGridJoltEvent(map.Grid.Owner, new Vector2(0.05f, 0f));
+            em.EventBus.RaiseEvent(EventSource.Local, ref tooSoft);
+            Assert.That(comp.ShotEnd, Is.Null, "A gentle bump leaves the balls be.");
+
+            var jolt = new Content.Server._WG.Billiards.WGGridJoltEvent(map.Grid.Owner, new Vector2(0f, 4f));
+            em.EventBus.RaiseEvent(EventSource.Local, ref jolt);
+            Assert.That(comp.ShotEnd, Is.Not.Null, "The balls should be rolling.");
+            Assert.That(comp.Jolt, Is.Not.EqualTo(Vector2.Zero));
+            Assert.That(comp.Turn, Is.EqualTo(0));
+        });
+
+        await pair.RunSeconds(BilliardsSimulation.MaxSeconds + 1f);
+
+        await server.WaitAssertion(() =>
+        {
+            var comp = em.GetComponent<WGBilliardsTableComponent>(table);
+            Assert.That(comp.ShotEnd, Is.Null, "The jolt should have settled.");
+            Assert.That(comp.Jolt, Is.EqualTo(Vector2.Zero));
+            Assert.That(comp.AwaitingBreak, Is.False, "A jolt is not the break.");
+
+            var moved = 0;
+            for (var ball = 0; ball < BilliardsSimulation.BallCount; ball++)
+            {
+                if (comp.Balls[ball] != before[ball])
+                    moved++;
+            }
+
+            Assert.That(moved, Is.GreaterThan(1), "The jolt should move the balls.");
         });
 
         await pair.CleanReturnAsync();
