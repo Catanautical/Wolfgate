@@ -62,6 +62,19 @@ public sealed class WolfgateTileCaption : Control
         return base.ArrangeOverride(finalSize);
     }
 
+    // New glyph metrics at the same width need a fresh wrap.
+    protected override void StylePropertiesChanged()
+    {
+        _wrappedWidth = -1;
+        base.StylePropertiesChanged();
+    }
+
+    protected override void UIScaleChanged()
+    {
+        _wrappedWidth = -1;
+        base.UIScaleChanged();
+    }
+
     /// <summary>Splits the name for a width in UI units; does nothing if that width is already done.</summary>
     public void Wrap(float width)
     {
