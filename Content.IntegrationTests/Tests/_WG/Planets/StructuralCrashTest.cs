@@ -215,12 +215,15 @@ public sealed class StructuralCrashTest
         await server.WaitRunTicks(2);
         await server.WaitAssertion(() =>
         {
+            // The main hull is aged and moving too, so only its not being debris keeps it sliding.
+            em.EnsureComponent<WGSkidComponent>(hull);
             var query = em.EntityQueryEnumerator<WGSkidComponent>();
             while (query.MoveNext(out var uid, out var skid))
             {
-                if (!skid.Debris || em.GetComponent<TransformComponent>(uid).MapUid != ground)
+                if (!skid.Debris && uid != hull || em.GetComponent<TransformComponent>(uid).MapUid != ground)
                     continue;
-                debris.Add(uid);
+                if (skid.Debris)
+                    debris.Add(uid);
                 // As if they had jostled this long without stopping.
                 skid.Started = server.ResolveDependency<IGameTiming>().CurTime - WGFlightSystem.DebrisSettleTime - System.TimeSpan.FromSeconds(1);
                 server.System<SharedPhysicsSystem>().SetLinearVelocity(uid, new Vector2(2f, 0));
@@ -243,6 +246,8 @@ public sealed class StructuralCrashTest
 
             Assert.That(em.GetComponent<PhysicsComponent>(hull).BodyType, Is.Not.EqualTo(BodyType.Static),
                 "The main hull isn't debris and stays dynamic.");
+            Assert.That(em.GetComponent<PhysicsComponent>(hull).LinearVelocity, Is.Not.EqualTo(Vector2.Zero),
+                "The main hull isn't debris and keeps sliding.");
         });
         await Teardown(pair, layers);
         await pair.CleanReturnAsync();
