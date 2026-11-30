@@ -18,7 +18,7 @@ Ship guns sold or dropped as flatpacks can be unwrenched again: the Rubicon (`We
 reload variant (`WeaponTurretCharonReload`) inherit the anchorable artillery bases (30 s to wrench) instead of
 upstream's unanchorable ones, so a gun unpacked onto a hardpoint isn't stuck there. With those bases both now count
 for pirate `ShipWeapon` bounties and can be pulled, and the Charon also turns (`Rotatable`) while unanchored. The
-Rubicon's own components sit on the abstract `WeaponTurretM220Base`; the raiders' ion disruptor (`WGIonDisruptor`)
+Rubicon's own components sit on the abstract `WGWeaponTurretM220Base`; the raiders' ion disruptor (`WGIonDisruptor`)
 builds on it with the unanchorable base, so it has no `Anchorable`, isn't pullable or a bounty item, and keeps
 `RequiresGrid`, so it's destroyed once it drifts off a grid. Capital and station guns that are only built into maps
 stay unanchorable. In the same change asteroid rocks moved to the `StructuralInorganic` damage container
