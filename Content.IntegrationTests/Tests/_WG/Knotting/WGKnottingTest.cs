@@ -452,6 +452,44 @@ public sealed class WGKnottingTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A player who visits another body and comes back has lost the yes, and their knots ended when they left.</summary>
+    [Test]
+    public async Task AVisitTakesTheYesAway()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
+        var minds = entMan.System<SharedMindSystem>();
+
+        EntityUid receiver = default;
+        await server.WaitAssertion(() =>
+        {
+            var knotting = entMan.System<WGKnottingSystem>();
+            Ready(entMan, player.Body);
+            knotting.Confirm(player.Body, player.Session);
+            SetMirror(entMan, player.Body, penis: new GenitalOrganState { Shape = PenisKnotted });
+            SetArousal(entMan, player.Body, 100);
+            receiver = Ready(entMan, GenitalConsentTestHelpers.SpawnPresentAdult(entMan, player.Map.GridCoords));
+            Assert.That(knotting.TryKnot(player.Body, receiver), Is.True, "Precondition: the confirmed player can knot.");
+
+            var elsewhere = entMan.SpawnEntity("MobObserver", player.Map.GridCoords);
+            minds.Visit(player.Mind, elsewhere);
+            Assert.That(knotting.AreLinked(player.Body, receiver), Is.False, "Leaving the body on a visit must end its knots.");
+            minds.UnVisit(player.Mind);
+        });
+        await pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.HasComponent<WGKnotConfirmedComponent>(player.Body), Is.False,
+                "Coming back from a visit must not keep the old yes.");
+            Assert.That(entMan.System<WGKnottingSystem>().CanKnot(player.Body, receiver), Is.False);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>A different player taking over a confirmed, knotted body ends its knots and doesn't inherit the yes.</summary>
     [Test]
     public async Task AnotherPlayerDoesNotInheritTheYes()

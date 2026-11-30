@@ -9,8 +9,9 @@ while linked. Only these givers qualify:
 
 Both parties need Adult content and the `WGKnotting` toggle on. Each must also have answered yes to the confirmation
 that opens when they spawn with the toggle on, or, for a borg, when their brain or MMI enters the chassis. The yes holds
-for that player in that body: a new spawn asks again, and it is lost when the player's mind leaves the body (a mind
-swap, an admin possession, ghosting out); the next player in the body is asked for themselves. Both must be
+for that player in that body: a new spawn asks again, and it is lost, with the body's knots, whenever the player
+leaves the body (a mind swap, a possession, a visit, ghosting out or disconnecting). Whoever enters the body next,
+the same player included, is asked again. Both must be
 connected, alive, awake, not stunned or knocked down, not cuffed and not being carried. A borg has no SSD indicator,
 so an attached player counts as connected. One body may hold several knots at once.
 

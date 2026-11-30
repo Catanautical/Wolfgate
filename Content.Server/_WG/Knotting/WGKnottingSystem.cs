@@ -72,6 +72,7 @@ public sealed partial class WGKnottingSystem : EntitySystem
         SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnPlayerSpawned);
         // Broadcast: WGBorgIdCardServerSystem owns the directed (BorgChassisComponent, PlayerAttachedEvent) pair.
         SubscribeLocalEvent<PlayerAttachedEvent>(OnPlayerAttached);
+        SubscribeLocalEvent<PlayerDetachedEvent>(OnPlayerDetached);
         SubscribeLocalEvent<WGKnotConfirmedComponent, MindRemovedMessage>(OnConfirmedMindRemoved);
         SubscribeLocalEvent<WGKnotAskedComponent, MindRemovedMessage>(OnAskedMindRemoved);
         // Broadcast: SharedUndergarmentStripSystem owns the directed (GenitalsComponent, GetVerbsEvent<Verb>) pair.
@@ -97,6 +98,18 @@ public sealed partial class WGKnottingSystem : EntitySystem
             Unconfirm(args.Entity, "another player took over the body");
 
         Ask(args.Entity, args.Player);
+    }
+
+    /// <summary>
+    /// A player leaving a body by any route (a visit, ghosting, a possession or disconnecting) takes the yes with them,
+    /// ending its knots, and is asked again if they come back.
+    /// </summary>
+    private void OnPlayerDetached(PlayerDetachedEvent args)
+    {
+        if (HasComp<WGKnotConfirmedComponent>(args.Entity))
+            Unconfirm(args.Entity, "the player left the body");
+
+        RemCompDeferred<WGKnotAskedComponent>(args.Entity);
     }
 
     /// <summary>Opens the confirmation once for the player now in this body, if their saved toggles are on.</summary>
