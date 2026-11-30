@@ -78,6 +78,7 @@ listed under `unmarked` in `Tools/_WG/Ci/modules.yml` with the engine change it 
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/GridSplitReanchorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/GridSplitReanchorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/ShuttleProximityTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/ShuttleProximityTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGObsoleteTestApis.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGObsoleteTestApis.cs)
+- [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeReadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeReadTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeRsi.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeRsi.cs)
 
 ### Prototypes
