@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client._WG.Caverns;
 using Content.IntegrationTests.Pair;
+using Content.IntegrationTests.Tests._WG.EngineCompat;
 using Content.IntegrationTests.Tests._WG.Planets;
 using Content.Server._WG.Caverns;
 using Content.Server.Parallax;
@@ -220,6 +221,7 @@ public sealed class CavernMouthTest
         var client = pair.Client;
         var protoMan = client.ResolveDependency<IPrototypeManager>();
         var factory = client.ResolveDependency<IComponentFactory>();
+        var entities = client.ResolveDependency<IEntityManager>();
         var states = WGCavernShadeVisualsSystem.AllStates().ToHashSet();
 
         await client.WaitAssertion(() =>
@@ -229,11 +231,12 @@ public sealed class CavernMouthTest
                 foreach (var surfaceId in Surfaces)
                 {
                     var shade = protoMan.Index<EntityPrototype>(CavernOf(pair, surfaceId).Mouths.Shade.Id);
-                    Assert.That(shade.TryComp<SpriteComponent>(out var sprite, factory), Is.True,
+                    Assert.That(shade.TryComp<SpriteComponent>(out _, factory), Is.True,
                         $"{shade.ID} has no sprite.");
 
-                    Assert.That(sprite?.BaseRSI, Is.Not.Null, $"{shade.ID} has no RSI.");
-                    if (sprite?.BaseRSI is not { } rsi)
+                    var rsi = WGPrototypeRsi.BaseRsi(entities, shade.ID);
+                    Assert.That(rsi, Is.Not.Null, $"{shade.ID} has no RSI.");
+                    if (rsi == null)
                         continue;
 
                     var missing = states.Where(state => !rsi.TryGetState(state, out _)).ToList();

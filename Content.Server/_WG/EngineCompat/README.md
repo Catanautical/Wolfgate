@@ -74,6 +74,7 @@ listed under `unmarked` in `Tools/_WG/Ci/modules.yml` with the engine change it 
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/GridSplitReanchorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/GridSplitReanchorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/ShuttleProximityTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/ShuttleProximityTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGObsoleteTestApis.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGObsoleteTestApis.cs)
+- [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeRsi.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeRsi.cs)
 
 ### Prototypes
 
@@ -208,6 +209,7 @@ listed under `unmarked` in `Tools/_WG/Ci/modules.yml` with the engine change it 
 - [`Content.IntegrationTests/Tests/DeviceNetwork/DeviceNetworkTest.cs`](../../../Content.IntegrationTests/Tests/DeviceNetwork/DeviceNetworkTest.cs): Engine v280 removed IMapManager; uses SharedMapSystem.
 - [`Content.IntegrationTests/Tests/Doors/AirlockTest.cs`](../../../Content.IntegrationTests/Tests/Doors/AirlockTest.cs): Engine v280 removed IMapManager; uses SharedMapSystem.
 - [`Content.IntegrationTests/Tests/EntityTest.cs`](../../../Content.IntegrationTests/Tests/EntityTest.cs): Engine v280 removed IMapManager; uses SharedMapSystem.
+- [`Content.IntegrationTests/Tests/FillLevelSpriteTest.cs`](../../../Content.IntegrationTests/Tests/FillLevelSpriteTest.cs): engine v297 tests don't preload prototype RSIs
 - [`Content.IntegrationTests/Tests/Fluids/FluidSpillTest.cs`](../../../Content.IntegrationTests/Tests/Fluids/FluidSpillTest.cs): Engine v280 removed IMapManager; uses SharedMapSystem.
 - [`Content.IntegrationTests/Tests/Fluids/PuddleTest.cs`](../../../Content.IntegrationTests/Tests/Fluids/PuddleTest.cs): Engine v288 GetAllTiles enumerates lazily; tiles are collected before clearing.
 - [`Content.IntegrationTests/Tests/FollowerSystemTest.cs`](../../../Content.IntegrationTests/Tests/FollowerSystemTest.cs): Engine v280 removed IMapManager; uses SharedMapSystem.
@@ -924,6 +926,7 @@ listed under `unmarked` in `Tools/_WG/Ci/modules.yml` with the engine change it 
 - [`Resources/Prototypes/_Mono/Entities/Structures/Machines/nuke.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/Machines/nuke.yml): Engine v291 replaced PointLight mask paths with lightMask prototypes.
 - [`Resources/Prototypes/_Mono/Entities/Structures/Storage/reagents.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/Storage/reagents.yml): Engine v291 replaced Occluder boundingBox with a polygon.
 - [`Resources/Prototypes/_Mono/Entities/Structures/Wallmounts/addon_armor.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/Wallmounts/addon_armor.yml): Engine v286 Box2 rejects inverted bounds; fixture bounds normalized.
+- [`Resources/Prototypes/_Mono/GameRules/monolithic.yml`](../../../Resources/Prototypes/_Mono/GameRules/monolithic.yml): engine v297 matches !type tags by exact name
 - [`Resources/Prototypes/_NF/Entities/Clothing/Head/softsuit-helmets.yml`](../../../Resources/Prototypes/_NF/Entities/Clothing/Head/softsuit-helmets.yml): Engine v291 replaced PointLight mask paths with lightMask prototypes.
 - [`Resources/Prototypes/_NF/Entities/Mobs/NPCs/mob_hostile_expeditions_explorers.yml`](../../../Resources/Prototypes/_NF/Entities/Mobs/NPCs/mob_hostile_expeditions_explorers.yml): Engine v291 replaced PointLight mask paths with lightMask prototypes.
 - [`Resources/Prototypes/_NF/Entities/Objects/Misc/paper.yml`](../../../Resources/Prototypes/_NF/Entities/Objects/Misc/paper.yml): Engine v286 Box2 rejects inverted bounds; paper margins are Thickness, values reordered.
@@ -933,6 +936,9 @@ listed under `unmarked` in `Tools/_WG/Ci/modules.yml` with the engine change it 
 - [`Resources/Prototypes/_NF/Entities/Objects/Weapons/Guns/base_turret.yml`](../../../Resources/Prototypes/_NF/Entities/Objects/Weapons/Guns/base_turret.yml): Engine v291 replaced PointLight mask paths with lightMask prototypes.
 - [`Resources/Prototypes/_NF/Entities/Structures/Machines/material_reclaimer.yml`](../../../Resources/Prototypes/_NF/Entities/Structures/Machines/material_reclaimer.yml): Engine v291 replaced PointLight mask paths with lightMask prototypes.
 - [`Resources/Prototypes/_NF/Entities/Structures/Machines/shredder.yml`](../../../Resources/Prototypes/_NF/Entities/Structures/Machines/shredder.yml): Engine v291 replaced PointLight mask paths with lightMask prototypes.
+- [`Resources/Prototypes/_NF/Events/nf_bluespace_dungeons_events.yml`](../../../Resources/Prototypes/_NF/Events/nf_bluespace_dungeons_events.yml): engine v297 matches !type tags by exact name
+- [`Resources/Prototypes/_NF/Events/nf_bluespace_grids_events.yml`](../../../Resources/Prototypes/_NF/Events/nf_bluespace_grids_events.yml): engine v297 matches !type tags by exact name
+- [`Resources/Prototypes/_NF/Events/nf_bluespace_salvage_events.yml`](../../../Resources/Prototypes/_NF/Events/nf_bluespace_salvage_events.yml): engine v297 matches !type tags by exact name
 - [`Resources/Prototypes/_Nuclear14/Entities/Structures/Furniture/shelf.yml`](../../../Resources/Prototypes/_Nuclear14/Entities/Structures/Furniture/shelf.yml): Engine v286 Box2 rejects inverted bounds; fixture bounds normalized.
 - [`Resources/Prototypes/_Nuclear14/Entities/Structures/Walls/tall_obstacles.yml`](../../../Resources/Prototypes/_Nuclear14/Entities/Structures/Walls/tall_obstacles.yml): Engine v286 Box2 rejects inverted bounds; fixture bounds normalized.
 - [`Resources/Prototypes/Entities/Clothing/Head/base_clothinghead.yml`](../../../Resources/Prototypes/Entities/Clothing/Head/base_clothinghead.yml): Engine v291 replaced PointLight mask paths with lightMask prototypes.
