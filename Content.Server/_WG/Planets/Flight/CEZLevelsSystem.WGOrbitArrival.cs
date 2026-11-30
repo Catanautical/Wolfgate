@@ -18,7 +18,7 @@ public sealed partial class CEZLevelsSystem
     private const int WGOrbitArrivalRings = 16;
     private const int WGOrbitArrivalSamples = 16;
 
-    private readonly List<Entity<MapGridComponent>> _wgArrivalFound = new();
+    private List<Entity<MapGridComponent>> _wgArrivalFound = new();
 
     /// <summary>
     /// Moves every grid of an exiting convoy so the layer arriving in orbit overlaps no grid there, searching outward in
