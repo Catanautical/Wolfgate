@@ -88,6 +88,7 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
     private readonly List<EntityUid> _walk = new();
     private readonly List<EntityUid> _newcomers = new();
     private readonly System.Diagnostics.Stopwatch _timer = new();
+    private TimeSpan _gcAtStart;
     private ErrorCounter _serializerErrors = default!;
 
     private EntityQuery<MetaDataComponent> _metaQuery;
@@ -652,6 +653,10 @@ public sealed class WGStoredPlanet
 
     /// <summary>The longest single tick of each phase of the last unload or load, in milliseconds.</summary>
     public double SaveWorstMs, DeleteWorstMs, FinishWorstMs;
+
+    /// <summary>Which step of the save its slowest tick was in, and how much of that tick the garbage collector held.</summary>
+    public string SaveWorstStep = string.Empty;
+    public double SaveWorstGcMs;
 
     /// <summary>What a load leaves to do, while it is being done; null otherwise.</summary>
     internal WGPlanetFinish? Finish;

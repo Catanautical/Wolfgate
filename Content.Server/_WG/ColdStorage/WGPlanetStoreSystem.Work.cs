@@ -38,6 +38,8 @@ public sealed partial class WGPlanetStoreSystem
         planet.SaveTicks = 0;
         planet.DeleteTicks = 0;
         planet.SaveWorstMs = 0;
+        planet.SaveWorstStep = string.Empty;
+        planet.SaveWorstGcMs = 0;
         planet.DeleteWorstMs = 0;
         planet.SweepNext = 0;
         planet.Zip = null;
@@ -220,9 +222,9 @@ public sealed partial class WGPlanetStoreSystem
 
         if (!planet.Sorted)
         {
-            _timer.Restart();
+            StartTick();
             StepSorting(planet);
-            NoteSaveTick(planet);
+            NoteSaveTick(planet, "sort");
             return;
         }
 
@@ -256,12 +258,12 @@ public sealed partial class WGPlanetStoreSystem
 
         // What is to be written sleeps first, so it is deleted as it was written: nothing fills, spawns in or leaves
         // a stored thing in between. What the site stash already put to sleep is its own.
-        _timer.Restart();
+        StartTick();
         while (planet.Frozen < planet.Entities.Count)
         {
             if (_timer.Elapsed.TotalMilliseconds >= _budgetMs)
             {
-                NoteSaveTick(planet);
+                NoteSaveTick(planet, "freeze");
                 return;
             }
 
@@ -277,7 +279,7 @@ public sealed partial class WGPlanetStoreSystem
             {
                 if (_timer.Elapsed.TotalMilliseconds >= _budgetMs)
                 {
-                    NoteSaveTick(planet);
+                    NoteSaveTick(planet, "serialize");
                     return;
                 }
 
@@ -303,7 +305,7 @@ public sealed partial class WGPlanetStoreSystem
                 var bytes = Compress(_shipyard.WGWriteCopy(serializer.Write(), name));
                 return bytes != null && !failVerify && WGColdStoreSystem.ReadsBack(bytes) ? bytes : null;
             });
-            NoteSaveTick(planet);
+            NoteSaveTick(planet, "serialize");
         }
         catch (Exception e)
         {
@@ -315,13 +317,29 @@ public sealed partial class WGPlanetStoreSystem
         }
     }
 
-    /// <summary>Adds this tick's save slice to the totals and to the slowest tick of the unload.</summary>
-    private void NoteSaveTick(WGStoredPlanet planet)
+    /// <summary>Starts timing a tick's slice, and the garbage collector's pauses within it.</summary>
+    private void StartTick()
+    {
+        _timer.Restart();
+        _gcAtStart = GC.GetTotalPauseDuration();
+    }
+
+    /// <summary>
+    /// Adds this tick's save slice to the totals and, if it is the slowest yet, notes which step it was and how much
+    /// of it the garbage collector held.
+    /// </summary>
+    private void NoteSaveTick(WGStoredPlanet planet, string step)
     {
         var ms = _timer.Elapsed.TotalMilliseconds;
         planet.SaveMs += ms;
         planet.SaveTicks++;
-        planet.SaveWorstMs = Math.Max(planet.SaveWorstMs, ms);
+        if (ms > planet.SaveWorstMs)
+        {
+            planet.SaveWorstMs = ms;
+            planet.SaveWorstStep = step;
+            planet.SaveWorstGcMs = (GC.GetTotalPauseDuration() - _gcAtStart).TotalMilliseconds;
+        }
+
         NotePhase(PhaseSave, ms);
     }
 
@@ -463,7 +481,7 @@ public sealed partial class WGPlanetStoreSystem
         if (_saving == planet)
             _saving = null;
 
-        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest save tick {planet.SaveWorstMs:0.#} ms, slowest delete tick {planet.DeleteWorstMs:0.#} ms, {planet.Bytes} bytes.");
+        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest save tick {planet.SaveWorstMs:0.#} ms ({planet.SaveWorstStep}, {planet.SaveWorstGcMs:0.#} ms of it GC), slowest delete tick {planet.DeleteWorstMs:0.#} ms, {planet.Bytes} bytes.");
     }
 
     /// <summary>Adds this tick's delete slice to the totals and to the slowest tick of the unload.</summary>

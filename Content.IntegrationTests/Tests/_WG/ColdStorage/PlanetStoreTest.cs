@@ -9,6 +9,7 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Planets;
 using Content.Shared.Mobs.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Log;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -102,14 +103,23 @@ public sealed class PlanetStoreTest
             asleep = Asleep(entMan, layers);
             Assert.That(store.Occupied(network, net, out var who), Is.False, $"Precondition: the world is empty, but {who}.");
 
-            // A file that does not read back deletes nothing.
+            // A file that does not read back deletes nothing. The failed save logs an error, which is the point.
             store.FailNextVerify = true;
             Assert.That(store.TryUnload(network, out var why), Is.True, why);
         });
 
-        for (var tick = 0; tick < 20000 && store.Planets[network].State == WGPlanetStoreState.Saving; tick++)
+        var failureLevel = pair.ServerLogHandler.FailureLevel;
+        pair.ServerLogHandler.FailureLevel = LogLevel.Fatal;
+        try
         {
-            await server.WaitRunTicks(5);
+            for (var tick = 0; tick < 20000 && store.Planets[network].State == WGPlanetStoreState.Saving; tick++)
+            {
+                await server.WaitRunTicks(5);
+            }
+        }
+        finally
+        {
+            pair.ServerLogHandler.FailureLevel = failureLevel;
         }
 
         await server.WaitRunTicks(30);

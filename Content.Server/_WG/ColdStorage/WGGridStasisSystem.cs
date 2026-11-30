@@ -11,7 +11,7 @@ namespace Content.Server._WG.ColdStorage;
 
 /// <summary>
 /// Puts grids in space nobody is aboard or near into stasis: everything on them but walls and cables is paused where it
-/// stands, keeping all its state at no cost a tick, and wakes in one tick when someone comes. The grid entity itself
+/// stands, keeping all its state at no cost a tick, and wakes within a tick or a few when someone comes. The grid entity itself
 /// stays awake, so a hull keeps drifting, colliding and answering to its deed and IFF.
 /// </summary>
 public sealed partial class WGGridStasisSystem : EntitySystem
