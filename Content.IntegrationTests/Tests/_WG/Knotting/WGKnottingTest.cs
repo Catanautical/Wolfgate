@@ -247,7 +247,9 @@ public sealed class WGKnottingTest
         await server.WaitAssertion(() =>
         {
             Assert.That(entMan.System<WGKnottingSystem>().AreLinked(giver, timed), Is.False, "The knot must release on its own.");
-            Assert.That(Damage(entMan, timed), Is.EqualTo(timedDamage), "The natural end deals no damage.");
+            // The airless test map can add a little damage of its own between ticks; a separation adds at least its 5.
+            Assert.That(Damage(entMan, timed), Is.LessThan(timedDamage + WGKnottingSystem.SeparationDamage),
+                "The natural end deals no separation damage.");
         });
 
         await pair.CleanReturnAsync();
