@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._CE.ZLevels.Core;
 using Content.Shared._CE.ZLevels.Core.EntitySystems;
+using Content.Shared.Tools.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -88,6 +89,40 @@ public sealed class WGWallRegionTest
             // Same tick and no anchor change, so only the contact-time check can see it.
             zLevels.GetWallContacts(hull, contacts);
             Assert.That(contacts, Is.Not.Empty, "A fixture that hardened inside the cached region made no contact.");
+        });
+
+        await Teardown(pair, layers);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>An airlock welded shut after the scan moves onto the wall layer with no anchor change, and counts at once.</summary>
+    [Test]
+    public async Task AirlockWeldedAfterTheScanMakesAContact()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        await EnableFeature(pair);
+        var layers = await BuildStandalone(pair);
+        var ground = layers[0];
+        await LayTiles(pair, ground, new Vector2i(-8, -8), new Vector2i(16, 16));
+        var hull = await BuildDebris(pair, entMan.GetComponent<MapComponent>(ground).MapId, size: 5);
+
+        await server.WaitAssertion(() =>
+        {
+            var zLevels = server.System<CEZLevelsSystem>();
+            var contacts = new List<CESharedZLevelsSystem.CEWallContact>();
+
+            var airlock = entMan.SpawnEntity("Airlock", new EntityCoordinates(ground, new Vector2(2.5f, 2.5f)));
+            Assert.That(entMan.GetComponent<TransformComponent>(airlock).Anchored, Is.True);
+
+            zLevels.GetWallContacts(hull, contacts);
+            Assert.That(contacts, Is.Empty, "Precondition: an unwelded airlock isn't on the wall layer.");
+
+            // Same tick and no anchor change, so only caching what welding turns into a wall can see it.
+            server.System<WeldableSystem>().SetWeldedState(airlock, true);
+            zLevels.GetWallContacts(hull, contacts);
+            Assert.That(contacts, Is.Not.Empty, "An airlock welded inside the cached region made no contact.");
         });
 
         await Teardown(pair, layers);

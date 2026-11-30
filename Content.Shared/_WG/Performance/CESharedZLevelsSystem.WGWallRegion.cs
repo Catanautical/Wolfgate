@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Shared.Physics;
+using Content.Shared.Tools.Components;
 using Robust.Shared.Map.Components;
 
 namespace Content.Shared._CE.ZLevels.Core.EntitySystems;
@@ -73,7 +74,10 @@ public abstract partial class CESharedZLevelsSystem
 
     private void WGForgetWallRegion(EntityUid grid) => _wgWallRegions.Remove(grid);
 
-    /// <summary>Whether the entity has a fixture on the impassable layer, hard or not: a wall now or once it hardens.</summary>
+    /// <summary>
+    /// Whether the entity has a fixture on the impassable layer, hard or not, or takes that layer when welded: a wall now
+    /// or once it hardens. Welding an airlock moves it from AirlockLayer to WallLayer with no anchor change.
+    /// </summary>
     private bool WGMayBlock(EntityUid uid)
     {
         if (!_wallFixturesQuery.TryComp(uid, out var fixtures))
@@ -85,7 +89,8 @@ public abstract partial class CESharedZLevelsSystem
                 return true;
         }
 
-        return false;
+        return TryComp<LayerChangeOnWeldComponent>(uid, out var weld)
+            && (weld.WeldedLayer & CollisionGroup.Impassable) != 0;
     }
 
     /// <summary>
