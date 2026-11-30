@@ -369,8 +369,8 @@ public abstract partial class SharedChatSystem : EntitySystem
     {
         var rawmsg = message.WrappedMessage;
         var tagStart = rawmsg.IndexOf($"[{tag}]");
-        var tagEnd = rawmsg.IndexOf($"[/{tag}]");
-        if (tagStart < 0 || tagEnd < 0)
+        var tagEnd = rawmsg.LastIndexOf($"[/{tag}]"); // WOLFGATE(ChatFormatting): the last close, so one typed (escaped) in the message can't cut the bubble short
+        if (tagStart < 0 || tagEnd < tagStart) // WOLFGATE(ChatFormatting): was tagEnd < 0
             return "";
         tagStart += tag.Length + 2;
         return rawmsg.Substring(tagStart, tagEnd - tagStart);
