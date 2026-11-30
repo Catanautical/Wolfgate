@@ -54,7 +54,8 @@ Small fixes for hot spots found in live server profiles, kept as narrow hooks in
     the broadphase refresh of the perimeter's 64+ edges on every hull move, which this leaves.
   - `IgnitionSourceSystem`, 10.2: lit sources expose their tiles once per atmos step (`AtmosTime`), not every tick.
 - Z-level wall contacts (`CESharedZLevelsSystem.WGWallRegion`): a grid's walls are cached for its bounds plus 4 tiles
-  and rescanned when it leaves that region or once a second, so a wall built or removed there is picked up. The
+  and rescanned when it leaves that region, when a wall is anchored or unanchored on that z-level, and at least once a
+  second (for something anchored that starts blocking, such as a door closing). The
   swept-area rescan ran on every tick a grid moved at all, so the three pieces of one crashed hull, jostling against
   each other, took a live server from about 6 to 106 ms/s, 92 of it in `CacheWalls` (30 Nov, 01:29 CET). Contacts are
   still tested against the grid's current tiles, and a cached wall that no longer blocks is dropped before it counts.
@@ -397,6 +398,7 @@ showed these.
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGRoofDeltaTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGRoofDeltaTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGSharedWalkTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGSharedWalkTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGSpawnItemsPriceCacheTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGSpawnItemsPriceCacheTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Performance/WGWallRegionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGWallRegionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGWorldgenChurnTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGWorldgenChurnTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Performance/WGZLevelOffsetTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Performance/WGZLevelOffsetTest.cs)
 
@@ -733,6 +735,7 @@ showed these.
   - a deleted entity leaves the sprite passes
   - a deleted body leaves the slope set
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Cache.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Cache.cs)
+- [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.cs): a wall anchored or unanchored drops the region caches on its grid
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Movement.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Movement.cs)
   - reused by OnTileChanged
   - List.Contains per MoveEvent went quadratic in battles

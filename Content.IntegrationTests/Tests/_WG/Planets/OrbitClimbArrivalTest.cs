@@ -5,6 +5,7 @@ using Content.Server._WG.Planets;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using static Content.IntegrationTests.Tests._WG.Planets.PlanetFixture;
 
 namespace Content.IntegrationTests.Tests._WG.Planets;
