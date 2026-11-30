@@ -51,22 +51,25 @@ public abstract partial class CESharedZLevelsSystem
 
         var walls = _wallsNearGrid.GetOrNew(gridUid);
 
-        if (_previousGridPosition.TryGetValue(gridUid, out var previous) && previous.Map == map)
-        {
-            if (!current.Equals(previous.Bounds)) // Don't rerun swept check on a non-moving grid.
-            {
-                _sweptArea.Clear();
-                GetSweptArea(previous.Bounds, current, _sweptArea);
-
-                foreach (var box in _sweptArea)
-                    CacheWalls((map, mapGrid), box, walls);
-            }
-        }
-        else
-        {
-            walls.Clear(); // Rechecking entire AABB; don't keep stale walls.
-            CacheWalls((map, mapGrid), current, walls);
-        }
+        // WOLFGATE(Performance) START: cache a region around the grid, not the swept area each tick a jittering grid moves
+        // if (_previousGridPosition.TryGetValue(gridUid, out var previous) && previous.Map == map)
+        // {
+        //     if (!current.Equals(previous.Bounds)) // Don't rerun swept check on a non-moving grid.
+        //     {
+        //         _sweptArea.Clear();
+        //         GetSweptArea(previous.Bounds, current, _sweptArea);
+        //
+        //         foreach (var box in _sweptArea)
+        //             CacheWalls((map, mapGrid), box, walls);
+        //     }
+        // }
+        // else
+        // {
+        //     walls.Clear(); // Rechecking entire AABB; don't keep stale walls.
+        //     CacheWalls((map, mapGrid), current, walls);
+        // }
+        WGCacheWallRegion(gridUid, (map, mapGrid), current, walls);
+        // WOLFGATE END
 
         _previousGridPosition[gridUid] = (map, current);
 
@@ -105,7 +108,8 @@ public abstract partial class CESharedZLevelsSystem
         var bounds = _transform.GetWorldMatrix(grid.Owner).TransformBox(grid.Comp.LocalAABB).Enlarged(grid.Comp.TileSize);
         if (!bounds.Contains(_transform.GetWorldPosition(wall)))
         {
-            walls.Remove(wall); // No longer within the grid bounding box; don't waste time on it anymore.
+            // walls.Remove(wall); // No longer within the grid bounding box; don't waste time on it anymore.
+            if (!WGKeepWall(_transform.GetWorldPosition(wall))) walls.Remove(wall); // WOLFGATE(Performance): the region isn't rescanned until the grid leaves it, so keep what's inside
             return;
         }
 
