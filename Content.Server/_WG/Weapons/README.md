@@ -16,9 +16,13 @@ wounds (`BurnWound` pain 1.2 a point of severity, in Wolfmed's markers). The sta
 
 Ship guns sold or dropped as flatpacks can be unwrenched again: the Rubicon (`WeaponTurretM220`) and the M381 Charon
 reload variant (`WeaponTurretCharonReload`) inherit the anchorable artillery bases (30 s to wrench) instead of
-upstream's unanchorable ones, so a gun unpacked onto a hardpoint isn't stuck there. The raiders' ion disruptor, built
-on the Rubicon, can be anchored but not unanchored, so it stays bolted to their ship. Capital and station guns that are
-only built into maps stay unanchorable.
+upstream's unanchorable ones, so a gun unpacked onto a hardpoint isn't stuck there. With those bases both now count
+for pirate `ShipWeapon` bounties and can be pulled, and the Charon also turns (`Rotatable`) while unanchored. The
+Rubicon's own components sit on the abstract `WeaponTurretM220Base`; the raiders' ion disruptor (`WGIonDisruptor`)
+builds on it with the unanchorable base, so it has no `Anchorable`, isn't pullable or a bounty item, and keeps
+`RequiresGrid`, so it's destroyed once it drifts off a grid. Capital and station guns that are only built into maps
+stay unanchorable. In the same change asteroid rocks moved to the `StructuralInorganic` damage container
+(AsteroidMining), so they also take the Structural part of ship-collision damage and break up sooner when rammed.
 
 Entry points: the `GunSystem.Prediction` partials (shared, client and server), `impacts.yml` with the sounds under
 `Resources/Audio/_WG/Weapons`, and `WGContractorMosinLoadout`. `WGGunPredictionTest` covers prediction.
@@ -129,6 +133,7 @@ keeps the bolas (`CatcherAmmoTest`).
 - [`Content.IntegrationTests/Tests/_WG/Weapons/WGHullImpactTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Weapons/WGHullImpactTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Weapons/WGHullTunnelTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Weapons/WGHullTunnelTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Weapons/WGLoaderAutoFeedTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Weapons/WGLoaderAutoFeedTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Weapons/WGShipGunAnchoringTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Weapons/WGShipGunAnchoringTest.cs)
 
 ### Prototypes
 

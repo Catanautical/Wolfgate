@@ -107,7 +107,6 @@
   # WOLFGATE(Weapons): a spinal gun takes as long to wrench as the other heavy guns, not the cartridge base's 10 s
   - type: Anchorable
     delay: 30
-
   - type: BallisticAmmoProvider
     whitelist:
       tags:

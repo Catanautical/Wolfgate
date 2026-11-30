@@ -30,7 +30,8 @@
 
 - type: entity
   id: WGIonDisruptor
-  parent: WeaponTurretM220
+  # The Rubicon's gun on the grid-bound base: it never unwrenches, can't be pulled and isn't a pirate bounty.
+  parent: [ WeaponTurretM220Base, BallisticArtilleryUnanchorable, BallisticArtilleryTier2HP ]
   suffix: Small, Raider
   components:
   - type: Gun
@@ -50,10 +51,6 @@
   - type: HardpointAnchorableOnly
     class: Universal
     size: Light
-  # The Rubicon it's built on now unwrenches; the raiders' disruptor stays bolted to their ship.
-  - type: Anchorable
-    delay: 30
-    flags: Anchorable
 
 # The ARACHNE as raiders fit it: its dart reloads itself, so the encounter can fire it again after a miss.
 - type: entity
