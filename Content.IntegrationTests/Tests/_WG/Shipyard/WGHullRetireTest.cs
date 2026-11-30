@@ -151,13 +151,21 @@ public sealed class WGHullRetireTest
         for (var i = 0; i < 4; i++)
         {
             await RunUntil(pair, () => retire.Unwritten(hull).Count > 0);
+            var deleted = EntityUid.Invalid;
             await server.WaitPost(() =>
             {
-                var crate = retire.Unwritten(hull)
+                deleted = retire.Unwritten(hull)
                     .First(e => entMan.GetComponent<MetaDataComponent>(e).EntityPrototype?.ID == Crate);
-                entMan.DeleteEntity(crate);
+                entMan.DeleteEntity(deleted);
             });
-            await RunUntil(pair, () => retire.Unwritten(hull).Count == 0);
+
+            if (i == 3)
+                break;
+
+            // A restart rebuilds the list without the deleted crate, often within the same tick, so wait on that rather
+            // than on the list ever being empty at a tick boundary.
+            await RunUntil(pair, () => copy.IsCompleted || !retire.Unwritten(hull).Contains(deleted));
+            Assert.That(copy.IsCompleted, Is.False, $"The copy ended after {i + 1} deletions instead of restarting.");
         }
 
         await RunUntil(pair, () => entMan.Deleted(hull) && copy.IsCompleted);
