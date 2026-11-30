@@ -311,8 +311,9 @@ public sealed class PlanetStoreTest
             if (meta.EntityPrototype is not { MapSavable: true } prototype || uid == map)
                 continue;
 
-            // A shield bubble is raised again by its emitter, not put back.
-            if (prototype.ID == "ShipShield")
+            // A shield bubble is raised again by its emitter, not put back; xeno weeds spread on their own while the
+            // world is awake, so their numbers move between the counts whatever the store does.
+            if (prototype.ID == "ShipShield" || entMan.HasComponent<Content.Shared._WG.Xenonids.Weeds.XenoWeedsComponent>(uid))
                 continue;
 
             // Only what stands straight on a layer or a hull has a place that must match; the rest is counted.
