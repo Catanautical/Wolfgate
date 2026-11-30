@@ -37,6 +37,7 @@ using Content.Shared.Power.Components;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Shared;
+using Robust.Shared.ContentPack;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
@@ -375,6 +376,50 @@ public sealed class ColdStoreTest
                 Assert.That(cold.Aborts, Is.EqualTo(1));
                 Assert.That(cold.Ineligible(grid, true), Is.EqualTo("wg-coldstore-why-aborted"));
                 Assert.That(server.System<WGGridStasisSystem>().IsPinned(grid), Is.False, "The park pin was kept.");
+            });
+        }
+        finally
+        {
+            await Disable(pair);
+        }
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A payload that does not read back aborts the store before anything is deleted.</summary>
+    [Test]
+    public async Task APayloadThatDoesNotReadBackLeavesTheWreck()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var cold = server.System<WGColdStoreSystem>();
+        var map = await pair.CreateTestMap();
+        EntityUid grid = default;
+        var count = 0;
+
+        await Enable(pair);
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                grid = BuildWreck(pair, map.MapId, new Vector2(0f, 3000f), "Unreadable wreck");
+                count = Tree(entMan, grid).Count;
+                cold.FailNextVerify = true;
+                Assert.That(cold.TryStore(grid, true, out var why), Is.True, why);
+            });
+            await RunUntil(pair, () => !cold.Storing);
+
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(cold.FailNextVerify, Is.False, "The forced failure was never used.");
+                Assert.That(entMan.Deleted(grid), Is.False, "The wreck was deleted.");
+                Assert.That(entMan.GetComponent<TransformComponent>(grid).ParentUid, Is.EqualTo(map.MapUid), "The wreck was left parked.");
+                Assert.That(Tree(entMan, grid).Count, Is.EqualTo(count), "The wreck lost entities.");
+                Assert.That(entMan.Count<WGStoredGridComponent>(), Is.Zero, "A stand-in was left.");
+                Assert.That(cold.Aborts, Is.EqualTo(1));
+                Assert.That(cold.Stores, Is.Zero);
+                Assert.That(cold.Backend.TotalBytes, Is.Zero, "Bytes were kept for a payload that does not read back.");
             });
         }
         finally
@@ -1107,6 +1152,89 @@ public sealed class ColdStoreTest
     }
 
     /// <summary>Turns stasis and storing on, with stasis immediate and storing left to the tests.</summary>
+    /// <summary>
+    /// An owned ship whose restores are given up on keeps its hull and record: its payload is written to the data
+    /// directory for an admin, and it can't be sold empty or cleaned up.
+    /// </summary>
+    [Test]
+    public async Task AGivenUpOwnedShipIsKeptForAnAdmin()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var cold = server.System<WGColdStoreSystem>();
+        var stations = server.System<StationSystem>();
+        var jobs = server.System<StationJobsSystem>();
+        var xforms = server.System<SharedTransformSystem>();
+        var map = await pair.CreateTestMap();
+        var session = server.PlayerMan.Sessions.First();
+        EntityUid grid = default;
+
+        await server.WaitPost(() =>
+        {
+            server.CfgMan.SetCVar(CCVars.NPCEnabled, false);
+            var ship = ShipAdminOwnershipTest.SpawnOwnedShip(pair, map, session);
+            grid = ship.Grid;
+            xforms.SetLocalPosition(grid, new Vector2(0f, 14000f));
+            foreach (var body in new[] { ship.Ada, ship.Ben, ship.Guest })
+                xforms.SetCoordinates(body, new EntityCoordinates(map.MapUid, new Vector2(9000f, 9000f)));
+
+            if (stations.GetOwningStation(grid) is { } owner && entMan.HasComponent<StationJobsComponent>(owner))
+            {
+                foreach (var job in jobs.GetJobs(owner).Where(job => job.Value is null or > 0).Select(job => job.Key).ToList())
+                    jobs.TrySetJobSlot(owner, job, 0);
+            }
+        });
+        await server.WaitRunTicks(30);
+
+        await Enable(pair);
+        try
+        {
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WGColdStoreCVars.PlayerShips, true);
+                Assert.That(cold.TryStore(grid, true, out var why), Is.True, $"Refused: {why}");
+            });
+            await RunUntil(pair, () => !cold.Storing);
+
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(cold.Stored.TryGetValue(grid, out var record), Is.True, "Precondition: the ship was stored on its own grid.");
+                cold.Backend.Put(record!.Key, Gzip("this: [is not a grid"), new WGColdStoreMeta(record.Name, record.Entities, record.StoredAt));
+
+                // Every failed try logs an error, which is the point.
+                var failureLevel = pair.ServerLogHandler.FailureLevel;
+                pair.ServerLogHandler.FailureLevel = LogLevel.Fatal;
+                try
+                {
+                    for (var i = 0; i < WGColdStoreSystem.MaxFailures; i++)
+                    {
+                        Assert.That(cold.RestoreNow(grid), Is.False);
+                    }
+                }
+                finally
+                {
+                    pair.ServerLogHandler.FailureLevel = failureLevel;
+                }
+
+                var resources = server.ResolveDependency<IResourceManager>();
+                Assert.That(record.RecoveryFile, Is.Not.Null, "The payload was not written for an admin.");
+                Assert.That(resources.UserData.Exists(new ResPath(record.RecoveryFile!)), Is.True, "The recovery file is not on disk.");
+                Assert.That(entMan.Deleted(grid), Is.False, "The hull went.");
+                Assert.That(cold.Stored.ContainsKey(grid), Is.True, "The record went.");
+                Assert.That(cold.EnsureWhole(grid), Is.False, "A sale would take the hull with its contents still away.");
+                Assert.That(record.Failures, Is.EqualTo(WGColdStoreSystem.MaxFailures), "EnsureWhole tried the load again.");
+            });
+        }
+        finally
+        {
+            await server.WaitPost(() => server.CfgMan.SetCVar(WGColdStoreCVars.PlayerShips, false));
+            await Disable(pair);
+        }
+
+        await pair.CleanReturnAsync();
+    }
+
     private static async Task Enable(TestPair pair)
     {
         await pair.Server.WaitPost(() =>

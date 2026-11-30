@@ -52,6 +52,13 @@ public sealed partial class WGColdStoreSystem : EntitySystem
     private static readonly Counter AbortsCounter = Metrics.CreateCounter("wg_coldstore_aborts_total", "Stores given up, the grid put back");
     private static readonly Counter FailuresCounter = Metrics.CreateCounter("wg_coldstore_failures_total", "Restores whose load failed");
     private static readonly Counter ExpiredCounter = Metrics.CreateCounter("wg_coldstore_expired_total", "Stored grids that grid cleanup's clock ran out on");
+    private static readonly Gauge WorstStoreGauge = Metrics.CreateGauge("wg_coldstore_worst_store_tick_ms", "Longest single tick of a store's copy since the last sample");
+    private static readonly Gauge MaxCyclesGauge = Metrics.CreateGauge("wg_coldstore_max_cycles", "Most times one grid has been stored this round");
+
+    /// <summary>Times each grid now loaded has been stored this round, carried on to the grid a restore makes.</summary>
+    private readonly Dictionary<EntityUid, int> _cycles = new();
+
+    private double _sampleWorstStore;
 
     /// <summary>Where stored grids' bytes are kept.</summary>
     public IWGColdStoreBackend Backend { get; internal set; } = new WGColdStoreMemoryBackend();
@@ -253,6 +260,7 @@ public sealed partial class WGColdStoreSystem : EntitySystem
             Entities = CountTree(grid),
             StoredAt = _timing.CurTime,
             Hollow = _stasis.PolicyOf(grid, xform) is WGStasisPolicy.PlayerShip or WGStasisPolicy.Station,
+            Cycles = _cycles.Remove(grid, out var cycles) ? cycles + 1 : 1,
         };
 
         record.CleanupCandidate = _gridCleanup.WGColdStoreCandidate(grid, out record.CleanupAccumulator,
@@ -316,7 +324,14 @@ public sealed partial class WGColdStoreSystem : EntitySystem
                 return;
             }
 
-            job.Zip = Task.Run(() => Compress(text));
+            // Nothing is deleted unless the payload reads back; that is checked on the worker too.
+            var failVerify = FailNextVerify;
+            FailNextVerify = false;
+            job.Zip = Task.Run(() =>
+            {
+                var (zipped, ms) = Compress(text);
+                return (zipped != null && !failVerify && ReadsBack(zipped) ? zipped : null, ms);
+            });
             return;
         }
 
@@ -327,7 +342,7 @@ public sealed partial class WGColdStoreSystem : EntitySystem
         job.WriteMs = writeMs;
         if (bytes == null)
         {
-            Abort(job, "compression failed");
+            Abort(job, "the payload could not be compressed or did not read back");
             return;
         }
 
@@ -467,7 +482,8 @@ public sealed partial class WGColdStoreSystem : EntitySystem
         var deleted = _hullRetire.Last;
         var deleteMs = deleted.Name.Contains(record.Name) ? deleted.DeleteMs : 0;
         LastStore = (record.Name, record.Entities, job.Copy.CopyMs, job.Copy.CopyTicks, job.WriteMs, deleteMs, record.Bytes);
-        Log.Info($"Stored {record.Name} ({record.Key}): {record.Entities} entities, save {job.Copy.CopyMs:0.#} ms over {job.Copy.CopyTicks} ticks (worst {job.Copy.WorstMs:0.#}), write and gzip {job.WriteMs:0} ms on a worker, delete {deleteMs:0.#} ms, {record.Bytes} bytes.");
+        _sampleWorstStore = Math.Max(_sampleWorstStore, job.Copy.WorstMs);
+        Log.Info($"Stored {record.Name} ({record.Key}): {record.Entities} entities, save {job.Copy.CopyMs:0.#} ms over {job.Copy.CopyTicks} ticks (worst {job.Copy.WorstMs:0.#}), write, gzip and read-back {job.WriteMs:0} ms on a worker, delete {deleteMs:0.#} ms, {record.Bytes} bytes, store {record.Cycles} this round.");
         _job = null;
     }
 
@@ -492,6 +508,8 @@ public sealed partial class WGColdStoreSystem : EntitySystem
 
         _hullRetire.ReleaseParked(job.Grid);
         DropKept(job.Grid);
+        if (record.Cycles > 1)
+            _cycles[job.Grid] = record.Cycles - 1;
         _transform.SetCoordinates(job.Grid, new EntityCoordinates(record.Map, record.Position));
         _transform.SetLocalRotation(job.Grid, record.Rotation);
         Still(job.Grid);
@@ -619,6 +637,7 @@ public sealed partial class WGColdStoreSystem : EntitySystem
         _neverStore.Clear();
         _skipUntil.Clear();
         _restoreQueue.Clear();
+        _cycles.Clear();
         Backend.Clear();
         StoredEntities = 0;
         _job = null;
@@ -632,5 +651,30 @@ public sealed partial class WGColdStoreSystem : EntitySystem
         BytesGauge.Set(Backend.TotalBytes);
         WorstRestoreGauge.Set(_sampleWorstRestore);
         _sampleWorstRestore = 0;
+        WorstStoreGauge.Set(_sampleWorstStore);
+        _sampleWorstStore = 0;
+
+        var cycles = 0;
+        _dropped.Clear();
+        foreach (var (grid, count) in _cycles)
+        {
+            if (TerminatingOrDeleted(grid))
+                _dropped.Add(grid);
+            else
+                cycles = Math.Max(cycles, count);
+        }
+
+        foreach (var grid in _dropped)
+        {
+            _cycles.Remove(grid);
+        }
+
+        _dropped.Clear();
+        foreach (var record in _stored.Values)
+        {
+            cycles = Math.Max(cycles, record.Cycles);
+        }
+
+        MaxCyclesGauge.Set(cycles);
     }
 }

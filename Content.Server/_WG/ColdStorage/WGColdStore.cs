@@ -142,4 +142,10 @@ public sealed class WGStoredGrid
 
     /// <summary>An admin asked for it back: the next try ignores the retry delay and the failure cap.</summary>
     public bool RetryOverride;
+
+    /// <summary>Times this grid has been stored this round, this one included.</summary>
+    public int Cycles;
+
+    /// <summary>Where its bytes were written for an admin once its restores were given up on; null before that.</summary>
+    public string? RecoveryFile;
 }

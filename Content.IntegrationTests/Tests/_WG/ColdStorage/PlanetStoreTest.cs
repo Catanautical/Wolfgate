@@ -101,6 +101,30 @@ public sealed class PlanetStoreTest
             awake.AddRange(mobs.Where(m => !entMan.GetComponent<MetaDataComponent>(m).EntityPaused));
             asleep = Asleep(entMan, layers);
             Assert.That(store.Occupied(network, net, out var who), Is.False, $"Precondition: the world is empty, but {who}.");
+
+            // A file that does not read back deletes nothing.
+            store.FailNextVerify = true;
+            Assert.That(store.TryUnload(network, out var why), Is.True, why);
+        });
+
+        for (var tick = 0; tick < 20000 && store.Planets[network].State == WGPlanetStoreState.Saving; tick++)
+        {
+            await server.WaitRunTicks(5);
+        }
+
+        await server.WaitRunTicks(30);
+        await server.WaitAssertion(() =>
+        {
+            var failed = store.Planets[network];
+            Assert.That(failed.State, Is.EqualTo(WGPlanetStoreState.Loaded), "A save whose file did not read back went on.");
+            Assert.That(failed.LastError, Does.Contain("read back"));
+            Census(entMan, layers, out var still);
+            Assert.That(still, Is.EqualTo(total).Within(50), "A save whose file did not read back deleted something.");
+            Assert.That(Asleep(entMan, layers), Is.LessThanOrEqualTo(asleep), "A save that failed left things asleep.");
+
+            // Given up on for the round; let it try again for the real round trip.
+            failed.Never = false;
+            failed.LastError = null;
             Assert.That(store.TryUnload(network, out var why), Is.True, why);
         });
 
@@ -140,7 +164,7 @@ public sealed class PlanetStoreTest
                 Assert.That(mobs.All(entMan.EntityExists), Is.True, "A mob was deleted.");
                 Assert.That(mobs.All(m => entMan.GetComponent<MetaDataComponent>(m).EntityPaused), Is.True, "A mob is awake on an empty world.");
                 Assert.That(entMan.EntityExists(newcomer), Is.True, "What entered a stored thing after the save began was deleted with it.");
-                TestContext.Out.WriteLine($"Unloaded: {total} -> {left} entities; stored {planet.StoredEntities}, kept {planet.KeptEntities}; save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest tick {planet.WorstUnloadMs:0.#} ms, {planet.Bytes} bytes.");
+                TestContext.Out.WriteLine($"Unloaded: {total} -> {left} entities; stored {planet.StoredEntities}, kept {planet.KeptEntities}; save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest save tick {planet.SaveWorstMs:0.#} ms, slowest delete tick {planet.DeleteWorstMs:0.#} ms, {planet.Bytes} bytes.");
                 Assert.That(planet.SaveTicks, Is.GreaterThan(1), "The save ran in one tick, not in slices.");
             }));
 

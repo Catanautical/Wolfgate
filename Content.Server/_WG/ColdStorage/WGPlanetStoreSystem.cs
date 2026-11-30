@@ -14,6 +14,7 @@ using Content.Server.Station.Components;
 using Content.Server.Station.Systems;
 using Content.Shared.Mind;
 using Content.Shared.Mobs.Components;
+using Prometheus;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.EntitySerialization;
@@ -51,6 +52,30 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
     [Dependency] private WGContractSystem _contracts = default!;
     [Dependency] private StationSystem _station = default!;
     [Dependency] private StationJobsSystem _stationJobs = default!;
+
+    private static readonly Gauge WorldsGauge = Metrics.CreateGauge("wg_planetstore_worlds", "Worlds by planet store state",
+        new GaugeConfiguration { LabelNames = ["state"] });
+    private static readonly Gauge EntitiesGauge = Metrics.CreateGauge("wg_planetstore_entities", "Entities out of the world in unloaded planets");
+    private static readonly Gauge BytesGauge = Metrics.CreateGauge("wg_planetstore_bytes", "Compressed bytes held for unloaded planets");
+    private static readonly Gauge WorstTickGauge = Metrics.CreateGauge("wg_planetstore_worst_tick_ms",
+        "Longest single tick of planet store work since the last sample, by phase",
+        new GaugeConfiguration { LabelNames = ["phase"] });
+    private static readonly Counter UnloadsCounter = Metrics.CreateCounter("wg_planetstore_unloads_total", "Worlds unloaded");
+    private static readonly Counter LoadsCounter = Metrics.CreateCounter("wg_planetstore_loads_total", "Worlds loaded back");
+    private static readonly Counter CancelsCounter = Metrics.CreateCounter("wg_planetstore_cancels_total", "Unloads stopped before anything was deleted");
+    private static readonly Counter FailuresCounter = Metrics.CreateCounter("wg_planetstore_failures_total", "Failed saves and loads",
+        new CounterConfiguration { LabelNames = ["phase"] });
+
+    private const int PhaseSave = 0, PhaseDelete = 1, PhaseLoad = 2, PhaseFinish = 3, PhaseWake = 4;
+    private static readonly string[] PhaseNames = ["save", "delete", "load", "finish", "wake"];
+    private readonly double[] _sampleWorst = new double[PhaseNames.Length];
+
+    /// <summary>Entities this system put to sleep that are to wake, a slice a tick, and how far that has got.</summary>
+    private readonly List<EntityUid> _wakeQueue = new();
+    private int _wakeNext;
+
+    /// <summary>For tests: the next save's file is treated as one that did not read back.</summary>
+    public bool FailNextVerify;
 
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ArrivalHold = TimeSpan.FromSeconds(120);
@@ -102,8 +127,9 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
         Subs.CVar(_cfg, WGPlanetStoreCVars.Enabled, value => _enabled = value, true);
         Subs.CVar(_cfg, WGPlanetStoreCVars.Idle, value => _idle = value, true);
         // A budget of nothing would never write an entity and hold the one save slot for good.
-        Subs.CVar(_cfg, WGPlanetStoreCVars.BudgetMs, value => _budgetMs = Math.Max(value, MinBudgetMs), true);
-        Subs.CVar(_cfg, WGPlanetStoreCVars.UrgentMs, value => _urgentMs = Math.Max(value, MinBudgetMs), true);
+        // Nor may a slice outrun the urgent ceiling, however it is set.
+        Subs.CVar(_cfg, WGPlanetStoreCVars.BudgetMs, value => _budgetMs = Math.Clamp(value, MinBudgetMs, (float) WGGridStasisSystem.UrgentCeilingMs), true);
+        Subs.CVar(_cfg, WGPlanetStoreCVars.UrgentMs, value => _urgentMs = Math.Clamp(value, MinBudgetMs, (float) WGGridStasisSystem.UrgentCeilingMs), true);
 
         _serializerErrors = new ErrorCounter(this);
         _logs.GetSawmill("entity_serializer").AddHandler(_serializerErrors);
@@ -130,6 +156,8 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
         _planets.Clear();
         _away.Clear();
         _arriving.Clear();
+        _wakeQueue.Clear();
+        _wakeNext = 0;
         _saving = null;
         StoredEntities = 0;
     }
@@ -181,11 +209,14 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
     {
         base.Update(frameTime);
 
+        StepWakeQueue();
+
         var now = _timing.CurTime;
         if (now >= _nextLook)
         {
             _nextLook = now + LookEvery;
             Look(now);
+            SampleGauges();
         }
 
         // Loads first: someone is waiting on them.
@@ -225,7 +256,7 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
                     }
 
                     planet.EmptySince ??= now;
-                    if (_saving == null && !planet.Never && (now - planet.EmptySince.Value).TotalSeconds >= _idle)
+                    if (_saving == null && _wakeQueue.Count == 0 && !planet.Never && (now - planet.EmptySince.Value).TotalSeconds >= _idle)
                         BeginUnload(planet, net);
                     break;
 
@@ -234,6 +265,9 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
                 case WGPlanetStoreState.Unloaded:
                     if (!wanted || planet.Failures >= MaxFailures)
                         break;
+
+                    if (planet.State == WGPlanetStoreState.Saving)
+                        CancelsCounter.Inc();
 
                     if (planet.State == WGPlanetStoreState.Saving)
                         Log.Info($"Stopped unloading {planet.Name}, nothing deleted: {(occupied ? Loc.GetString(why) : "the planet store was turned off")}.");
@@ -389,7 +423,7 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
 
         if (!_enabled)
             reason = "wg-planetstore-why-disabled";
-        else if (_saving != null)
+        else if (_saving != null || _wakeQueue.Count > 0)
             reason = "wg-planetstore-why-busy";
         else if (planet.State != WGPlanetStoreState.Loaded)
             reason = "wg-planetstore-why-not-loaded";
@@ -456,6 +490,37 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
                 && Environment.CurrentManagedThreadId == _thread
                 && system._slicing is { } planet)
                 planet.Errors++;
+        }
+    }
+
+    /// <summary>Records a tick's time for a phase against the worst since the last sample.</summary>
+    private void NotePhase(int phase, double ms)
+    {
+        _sampleWorst[phase] = Math.Max(_sampleWorst[phase], ms);
+    }
+
+    private void SampleGauges()
+    {
+        Span<int> states = stackalloc int[5];
+        long bytes = 0;
+        foreach (var planet in _planets.Values)
+        {
+            states[(int) planet.State]++;
+            if (planet.File != null)
+                bytes += planet.File.Length;
+        }
+
+        foreach (var state in Enum.GetValues<WGPlanetStoreState>())
+        {
+            WorldsGauge.WithLabels(state.ToString().ToLowerInvariant()).Set(states[(int) state]);
+        }
+
+        EntitiesGauge.Set(StoredEntities);
+        BytesGauge.Set(bytes);
+        for (var i = 0; i < PhaseNames.Length; i++)
+        {
+            WorstTickGauge.WithLabels(PhaseNames[i]).Set(_sampleWorst[i]);
+            _sampleWorst[i] = 0;
         }
     }
 
@@ -564,6 +629,9 @@ public sealed class WGStoredPlanet
     public Dictionary<EntityUid, int>? Ids;
 
     public int Next;
+
+    /// <summary>How far the delete has got through <see cref="Entities"/> left outside their trees.</summary>
+    public int SweepNext;
     public int Errors;
     public int StoredEntities;
     public int KeptEntities;
@@ -580,9 +648,13 @@ public sealed class WGStoredPlanet
 
     public int SaveTicks;
     public int DeleteTicks;
+    public int FinishTicks;
 
-    /// <summary>The longest single tick of this unload's save or delete, in milliseconds.</summary>
-    public double WorstUnloadMs;
+    /// <summary>The longest single tick of each phase of the last unload or load, in milliseconds.</summary>
+    public double SaveWorstMs, DeleteWorstMs, FinishWorstMs;
+
+    /// <summary>What a load leaves to do, while it is being done; null otherwise.</summary>
+    internal WGPlanetFinish? Finish;
 
     /// <summary>What stood on the layers and hulls when the unload began, still to be sorted.</summary>
     internal readonly List<EntityUid> Pending = new();
@@ -600,4 +672,17 @@ public sealed class WGStoredPlanet
     internal Task? Parse;
     internal MappingDataNode? Data;
     internal StagedGridLoad? Load;
+}
+
+/// <summary>What is left of a world's load once the engine has built it: re-init, waking and catch-up.</summary>
+internal sealed class WGPlanetFinish
+{
+    public List<EntityUid> Loaded = default!;
+    public TimeSpan Away;
+    public IReadOnlyDictionary<int, EntityUid>? UidMap;
+    public int Phase;
+    public int Next;
+    public readonly List<EntityUid> Clients = new();
+    public readonly List<EntityUid> Servers = new();
+    public readonly Dictionary<EntityUid, EntityUid> Became = new();
 }

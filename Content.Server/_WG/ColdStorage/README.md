@@ -10,13 +10,14 @@ keeps only what someone can see or use loaded, in three tiers:
 | Tier | State | Cost | Wakes in |
 |---|---|---|---|
 | Live | Someone is aboard or near. Simulated as now. | Full | - |
-| Stasis | Nobody near for a few minutes. Paused where it stands; keeps every entity and all state. | Memory only | One tick |
-| Stored | In stasis long enough. Saved and deleted, leaving one stand-in entity; an owned ship keeps its own grid as the stand-in and only what is on it goes. Kept in server memory for the round (a database row is planned). | Its compressed bytes | A few milliseconds a tick, before anyone can see it; at once if they are already near |
+| Stasis | Nobody near for a few minutes. Paused where it stands; keeps every entity and all state. | Memory only | A tick or a few |
+| Stored | In stasis long enough. Saved and deleted, leaving one stand-in entity; an owned ship keeps its own grid as the stand-in and only what is on it goes. Kept in server memory for the round (a database row is planned). | Its compressed bytes | A few milliseconds a tick, before anyone can see it; up to 20 ms a tick if they are already near |
 
 A stored grid's stand-in keeps its place in the world: its radar blip, name, owner, position, drift and outline. A
-player approaching or plotting a jump to it brings the grid back before it is in view. Planned: an owner logging in
-waking it, and applying the time that passed while stored (fuel, power, spoilage) when it wakes; today it resumes as it
-was saved.
+player approaching or plotting a jump to it brings the grid back before it is in view, and an owner taking a body
+brings their stored ships back. On the way back the time away is applied to rot, plant growth and batteries that
+recharge themselves (see Catch-up); what needs power is not caught up, as an owned ship is only stored with its power
+off.
 
 The unit is always a whole grid, never single entities: a ship is a closed unit with its own air, power and links, so
 it can be saved and rebuilt intact. Anything outside that points into a grid (a deed, a dock, an NPC's home) points at
@@ -62,10 +63,15 @@ map, vehicle cabins and asteroids never do.
 
 `Wake(grid, hold)` wakes a grid this tick and keeps it awake for `hold` (60 s); `Pin`/`Unpin` hold it awake for as long
 as any pin is held; `WGGridStasisChangedEvent` is raised on the grid when it starts going into stasis and when it
-wakes. Waking a grid within PVS range plus 32 m, or for a mind, pin, hold or jump, happens whole that tick; the rest is
-done within `wg.stasis.budget_ms` (2 ms) a tick. A grid in stasis is swept every `wg.stasis.sweep` (60 s) for anything
-that turned up since. `wg.stasis.enabled` (off) turns it all off and wakes every grid at once; tests run with it off
-unless they turn it on. Gauges: `wg_stasis_grids{state}`, `wg_stasis_entities` and `wg_stasis_worst_tick_ms`.
+wakes. A `Wake` or `Pin` call wakes the grid whole that tick, since its caller needs it now. A grid a viewer comes
+within PVS range plus 32 m of, or one a hold, jump or policy change wakes, goes ahead of the budget, up to
+`UrgentCeilingMs` (20 ms) a tick; the rest is done within `wg.stasis.budget_ms` (2 ms) a tick. A grid in stasis is
+swept every `wg.stasis.sweep` (60 s) for anything that turned up since. `wg.stasis.enabled` (off) is the kill switch:
+turning it off stops all watching and wakes what stasis paused `wg.stasis.drain_ms` (5 ms) a tick, so a live server
+with 300,000 paused entities drains in seconds without a stall; `wg_stasis wakeall` wakes everything in that tick.
+Tests run with it off unless they turn it on. Gauges: `wg_stasis_grids{state}`, `wg_stasis_entities`,
+`wg_stasis_worst_tick_ms` and `wg_stasis_max_cycles` (most pauses of one grid); counters `wg_stasis_pauses_total`
+and `wg_stasis_wakes_total{reason}` (viewer, viewer_near, pin, hold, ftl, policy, call, map_change, drain, admin).
 
 Never paused, on any grid: docks, spawn points, cryo pods and cryo sleep points (each with everything inside),
 bodies with a mind, and any ID card or voucher holding a ship deed (the item only, even in a paused locker). Stasis is
@@ -120,8 +126,9 @@ veto with `WGColdStoreCheckEvent`. A grid whose save fails is put back and never
 
 Storing is one grid at a time: the hull is parked and copied in slices by `WGHullRetireSystem.CopyParked` (nothing is
 ever stripped), the YAML is written and gzipped on a worker and kept by an `IWGColdStoreBackend` (in memory for now),
-then the stand-in is placed, `WGGridStoredEvent` is raised and the hull is deleted in slices. Any throw, or a
-serializer error logged while one of its own slices runs, aborts. The kept hull is never pruned or stripped, so an
+then the stand-in is placed, `WGGridStoredEvent` is raised and the hull is deleted in slices. Before anything is
+deleted, the worker unpacks the gzipped payload again and parses it; one that does not read back aborts the store.
+Any throw, or a serializer error logged while one of its own slices runs, aborts too. The kept hull is never pruned or stripped, so an
 abort puts it back unchanged; if its map went meanwhile it is deleted as the map would have deleted it. The stand-in sits at the centre of the grid's bounds with `WGStoredGridComponent`, a static body with no
 fixtures and a `RadarBlip` the size of those bounds in the grid's IFF colour (none for a hidden grid); it shows no
 label or tile outline. Space and grid cleanup leave it alone.
@@ -132,7 +139,10 @@ a paused staging map, over several ticks or in one call (see `wg.coldstore.resto
 shields and the other map-init state a load skips), placed, nudged off any grid now in the way, held awake 60 s and
 `WGGridRestoredEvent` is raised. A failed load, or a hull that still overlaps a grid after being moved on eight times,
 keeps the stand-in and bytes, logs an error and stays queued for a retry once a minute, three tries in all; after that
-only an admin restore tries it again. A grid that grid cleanup would have deleted keeps cleanup's clock while stored, reset by a player near;
+only an admin restore tries it again. A kept hull (an owned ship or a station) given up on that way has its payload
+written to `/wg_coldstore/<key>.yml.gz` in the server's data directory, admins are told in admin chat and its owners
+if they are on, and its record stays: the hull can't be sold empty, and neither grid cleanup nor the stored cleanup
+clock takes it. A grid that grid cleanup would have deleted keeps cleanup's clock while stored, reset by a player near;
 when it runs out the stand-in and bytes are deleted. Records are dropped at round end.
 
 State a save does not write is carried or redone. Each pipe carries its share of its net's gas through the save in a
@@ -158,11 +168,13 @@ paused is caught up: what stayed awake aboard lived through the time already. Ot
 systems can add their own with `WGGridCatchUpEvent`. Power, breakers, doors, lockers, stacks, damage, solutions, tile air, canisters, decals, device
 links, access and names come back.
 
-Gauges: `wg_coldstore_grids`, `wg_coldstore_entities`, `wg_coldstore_bytes`, `wg_coldstore_worst_restore_ms`, and
-counters for stores, restores, aborts, failed loads and expiries; `wg_entcensus` shows the stored totals.
+Gauges: `wg_coldstore_grids`, `wg_coldstore_entities`, `wg_coldstore_bytes`, `wg_coldstore_worst_restore_ms`,
+`wg_coldstore_worst_store_tick_ms` and `wg_coldstore_max_cycles` (most stores of one grid this round), and counters
+for stores, restores, aborts, failed loads and expiries; `wg_entcensus` shows the stored totals.
 `wg.coldstore.restore_budget_ms` (4) spreads a restore's load over ticks: the bytes are unpacked and parsed on a
 worker thread, then the engine builds the grid that many milliseconds a tick (`MapLoaderSystem.BeginLoadGrid`, a
-Lupine patch). Once what woke the grid is within 150 m the rest is done at once; 0 loads in one call as before.
+Lupine patch). Once what woke the grid is within 150 m the rest goes ahead of the budget, up to `UrgentCeilingMs`
+(20 ms) a tick; 0 loads in one call as before (admin restores and sales still load in one call).
 `wg.coldstore.max_restore_ms` (50) only marks restores whose slowest tick was over it in the log.
 `wg_coldstore` (Debug) lists stored grids, `wg_coldstore store <grid>` stores one now (whether or not it is in stasis; every other rule still holds;
 refused while storing or stasis is off) or says why not, `wg_coldstore restore <stand-in>` brings one back now, and
@@ -202,8 +214,13 @@ about 129,000 entities, nine in ten of an empty sector, and most of it is walls,
 is near.
 
 A world that has had nobody on it for `wg.planetstore.idle` (600 s) is sorted, saved into one file and what the file
-holds is deleted, each `wg.planetstore.budget_ms` (4) a tick; assembling and compressing the file run on a worker. The
-`Unloaded` log line gives the save and delete totals with their tick counts and the slowest single tick. What stays:
+holds is deleted, each `wg.planetstore.budget_ms` (4) a tick. Assembling, compressing and reading the file back run on
+a worker, and nothing is deleted unless it parses again. Coming back, the engine's load, then the re-init, waking and
+catch-up are each done a slice a tick too, and what this system put to sleep wakes from a queue at most
+`UrgentCeilingMs` (20 ms) a tick; neither budget cvar can be set above that ceiling. The `Unloaded` and `Loaded` log
+lines give each phase's total, its tick count and its slowest tick. Gauges: `wg_planetstore_worlds{state}`,
+`wg_planetstore_entities`, `wg_planetstore_bytes` and `wg_planetstore_worst_tick_ms{phase}` (save, delete, load,
+finish, wake); counters for unloads, loads, cancels and failures by phase. What stays:
 
 - the layers themselves, their terrain and air, and the orbit layer with everything on it;
 - every hull standing on the world, emptied like an owned ship's, so whatever points at the grid still does;
@@ -237,6 +254,52 @@ world should pass `PlanetStoreTest` before the switch is turned on for it.
 reason, while the store is off or anything keeps the world loaded, since the next look would stop it. A save stopped
 that way logs why.
 
+## Known gaps and roadmap
+
+Not built yet; each is a reason to watch a test merge closely.
+
+- **One scheduler.** Stasis, the cold store and the planet store each keep their own per-tick budget, so in the worst
+  tick they can add up. One shared work scheduler with one budget across all three is the next step.
+- **Thrash.** Nothing yet stops a grid cycling: store only beyond 1.25 times `wg.coldstore.restore_range`, a minimum
+  stay after a restore, and floors on how far pressure may shrink the idle timers. The cycle gauges show whether it is
+  needed.
+- **Pressure governor.** It acts as soon as it is on. Wanted: a shadow mode that only reports what it would do, a
+  deadband and dwell time, and a tick-time input or a count of unpaused entities only (it counts paused ones now, so
+  stasis can't bring it down).
+- **Missed wakes.** Wakes are pushed by the systems that act on a grid. A slow liveness backstop, and a test that
+  audits that every system acting on another grid wakes or pins it, would catch one that forgets.
+- **Per-world switch.** The planet store is on or off for every world; an allowlist would let one world go first.
+- **Catch-up.** A grid that goes from stasis into the store gets its absence once, from the stasis start; that and
+  per-system caps on what catch-up may do (plant cycles are capped, the rest is not) need their own tests.
+- **Across restarts.** Stored grids live in memory for the round. Keeping them over a restart needs a versioned
+  envelope, `migration.yml` applied on load instead of `migrate: false`, a durable atomic commit before the delete, and
+  a persisted world clock.
+
+## Field test plan
+
+Each stage is a cvar change on the test-merge server, held for at least a few populated sessions before the next.
+
+| Stage | Switches | Watch |
+|---|---|---|
+| S0 | everything off | baseline tick times at the population of later stages |
+| S1 | `wg.stasis.enabled` | ownerless grids only; `wg_stasis_*`, wakes by reason |
+| S2 | `wg.stasis.stations`, then `wg.stasis.npc_ships` | station and NPC behaviour on waking |
+| S3 | `wg.pressure.enabled` | shadow mode first, once built; until then, a quiet round |
+| S4 | `wg.coldstore.enabled` | wreck stores and restores; a kill-switch drill (turn stasis and storing off mid-round) |
+| S5 | `wg.planetstore.enabled` | one world first, and only once per-tick costs are shown bounded |
+| S6 | `wg.coldstore.stations` | station stores and restores |
+| S7 | `wg.stasis.player_ships`, `wg.coldstore.player_ships` | owned ships, last |
+
+A stage passes when, against S0 at matched population:
+
+- the p99 tick is no worse;
+- no tick these systems spend is over 250 ms;
+- each system's per-tick p99 is within its budget plus 1 ms;
+- there are no load failures over at least 500 wreck restores and at least 50 planet loads;
+- at least 99% of restores finish before the viewer is within PVS range;
+- no grid wakes and sleeps more than 4 times an hour;
+- the kill switch returns to baseline with no tick over 100 ms.
+
 ## Limits
 
 - The entity count becomes proportional to players, not zero. 150 players spread over ships and stations still hold a
@@ -263,6 +326,7 @@ that way logs why.
 - [`Content.Server/_WG/ColdStorage/WGColdStoreSystem.cs`](WGColdStoreSystem.cs)
 - [`Content.Server/_WG/ColdStorage/WGColdStoreSystem.Eligibility.cs`](WGColdStoreSystem.Eligibility.cs)
 - [`Content.Server/_WG/ColdStorage/WGColdStoreSystem.Keep.cs`](WGColdStoreSystem.Keep.cs)
+- [`Content.Server/_WG/ColdStorage/WGColdStoreSystem.Recovery.cs`](WGColdStoreSystem.Recovery.cs)
 - [`Content.Server/_WG/ColdStorage/WGColdStoreSystem.Restore.cs`](WGColdStoreSystem.Restore.cs)
 - [`Content.Server/_WG/ColdStorage/WGColdStoreSystem.Staged.cs`](WGColdStoreSystem.Staged.cs)
 - [`Content.Server/_WG/ColdStorage/WGEntityPressureSystem.cs`](WGEntityPressureSystem.cs)

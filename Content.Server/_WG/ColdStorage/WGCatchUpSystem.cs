@@ -72,6 +72,20 @@ public sealed class WGCatchUpSystem : EntitySystem
     }
 
     /// <summary>
+    /// Ends a catch-up done a slice at a time with <see cref="CatchUpOne"/>: counts it and raises
+    /// <see cref="WGGridCatchUpEvent"/>, as the one-call forms do. Does nothing for an absence under a minute.
+    /// </summary>
+    public void FinishCatchUp(EntityUid grid, TimeSpan elapsed)
+    {
+        if (!_enabled || elapsed < Shortest || TerminatingOrDeleted(grid))
+            return;
+
+        CaughtUp++;
+        var ev = new WGGridCatchUpEvent(grid, elapsed);
+        RaiseLocalEvent(grid, ref ev, true);
+    }
+
+    /// <summary>
     /// Applies an absence to everything on a grid, for one that was stored whole. Does nothing for one under a minute.
     /// </summary>
     public void CatchUp(EntityUid grid, TimeSpan elapsed)

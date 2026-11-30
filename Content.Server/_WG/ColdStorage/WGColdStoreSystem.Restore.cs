@@ -239,7 +239,11 @@ public sealed partial class WGColdStoreSystem
         if (_job is { } job && job.Grid == grid)
             return false;
 
-        return !_stored.TryGetValue(grid, out var record) || !record.Hollow || RestoreNow(grid);
+        if (!_stored.TryGetValue(grid, out var record) || !record.Hollow)
+            return true;
+
+        // Given up on: its payload waits for an admin, and the hull is not sold or emptied meanwhile.
+        return !GivenUp(record) && RestoreNow(grid);
     }
 
     /// <summary>Whether a stored grid's bytes are still held.</summary>
@@ -332,6 +336,7 @@ public sealed partial class WGColdStoreSystem
         _stasis.Forget(grid);
         _stasis.Wake(grid, RestoreHold);
         _catchUp.CatchUp(grid, _timing.CurTime - record.AwaySince);
+        _cycles[grid] = record.Cycles;
 
         var ev = new WGGridRestoredEvent(grid, grid);
         RaiseLocalEvent(ref ev);
@@ -368,6 +373,7 @@ public sealed partial class WGColdStoreSystem
         cleanup.CleanupAccumulator = record.CleanupAccumulator;
         _stasis.Wake(grid, RestoreHold);
         _catchUp.CatchUp(grid, _timing.CurTime - record.AwaySince);
+        _cycles[grid] = record.Cycles;
 
         var standIn = record.StandIn;
         var ev = new WGGridRestoredEvent(standIn, grid);
@@ -414,6 +420,9 @@ public sealed partial class WGColdStoreSystem
         var kept = Backend.TryGet(record.Key, out _) ? "Its stand-in and bytes are kept" : "Its stand-in is kept";
         var next = retry ? $"; tried again in {RetryEvery.TotalSeconds:0} s" : "; left for an admin";
         Log.Error($"Could not restore stored grid {record.Name} ({record.Key}), try {record.Failures} of {MaxFailures}: {why}. {kept}{next}.");
+
+        if (!retry && record.Hollow)
+            KeepForRecovery(record, why);
     }
 
     /// <summary>Drops a stored grid's record and bytes; the stand-in is the caller's.</summary>
@@ -469,7 +478,8 @@ public sealed partial class WGColdStoreSystem
         _expired.Clear();
         foreach (var (standIn, record) in _stored)
         {
-            if (!record.CleanupCandidate)
+            // One given up on keeps its bytes for an admin, whatever cleanup's clock says.
+            if (!record.CleanupCandidate || GivenUp(record))
                 continue;
 
             var seconds = (float) (now - record.CleanupSeen).TotalSeconds;

@@ -6,9 +6,16 @@ namespace Content.Server._WG.ColdStorage;
 [CVarDefs]
 public sealed class WGStasisCVars
 {
-    /// <summary>Master switch for grid stasis in space; turning it off wakes every grid at once.</summary>
+    /// <summary>
+    /// Master switch for grid stasis in space. Turning it off wakes every grid in stasis over the next ticks,
+    /// <see cref="DrainBudget"/> a tick; <c>wg_stasis wakeall</c> wakes them at once.
+    /// </summary>
     public static readonly CVarDef<bool> Enabled =
         CVarDef.Create("wg.stasis.enabled", false, CVar.SERVERONLY);
+
+    /// <summary>Milliseconds a tick may spend waking grids after stasis is turned off.</summary>
+    public static readonly CVarDef<float> DrainBudget =
+        CVarDef.Create("wg.stasis.drain_ms", 5f, CVar.SERVERONLY);
 
     /// <summary>Seconds a grid must go unattended before it is put in stasis.</summary>
     public static readonly CVarDef<float> Idle =
@@ -22,7 +29,10 @@ public sealed class WGStasisCVars
     public static readonly CVarDef<float> WakeRange =
         CVarDef.Create("wg.stasis.wake_range", 96f, CVar.SERVERONLY);
 
-    /// <summary>Milliseconds a tick may spend pausing and waking; a grid someone is about to see wakes whole regardless.</summary>
+    /// <summary>
+    /// Milliseconds a tick may spend pausing and waking. A grid someone is about to see goes ahead of it, up to
+    /// <see cref="WGGridStasisSystem.UrgentCeilingMs"/> a tick.
+    /// </summary>
     public static readonly CVarDef<float> Budget =
         CVarDef.Create("wg.stasis.budget_ms", 2f, CVar.SERVERONLY);
 

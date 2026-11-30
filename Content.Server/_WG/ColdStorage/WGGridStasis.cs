@@ -54,8 +54,11 @@ public sealed class WGStasisGrid
     /// <summary>Metres to the nearest attendee of its dock group at the last look; 0 for someone aboard.</summary>
     public float Distance = float.MaxValue;
 
-    /// <summary>Woken whole in one tick, whatever it costs.</summary>
+    /// <summary>Woken ahead of the budget, up to <see cref="WGGridStasisSystem.UrgentCeilingMs"/> a tick.</summary>
     public bool Urgent;
+
+    /// <summary>Times it has gone into stasis since stasis was last turned on.</summary>
+    public int Cycles;
 
     /// <summary>What this grid paused, in the order it went: mobs last.</summary>
     public readonly List<EntityUid> Paused = new();

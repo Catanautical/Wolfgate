@@ -111,11 +111,22 @@ public sealed class GridStasisTest
             await server.WaitRunTicks(pair.SecondsToTicks(1.5f));
             await server.WaitAssertion(() => Assert.That(Paused(entMan, newcomer), Is.True, "The sweep left a newcomer awake."));
 
-            // Turned off, everything wakes at once.
+            // Turned off, everything wakes over the next ticks, a budget a tick, and nothing is watched afterwards.
             await server.WaitPost(() => server.CfgMan.SetCVar(WGStasisCVars.Enabled, false));
             await server.WaitAssertion(() =>
             {
                 Assert.That(stasis.IsInStasis(wreck.Grid), Is.False);
+                Assert.That(stasis.Draining, Is.True, "Turning stasis off woke everything in the same call.");
+            });
+            for (var tick = 0; tick < 300 && stasis.Draining; tick++)
+            {
+                await server.WaitRunTicks(1);
+            }
+
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(stasis.Draining, Is.False, "The drain never finished.");
+                Assert.That(stasis.Grids, Is.Empty, "Grids are still watched with stasis off.");
                 Assert.That(Paused(entMan, wreck.Item) || Paused(entMan, wreck.Mouse) || Paused(entMan, newcomer), Is.False, "Turning stasis off left things paused.");
             });
         }

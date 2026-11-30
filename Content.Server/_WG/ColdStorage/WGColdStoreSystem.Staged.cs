@@ -13,7 +13,10 @@ namespace Content.Server._WG.ColdStorage;
 /// </summary>
 public sealed partial class WGColdStoreSystem
 {
-    /// <summary>Metres within which what woke a stored grid is too near to wait: the rest of the load is done at once.</summary>
+    /// <summary>
+    /// Metres within which what woke a stored grid is too near to wait: the rest of the load goes ahead of the budget,
+    /// up to <see cref="WGGridStasisSystem.UrgentCeilingMs"/> a tick.
+    /// </summary>
     public const float UrgentRange = 150f;
 
     private sealed class StagedRestore(WGStoredGrid record, float priority)
@@ -77,7 +80,8 @@ public sealed partial class WGColdStoreSystem
 
             try
             {
-                active.Parse.Wait();
+                if (!active.Parse.Wait(TimeSpan.FromMilliseconds(WGGridStasisSystem.UrgentCeilingMs)))
+                    return;
             }
             catch (AggregateException)
             {
@@ -98,7 +102,7 @@ public sealed partial class WGColdStoreSystem
         var watch = Stopwatch.StartNew();
         active.Ticks++;
         active.Load ??= BeginLoad(record, data);
-        var budget = urgent ? TimeSpan.MaxValue : TimeSpan.FromMilliseconds(_restoreBudgetMs);
+        var budget = TimeSpan.FromMilliseconds(urgent ? Math.Max(WGGridStasisSystem.UrgentCeilingMs, _restoreBudgetMs) : _restoreBudgetMs);
         if (!_loader.StepLoad(active.Load, budget))
         {
             active.WorstMs = Math.Max(active.WorstMs, watch.Elapsed.TotalMilliseconds);

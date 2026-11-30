@@ -37,7 +37,9 @@ public sealed partial class WGPlanetStoreSystem
         planet.DeleteMs = 0;
         planet.SaveTicks = 0;
         planet.DeleteTicks = 0;
-        planet.WorstUnloadMs = 0;
+        planet.SaveWorstMs = 0;
+        planet.DeleteWorstMs = 0;
+        planet.SweepNext = 0;
         planet.Zip = null;
         planet.File = null;
         planet.LoadWanted = false;
@@ -238,7 +240,7 @@ public sealed partial class WGPlanetStoreSystem
             var bytes = planet.Zip.IsCompletedSuccessfully ? planet.Zip.GetAwaiter().GetResult() : null;
             if (bytes == null)
             {
-                FailSave(planet, "the file could not be written");
+                FailSave(planet, "the file could not be written, or did not read back");
                 return;
             }
 
@@ -290,10 +292,17 @@ public sealed partial class WGPlanetStoreSystem
                 return;
             }
 
-            // Every entity is written; putting the file together and compressing it touch no entity, so they run
-            // on a worker. A throw there faults the task and fails the save.
+            // Every entity is written; putting the file together, compressing it and reading it back touch no
+            // entity, so they run on a worker. Nothing is deleted unless the file parses again. A throw there faults
+            // the task and fails the save.
             var name = planet.Name;
-            planet.Zip = Task.Run(() => Compress(_shipyard.WGWriteCopy(serializer.Write(), name)));
+            var failVerify = FailNextVerify;
+            FailNextVerify = false;
+            planet.Zip = Task.Run(() =>
+            {
+                var bytes = Compress(_shipyard.WGWriteCopy(serializer.Write(), name));
+                return bytes != null && !failVerify && WGColdStoreSystem.ReadsBack(bytes) ? bytes : null;
+            });
             NoteSaveTick(planet);
         }
         catch (Exception e)
@@ -312,7 +321,8 @@ public sealed partial class WGPlanetStoreSystem
         var ms = _timer.Elapsed.TotalMilliseconds;
         planet.SaveMs += ms;
         planet.SaveTicks++;
-        planet.WorstUnloadMs = Math.Max(planet.WorstUnloadMs, ms);
+        planet.SaveWorstMs = Math.Max(planet.SaveWorstMs, ms);
+        NotePhase(PhaseSave, ms);
     }
 
     /// <summary>Stops a save that has deleted nothing and leaves the world as it was.</summary>
@@ -324,11 +334,7 @@ public sealed partial class WGPlanetStoreSystem
         }
 
         Wake(planet);
-        foreach (var uid in planet.Froze)
-        {
-            _stash.WakeEntity(uid);
-        }
-
+        QueueWake(planet.Froze);
         planet.Froze.Clear();
         planet.Serializer = null;
         planet.Zip = null;
@@ -348,11 +354,15 @@ public sealed partial class WGPlanetStoreSystem
     {
         planet.Never = true;
         planet.LastError = why;
+        FailuresCounter.WithLabels("save").Inc();
         Log.Error($"Could not unload {planet.Name}: {why}. Nothing was deleted; it stays loaded for the round.");
         CancelSave(planet);
     }
 
-    /// <summary>Starts atmos again on a world's layers and hulls and wakes what this system put to sleep.</summary>
+    /// <summary>
+    /// Starts atmos again on a world's layers and hulls, and queues what this system put to sleep to be woken over
+    /// the next ticks.
+    /// </summary>
     private void Wake(WGStoredPlanet planet)
     {
         foreach (var uid in planet.Hollow)
@@ -362,12 +372,41 @@ public sealed partial class WGPlanetStoreSystem
         }
 
         planet.Hollow.Clear();
-        foreach (var uid in planet.Slept)
+        QueueWake(planet.Slept);
+        planet.Slept.Clear();
+    }
+
+    /// <summary>Queues entities to be woken, <see cref="WGGridStasisSystem.UrgentCeilingMs"/> a tick at most.</summary>
+    private void QueueWake(List<EntityUid> uids)
+    {
+        _wakeQueue.AddRange(uids);
+    }
+
+    /// <summary>Wakes queued entities until the tick has spent the urgent ceiling: someone may be arriving.</summary>
+    private void StepWakeQueue()
+    {
+        if (_wakeQueue.Count == 0)
+            return;
+
+        _timer.Restart();
+        while (_wakeNext < _wakeQueue.Count)
         {
-            _stash.WakeEntity(uid);
+            if (_timer.Elapsed.TotalMilliseconds >= WGGridStasisSystem.UrgentCeilingMs)
+            {
+                NotePhase(PhaseWake, _timer.Elapsed.TotalMilliseconds);
+                return;
+            }
+
+            var end = Math.Min(_wakeQueue.Count, _wakeNext + 32);
+            for (; _wakeNext < end; _wakeNext++)
+            {
+                _stash.WakeEntity(_wakeQueue[_wakeNext]);
+            }
         }
 
-        planet.Slept.Clear();
+        NotePhase(PhaseWake, _timer.Elapsed.TotalMilliseconds);
+        _wakeQueue.Clear();
+        _wakeNext = 0;
     }
 
     /// <summary>
@@ -395,13 +434,26 @@ public sealed partial class WGPlanetStoreSystem
             Del(top);
         }
 
-        foreach (var uid in planet.Entities)
+        // What was written and has left its tree since goes on its own.
+        while (planet.SweepNext < planet.Entities.Count)
         {
-            if (!TerminatingOrDeleted(uid))
-                Del(uid);
+            if (_timer.Elapsed.TotalMilliseconds >= budget)
+            {
+                NoteDeleteTick(planet);
+                return;
+            }
+
+            var end = Math.Min(planet.Entities.Count, planet.SweepNext + 256);
+            for (; planet.SweepNext < end; planet.SweepNext++)
+            {
+                var uid = planet.Entities[planet.SweepNext];
+                if (!TerminatingOrDeleted(uid))
+                    Del(uid);
+            }
         }
 
         NoteDeleteTick(planet);
+        UnloadsCounter.Inc();
         planet.Tops.Clear();
         planet.Entities.Clear();
         planet.Next = 0;
@@ -411,7 +463,7 @@ public sealed partial class WGPlanetStoreSystem
         if (_saving == planet)
             _saving = null;
 
-        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest tick {planet.WorstUnloadMs:0.#} ms, {planet.Bytes} bytes.");
+        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest save tick {planet.SaveWorstMs:0.#} ms, slowest delete tick {planet.DeleteWorstMs:0.#} ms, {planet.Bytes} bytes.");
     }
 
     /// <summary>Adds this tick's delete slice to the totals and to the slowest tick of the unload.</summary>
@@ -420,7 +472,8 @@ public sealed partial class WGPlanetStoreSystem
         var ms = _timer.Elapsed.TotalMilliseconds;
         planet.DeleteMs += ms;
         planet.DeleteTicks++;
-        planet.WorstUnloadMs = Math.Max(planet.WorstUnloadMs, ms);
+        planet.DeleteWorstMs = Math.Max(planet.DeleteWorstMs, ms);
+        NotePhase(PhaseDelete, ms);
     }
 
     /// <summary>Moves out of a tree about to be deleted whatever is in it that the file does not hold.</summary>
@@ -485,6 +538,17 @@ public sealed partial class WGPlanetStoreSystem
     /// </summary>
     private void StepLoading(WGStoredPlanet planet)
     {
+        if (planet.Finish is { } finish)
+        {
+            _timer.Restart();
+            planet.FinishTicks++;
+            StepFinish(planet, finish, Urgent(planet) ? _urgentMs : _budgetMs);
+            var ms = _timer.Elapsed.TotalMilliseconds;
+            planet.FinishWorstMs = Math.Max(planet.FinishWorstMs, ms);
+            NotePhase(PhaseFinish, ms);
+            return;
+        }
+
         if (planet.Parse is not { IsCompleted: true } parse)
             return;
 
@@ -501,6 +565,7 @@ public sealed partial class WGPlanetStoreSystem
         var budget = TimeSpan.FromMilliseconds(Urgent(planet) ? _urgentMs : _budgetMs);
         var finished = _loader.StepLoad(planet.Load, budget);
         planet.WorstMs = Math.Max(planet.WorstMs, _timer.Elapsed.TotalMilliseconds);
+        NotePhase(PhaseLoad, _timer.Elapsed.TotalMilliseconds);
         if (!finished)
             return;
 
@@ -533,52 +598,111 @@ public sealed partial class WGPlanetStoreSystem
         return false;
     }
 
+    /// <summary>
+    /// Starts what a load leaves to do (re-init, waking, catch-up and the restored event), which
+    /// <see cref="StepFinish"/> does a slice a tick.
+    /// </summary>
     private void FinishLoad(WGStoredPlanet planet, StagedGridLoad load, LoadResult result)
     {
-        var loaded = new List<EntityUid>(result.Entities);
-        _reinit.ReinitLoadedEntities(loaded);
-        foreach (var uid in loaded)
-        {
-            _coldStore.GiveBackWiresTo(uid);
-        }
-
-        var away = _timing.CurTime - planet.UnloadedAt;
-        StoredEntities -= planet.StoredEntities;
         planet.LoadMs = load.Elapsed.TotalMilliseconds;
-        planet.File = null;
-        planet.Failures = 0;
-        planet.EmptySince = null;
-        planet.State = WGPlanetStoreState.Loaded;
-        Wake(planet);
-
-        var became = new Dictionary<EntityUid, EntityUid>();
-        if (planet.Ids != null && load.UidMap != null)
+        planet.FinishTicks = 0;
+        planet.FinishWorstMs = 0;
+        planet.Finish = new WGPlanetFinish
         {
-            foreach (var (old, id) in planet.Ids)
-            {
-                if (load.UidMap.TryGetValue(id, out var now))
-                    became[old] = now;
-            }
-        }
-
-        // The file has what this put to sleep ahead of the save as asleep; it wakes, and nothing else does.
-        foreach (var old in planet.Froze)
-        {
-            if (became.TryGetValue(old, out var now))
-                _stash.WakeEntity(now);
-        }
-
-        planet.Froze.Clear();
-        _catchUp.CatchUp(planet.Network, away, loaded);
-
-        planet.Ids = null;
-        var ev = new WGPlanetRestoredEvent(planet.Network, became);
-        RaiseLocalEvent(ref ev);
-
-        var message = $"Loaded {planet.Name}: {loaded.Count} entities, load {planet.LoadMs:0} ms over {planet.LoadTicks} ticks, slowest {planet.WorstMs:0.#} ms.";
-        Log.Info(message);
+            Loaded = new List<EntityUid>(result.Entities),
+            Away = _timing.CurTime - planet.UnloadedAt,
+            UidMap = load.UidMap,
+        };
     }
 
+    /// <summary>
+    /// Gives a finishing load this tick's share: re-init and wires a slice at a time, then what slept is queued to
+    /// wake, then catch-up a slice at a time; the world counts as loaded once all is done.
+    /// </summary>
+    private void StepFinish(WGStoredPlanet planet, WGPlanetFinish finish, float budgetMs)
+    {
+        while (true)
+        {
+            switch (finish.Phase)
+            {
+                case 0:
+                    while (finish.Next < finish.Loaded.Count)
+                    {
+                        if (_timer.Elapsed.TotalMilliseconds >= budgetMs)
+                            return;
+
+                        var end = Math.Min(finish.Loaded.Count, finish.Next + 32);
+                        for (; finish.Next < end; finish.Next++)
+                        {
+                            var uid = finish.Loaded[finish.Next];
+                            _reinit.ReinitLoadedEntity(uid, finish.Clients, finish.Servers);
+                            _coldStore.GiveBackWiresTo(uid);
+                        }
+                    }
+
+                    _reinit.PairResearch(finish.Clients, finish.Servers);
+                    finish.Phase = 1;
+                    finish.Next = 0;
+                    break;
+
+                case 1:
+                    // The file has what this put to sleep ahead of the save as asleep; it wakes, and nothing else does.
+                    if (planet.Ids != null && finish.UidMap != null)
+                    {
+                        foreach (var (old, id) in planet.Ids)
+                        {
+                            if (finish.UidMap.TryGetValue(id, out var now))
+                                finish.Became[old] = now;
+                        }
+                    }
+
+                    var woken = new List<EntityUid>(planet.Froze.Count);
+                    foreach (var old in planet.Froze)
+                    {
+                        if (finish.Became.TryGetValue(old, out var now))
+                            woken.Add(now);
+                    }
+
+                    planet.Froze.Clear();
+                    QueueWake(woken);
+                    Wake(planet);
+                    finish.Phase = 2;
+                    break;
+
+                case 2:
+                    while (finish.Next < finish.Loaded.Count)
+                    {
+                        if (_timer.Elapsed.TotalMilliseconds >= budgetMs)
+                            return;
+
+                        var end = Math.Min(finish.Loaded.Count, finish.Next + 32);
+                        for (; finish.Next < end; finish.Next++)
+                        {
+                            _catchUp.CatchUpOne(finish.Loaded[finish.Next], finish.Away);
+                        }
+                    }
+
+                    _catchUp.FinishCatchUp(planet.Network, finish.Away);
+                    finish.Phase = 3;
+                    break;
+
+                default:
+                    StoredEntities -= planet.StoredEntities;
+                    planet.File = null;
+                    planet.Failures = 0;
+                    planet.EmptySince = null;
+                    planet.Ids = null;
+                    planet.Finish = null;
+                    planet.State = WGPlanetStoreState.Loaded;
+                    LoadsCounter.Inc();
+
+                    var ev = new WGPlanetRestoredEvent(planet.Network, finish.Became);
+                    RaiseLocalEvent(ref ev);
+                    Log.Info($"Loaded {planet.Name}: {finish.Loaded.Count} entities, load {planet.LoadMs:0} ms over {planet.LoadTicks} ticks, slowest {planet.WorstMs:0.#} ms; finish over {planet.FinishTicks} ticks, slowest {planet.FinishWorstMs:0.#} ms.");
+                    return;
+            }
+        }
+    }
     private void FailLoad(WGStoredPlanet planet, string why)
     {
         planet.Load = null;
@@ -587,6 +711,7 @@ public sealed partial class WGPlanetStoreSystem
         planet.Failures++;
         planet.LastError = why;
         planet.State = WGPlanetStoreState.Unloaded;
+        FailuresCounter.WithLabels("load").Inc();
         var next = planet.Failures < MaxFailures ? "it is tried again" : "it is left for an admin";
         Log.Error($"Could not load {planet.Name}, try {planet.Failures} of {MaxFailures}: {why}. Its file is kept; {next}.");
     }

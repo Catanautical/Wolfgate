@@ -25,6 +25,13 @@ public sealed partial class WGStasisCommand : LocalizedEntityCommands
             return;
         }
 
+        if (args is ["wakeall"])
+        {
+            var woken = _stasis.WakeAllNow();
+            shell.WriteLine(Loc.GetString("cmd-wg_stasis-woken-all", ("grids", woken)));
+            return;
+        }
+
         if (args.Length != 2 || args[0] is not ("wake" or "pin" or "unpin"))
         {
             shell.WriteError(Loc.GetString("cmd-wg_stasis-usage"));
@@ -105,7 +112,7 @@ public sealed partial class WGStasisCommand : LocalizedEntityCommands
     public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
     {
         return args.Length == 1
-            ? CompletionResult.FromHintOptions(["wake", "pin", "unpin"], Loc.GetString("cmd-wg_stasis-hint"))
+            ? CompletionResult.FromHintOptions(["wake", "pin", "unpin", "wakeall"], Loc.GetString("cmd-wg_stasis-hint"))
             : CompletionResult.Empty;
     }
 }

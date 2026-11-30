@@ -109,37 +109,56 @@ public sealed partial class UsedShipReinitSystem : EntitySystem
     /// </summary>
     public void ReinitLoadedEntities(List<EntityUid> loaded)
     {
-        List<EntityUid>? clients = null;
-        List<EntityUid>? servers = null;
+        var clients = new List<EntityUid>();
+        var servers = new List<EntityUid>();
         foreach (var uid in loaded)
         {
-            if (TerminatingOrDeleted(uid))
-                continue;
-
-            // A shield bubble's link to its emitter is not saved; the emitter raises a new one.
-            if (HasComp<ShipShieldComponent>(uid))
-            {
-                QueueDel(uid);
-                continue;
-            }
-
-            ReinitEntity(uid);
-            if (HasComp<ResearchServerComponent>(uid))
-                (servers ??= new List<EntityUid>()).Add(uid);
-
-            if (TryComp<ResearchClientComponent>(uid, out var client) && client.Server == null)
-                (clients ??= new List<EntityUid>()).Add(uid);
+            ReinitLoadedEntity(uid, clients, servers);
         }
 
-        if (clients == null || servers == null)
+        PairResearch(clients, servers);
+    }
+
+    /// <summary>
+    /// One entity's share of <see cref="ReinitLoadedEntities"/>, for a caller spreading it over ticks: research
+    /// clients and servers are collected for <see cref="PairResearch"/> once every entity is done.
+    /// </summary>
+    public void ReinitLoadedEntity(EntityUid uid, List<EntityUid> clients, List<EntityUid> servers)
+    {
+        if (TerminatingOrDeleted(uid))
+            return;
+
+        // A shield bubble's link to its emitter is not saved; the emitter raises a new one.
+        if (HasComp<ShipShieldComponent>(uid))
+        {
+            QueueDel(uid);
+            return;
+        }
+
+        ReinitEntity(uid);
+        if (HasComp<ResearchServerComponent>(uid))
+            servers.Add(uid);
+
+        if (TryComp<ResearchClientComponent>(uid, out var client) && client.Server == null)
+            clients.Add(uid);
+    }
+
+    /// <summary>Registers each loaded research client with the loaded servers on its grid.</summary>
+    public void PairResearch(List<EntityUid> clients, List<EntityUid> servers)
+    {
+        if (clients.Count == 0 || servers.Count == 0)
             return;
 
         foreach (var client in clients)
         {
+            // Collected over several ticks, so either may be gone by now.
+            if (TerminatingOrDeleted(client))
+                continue;
+
             var grid = Transform(client).GridUid;
             foreach (var server in servers)
             {
-                if (Transform(server).GridUid == grid)
+                if (!TerminatingOrDeleted(server) && Transform(server).GridUid == grid)
                     _research.RegisterClient(client, server);
             }
         }
