@@ -26,6 +26,10 @@ Entry points: `ChatSystem.WgSafeSpeech` and `ChatSystem.ConvertCustomEmphasisToB
 
 - [`Content.Server/_WG/ChatFormatting/ChatSystem.Emphasis.cs`](ChatSystem.Emphasis.cs)
 
+### Shared
+
+- [`Content.Shared/_WG/ChatFormatting/WGChatEmphasis.cs`](../../../Content.Shared/_WG/ChatFormatting/WGChatEmphasis.cs)
+
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/ChatFormatting/ChatEmphasisTest.cs`](../../../Content.IntegrationTests/Tests/_WG/ChatFormatting/ChatEmphasisTest.cs)
