@@ -369,7 +369,7 @@ public abstract partial class SharedChatSystem : EntitySystem
     {
         var rawmsg = message.WrappedMessage;
         var tagStart = rawmsg.IndexOf($"[{tag}]");
-        var tagEnd = rawmsg.LastIndexOf($"[/{tag}]"); // WOLFGATE(ChatFormatting): the last close, so one typed (escaped) in the message can't cut the bubble short
+        var tagEnd = WgIndexOfUnescaped(rawmsg, $"[/{tag}]", Math.Max(tagStart, 0)); // WOLFGATE(ChatFormatting): the first close that isn't escaped text from the message
         if (tagStart < 0 || tagEnd < tagStart) // WOLFGATE(ChatFormatting): was tagEnd < 0
             return "";
         tagStart += tag.Length + 2;
