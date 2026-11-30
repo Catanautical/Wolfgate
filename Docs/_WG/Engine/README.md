@@ -28,6 +28,7 @@ precision patch needed a hand fix: its physics shutdown handler takes v297's by-
 v296/v297 client changes to PVS re-entry (#6807, only dirty and structural components re-applied) and implicit states
 (#7105, skipped where the server sent a full state) are covered by the stack's eviction rule: an evicted entity comes
 back as new, with every component. The minimal tree capacities (#7206) leave the broadphase margin patch as it was.
+The two commits of Lupine#6 (PVS acks without the lock) were cherry-picked on top, unchanged.
 
 `wolfgate/v295` was rebased from `wolfgate/v291` (base `v291.0.4`) on 2026-11-23, which also folded in the `netstats`,
 duplicate-pair and `cold-storage` lines. Upstream v292.0.0 took over the PVS ack locks and removed the island
@@ -57,6 +58,8 @@ partition, so those halves of the first and fourth patches are gone.
 | `grid split and merge: tell server content which entity is being re-anchored` | Map | Content handlers took a split's unanchor for a real one: guns dropped off hardpoints, docks undocked, armed devices disarmed, machines switched off. `GridFixtureSystem.IsReanchoring(uid)` (Robust.Server, so the stock client never needs it) is true through both legs of the move; content's `SharedWGReanchorSystem` reads it. Upstream's `AnchorStateChangedEvent.Reanchoring` (#7226) replaces it once a release has it. `ReAnchor` also keeps the body static instead of flipping it to dynamic and back. |
 | `events: ordered raises collect into a pooled buffer` | Entities | Every ordered directed raise built a new list and a closure per handler; on the live server that was the top leaf of round-restart teardown (11.7 s of move events during the reset's deletes) and of round-start grid loads. The buffer is now sized from the subscriber counts, a local for one handler or an array from the shared pool otherwise, and each nested raise rents its own. Handler order, ties included, is unchanged. |
 | `ci: build and test the wolfgate branches` | CI | Upstream's Build & Test only ran for `master`; it now runs for `wolfgate/**` pushes and pull requests too. |
+| `pvs: client acks take no lock against the send job` | PVS | Client acks took the `PendingAcks` lock on the game thread while the previous tick's async send job took it on workers after every reliable send (about 37 ms/s live in `Monitor.Enter`). The send job now records its reliable tick per session and `ProcessQueuedAcks` folds it in once the job has been waited for; the result matches the lock. Carried from Lupine#6 (`wolfgate/v295`). |
+| `net: say why net.parallel_decrypt stays off` | Network | Documents on the cvar that parallel decrypt waits behind the async PVS send's pool items (4 to 9 ms per batch against 0.1 to 0.8 ms serially), so it stays off. Carried from Lupine#6. |
 
 Tests: `Robust.Server.IntegrationTests/GameStates/PvsEvictionTest.cs`, `PvsRangeLimitedGridTest.cs`, `PvsForceDeltaTest.cs`,
 `NetTrafficStatsTest.cs`, `Robust.Server.IntegrationTests/Network/TransferFallbackTest.cs`,
