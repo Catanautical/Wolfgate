@@ -6,7 +6,23 @@ namespace Content.Shared._WG.Knotting;
 
 /// <summary>Finishes a participant pulling a knot apart early.</summary>
 [Serializable, NetSerializable]
-public sealed partial class WGKnotPullApartDoAfterEvent : SimpleDoAfterEvent;
+public sealed partial class WGKnotPullApartDoAfterEvent : DoAfterEvent
+{
+    /// <summary>The knot being pulled apart, so a later knot between the same pair is left alone.</summary>
+    [DataField]
+    public int KnotId;
+
+    public WGKnotPullApartDoAfterEvent()
+    {
+    }
+
+    public WGKnotPullApartDoAfterEvent(int knotId)
+    {
+        KnotId = knotId;
+    }
+
+    public override DoAfterEvent Clone() => this;
+}
 
 /// <summary>The spawned player's answer to the knotting confirmation for this round.</summary>
 [Serializable, NetSerializable]

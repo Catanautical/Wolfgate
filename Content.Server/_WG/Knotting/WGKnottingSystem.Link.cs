@@ -40,6 +40,8 @@ public sealed partial class WGKnottingSystem
 
     private readonly List<(EntityUid A, EntityUid B, bool Expired)> _toRelease = new();
 
+    private int _lastKnotId;
+
     private void InitializeLink()
     {
         SubscribeLocalEvent<WGKnottedComponent, WGKnotPullApartDoAfterEvent>(OnPullApartDoAfter);
@@ -93,8 +95,9 @@ public sealed partial class WGKnottingSystem
         joint.Damping = 0f;
 
         var end = _timing.CurTime + Duration;
-        EnsureComp<WGKnottedComponent>(giver).Links.Add(new WGKnotLink { Partner = receiver, Giver = true, JointId = id, EndTime = end });
-        EnsureComp<WGKnottedComponent>(receiver).Links.Add(new WGKnotLink { Partner = giver, Giver = false, JointId = id, EndTime = end });
+        var knot = ++_lastKnotId;
+        EnsureComp<WGKnottedComponent>(giver).Links.Add(new WGKnotLink { Id = knot, Partner = receiver, Giver = true, JointId = id, EndTime = end });
+        EnsureComp<WGKnottedComponent>(receiver).Links.Add(new WGKnotLink { Id = knot, Partner = giver, Giver = false, JointId = id, EndTime = end });
 
         Tell(giver, "wg-knotting-knotted-giver", ("target", receiver));
         Tell(receiver, "wg-knotting-knotted-receiver", ("user", giver));

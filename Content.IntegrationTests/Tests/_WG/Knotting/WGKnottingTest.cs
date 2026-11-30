@@ -18,6 +18,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.SSDIndicator;
 using Content.Shared.Stunnable;
+using Content.Shared.Verbs;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
@@ -461,6 +462,16 @@ public sealed class WGKnottingTest
         var entMan = server.EntMan;
         var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
         var minds = entMan.System<SharedMindSystem>();
+        await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle, KnotToggle);
+
+        // Leaving and re-entering offers the confirmation, so the body holds an asked marker before the visit.
+        await server.WaitPost(() =>
+        {
+            server.PlayerMan.SetAttachedEntity(player.Session, null);
+            server.PlayerMan.SetAttachedEntity(player.Session, player.Body);
+        });
+        await pair.RunTicksSync(2);
+        Assert.That(entMan.HasComponent<WGKnotAskedComponent>(player.Body), Is.True, "Precondition: the player was asked on entry.");
 
         EntityUid receiver = default;
         await server.WaitAssertion(() =>
@@ -485,7 +496,59 @@ public sealed class WGKnottingTest
             Assert.That(entMan.HasComponent<WGKnotConfirmedComponent>(player.Body), Is.False,
                 "Coming back from a visit must not keep the old yes.");
             Assert.That(entMan.System<WGKnottingSystem>().CanKnot(player.Body, receiver), Is.False);
+            // The visit ended in the same tick it began, so this marker is the new offer, not the old one.
+            Assert.That(entMan.TryGetComponent<WGKnotAskedComponent>(player.Body, out var asked) && asked.User == player.Session.UserId,
+                Is.True, "Coming straight back must offer the confirmation again.");
         });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A pull-apart started on one knot does nothing to a new knot the same pair forms before it completes.</summary>
+    [Test]
+    public async Task APullApartOnlyEndsItsOwnKnot()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var player = await GenitalConsentTestHelpers.AttachToNewBody(pair);
+        var knotting = entMan.System<WGKnottingSystem>();
+        var verbs = entMan.System<SharedVerbSystem>();
+        var pullApart = server.ResolveDependency<ILocalizationManager>().GetString("wg-knotting-verb-pull-apart");
+        var ticks = (int) Math.Ceiling((WGKnottingSystem.PullApartTime.TotalSeconds + 1) * server.Timing.TickRate);
+
+        void StartPullApart(EntityUid user, EntityUid target)
+        {
+            var verb = verbs.GetLocalVerbs(target, user, typeof(Verb)).Single(v => v.Text == pullApart);
+            verb.Act!.Invoke();
+        }
+
+        EntityUid receiver = default;
+        await server.WaitAssertion(() =>
+        {
+            Ready(entMan, player.Body);
+            knotting.Confirm(player.Body, player.Session);
+            SetMirror(entMan, player.Body, penis: new GenitalOrganState { Shape = PenisKnotted });
+            SetArousal(entMan, player.Body, 100);
+            receiver = Ready(entMan, GenitalConsentTestHelpers.SpawnPresentAdult(entMan, player.Map.GridCoords));
+            Assert.That(knotting.TryKnot(player.Body, receiver), Is.True, "Precondition: the confirmed player can knot.");
+
+            // The tug starts on the first knot, which then ends and re-forms before the tug completes.
+            StartPullApart(player.Body, receiver);
+            knotting.Unlink(player.Body, receiver);
+            Assert.That(knotting.TryKnot(player.Body, receiver), Is.True, "Precondition: the pair can knot again.");
+        });
+        await pair.RunTicksSync(ticks);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(knotting.AreLinked(player.Body, receiver), Is.True, "A tug on an ended knot must not tear apart the new one.");
+            StartPullApart(player.Body, receiver);
+        });
+        await pair.RunTicksSync(ticks);
+
+        await server.WaitAssertion(() =>
+            Assert.That(knotting.AreLinked(player.Body, receiver), Is.False, "A tug on the current knot still pulls it apart."));
 
         await pair.CleanReturnAsync();
     }

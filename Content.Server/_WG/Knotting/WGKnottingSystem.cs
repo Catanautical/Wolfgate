@@ -109,7 +109,8 @@ public sealed partial class WGKnottingSystem : EntitySystem
         if (HasComp<WGKnotConfirmedComponent>(args.Entity))
             Unconfirm(args.Entity, "the player left the body");
 
-        RemCompDeferred<WGKnotAskedComponent>(args.Entity);
+        // At once, not deferred: a player coming straight back in the same tick must find no marker and be asked.
+        RemComp<WGKnotAskedComponent>(args.Entity);
     }
 
     /// <summary>Opens the confirmation once for the player now in this body, if their saved toggles are on.</summary>
@@ -127,7 +128,7 @@ public sealed partial class WGKnottingSystem : EntitySystem
     private void Unconfirm(EntityUid body, string why)
     {
         UnlinkAll(body, "wg-knotting-separated-quiet", why);
-        RemCompDeferred<WGKnotConfirmedComponent>(body);
+        RemComp<WGKnotConfirmedComponent>(body);
     }
 
     /// <summary>Whether a player spawning into this body is asked to confirm knotting: their saved toggles are on.</summary>
@@ -167,7 +168,7 @@ public sealed partial class WGKnottingSystem : EntitySystem
     /// <summary>The next player to enter the body is asked for themselves.</summary>
     private void OnAskedMindRemoved(Entity<WGKnotAskedComponent> ent, ref MindRemovedMessage args)
     {
-        RemCompDeferred<WGKnotAskedComponent>(ent);
+        RemComp<WGKnotAskedComponent>(ent);
     }
 
     /// <summary>A body that can ever take part: a borg, or an adult humanoid.</summary>
@@ -288,7 +289,10 @@ public sealed partial class WGKnottingSystem : EntitySystem
     /// <summary>Starts the participant's pull-apart do-after.</summary>
     private void StartPullApart(EntityUid user, EntityUid partner)
     {
-        var args = new DoAfterArgs(EntityManager, user, PullApartTime, new WGKnotPullApartDoAfterEvent(), user, target: partner)
+        if (FindLink(user, partner) is not { } link)
+            return;
+
+        var args = new DoAfterArgs(EntityManager, user, PullApartTime, new WGKnotPullApartDoAfterEvent(link.Id), user, target: partner)
         {
             BreakOnMove = true,
             BreakOnDamage = true,
@@ -302,7 +306,7 @@ public sealed partial class WGKnottingSystem : EntitySystem
         Tell(user, "wg-knotting-pull-apart-start-user");
 
         // A tug broken by moving can be restarted at once, so the partner hears about it at most once per cooldown.
-        if (FindLink(user, partner) is { } link && _timing.CurTime >= link.PartnerToldAt + PullApartNoticeCooldown)
+        if (_timing.CurTime >= link.PartnerToldAt + PullApartNoticeCooldown)
         {
             link.PartnerToldAt = _timing.CurTime;
             Tell(partner, "wg-knotting-pull-apart-start-partner", ("user", user));
@@ -311,7 +315,8 @@ public sealed partial class WGKnottingSystem : EntitySystem
 
     private void OnPullApartDoAfter(Entity<WGKnottedComponent> ent, ref WGKnotPullApartDoAfterEvent args)
     {
-        if (args.Cancelled || args.Handled || args.Target is not { } partner || !AreLinked(ent, partner))
+        // Only the knot the tug began on: one that ended and re-formed between the same pair is a new knot.
+        if (args.Cancelled || args.Handled || args.Target is not { } partner || FindLink(ent, partner)?.Id != args.KnotId)
             return;
 
         args.Handled = true;

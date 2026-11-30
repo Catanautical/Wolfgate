@@ -15,6 +15,10 @@ public sealed class WGKnotLink
     [ViewVariables]
     public EntityUid Partner;
 
+    /// <summary>The knot's id, unique for the round and shared by both sides.</summary>
+    [ViewVariables]
+    public int Id;
+
     /// <summary>Whether this side is the giver, whose body holds the joint.</summary>
     [ViewVariables]
     public bool Giver;
