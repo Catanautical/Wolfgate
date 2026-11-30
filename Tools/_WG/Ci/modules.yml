@@ -186,7 +186,7 @@ unmarked:
     reason: Comic Neue font and its OFL licence for the Clown trait speech.
   - path: .gitmodules
     module: Engine
-    reason: The engine submodule points at the Lupine fork (branch wolfgate/v297) instead of space-wizards.
+    reason: The engine submodule points at the Lupine fork (branch wolfgate/v295) instead of space-wizards.
   - path: .config/dotnet-tools.json
     module: null
     reason: dotnet-ef local tool manifest (pinned 10.0.12) for generating EF migrations.
@@ -2530,9 +2530,6 @@ unmarked:
   - path: Resources/SharedMaps/_Mono/Shuttles/Civilian/arribane.yml
     module: AsteroidMining
     reason: Its M25 mining pulsars are swapped for M12 Prospectors, the light asteroid mining laser.
-  - path: Resources/SharedMaps/_Mono/Shuttles/Civilian/rosetta.yml
-    module: AsteroidMining
-    reason: Its Apollo mining laser is swapped for the M40 Prospector, the heavy asteroid mining laser.
   - path: Resources/Maps/_Mono/Bluespace/prefracture.yml
     module: null
     reason: Hardpoints mapped under the Unidentified Vessel's Scythe, Sunder and Flayer guns so gunnery links them.
