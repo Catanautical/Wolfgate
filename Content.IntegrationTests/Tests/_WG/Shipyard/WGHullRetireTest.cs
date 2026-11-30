@@ -89,6 +89,47 @@ public sealed class WGHullRetireTest
     }
 
     [Test]
+    public async Task UnwrittenEntityDeletedRestartsWithoutStripping()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var retire = entMan.System<WGHullRetireSystem>();
+        var map = await pair.CreateTestMap();
+
+        EntityUid hull = default;
+        Task<string?> copy = default!;
+        await server.WaitPost(() =>
+        {
+            hull = CreateHull(entMan, map.Tile.Tile, 1000);
+            copy = retire.RetireWithCopy(hull, new());
+        });
+
+        // One slice in, a crate the copy hasn't reached yet goes.
+        await server.WaitRunTicks(1);
+        await server.WaitAssertion(() =>
+        {
+            var crate = retire.Unwritten(hull)
+                .LastOrDefault(e => entMan.GetComponent<MetaDataComponent>(e).EntityPrototype?.ID == Crate);
+            Assert.That(crate, Is.Not.EqualTo(EntityUid.Invalid), "The copy finished in one tick, so no crate was left unwritten.");
+            entMan.DeleteEntity(crate);
+        });
+
+        await RunUntil(pair, () => entMan.Deleted(hull) && copy.IsCompleted);
+        Assert.That(copy.GetAwaiter().GetResult(), Is.Not.Null, "The copy should start over without the deleted crate.");
+        await server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(retire.Last.Restarts, Is.EqualTo(1), "The copy should have started over once.");
+                Assert.That(retire.Last.Stripped, Is.False, "A deleted entity shouldn't make the copy strip what was fine.");
+            });
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task HullDeletedMeanwhileEndsTheCopy()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false, Dirty = true });
