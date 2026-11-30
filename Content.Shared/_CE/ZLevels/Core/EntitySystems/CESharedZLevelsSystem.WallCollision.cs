@@ -113,12 +113,9 @@ public abstract partial class CESharedZLevelsSystem
             return;
         }
 
-        // WOLFGATE(Performance) START: a wall held in the region cache may have stopped being one since its scan
+        // WOLFGATE(Performance) START: the region cache holds every fixtured candidate; only what blocks right now counts
         if (!IsWall(wall))
-        {
-            walls.Remove(wall);
             return;
-        }
         // WOLFGATE END
 
         if (!_gridQuery.TryComp(Transform(wall).GridUid, out var wallGrid))

@@ -53,12 +53,12 @@ Small fixes for hot spots found in live server profiles, kept as narrow hooks in
   - `ShipShieldsSystem.FollowWolfgateShieldGrid`, 13.3: reads a map-parented hull's pose directly. Most of the cost is
     the broadphase refresh of the perimeter's 64+ edges on every hull move, which this leaves.
   - `IgnitionSourceSystem`, 10.2: lit sources expose their tiles once per atmos step (`AtmosTime`), not every tick.
-- Z-level wall contacts (`CESharedZLevelsSystem.WGWallRegion`): a grid's walls are cached for its bounds plus 4 tiles
-  and rescanned when it leaves that region, when a wall is anchored or unanchored on that z-level, and at least once a
-  second (for something anchored that starts blocking, such as a door closing). The
+- Z-level wall contacts (`CESharedZLevelsSystem.WGWallRegion`): the anchored, fixtured entities around a grid are
+  cached for its bounds plus 4 tiles and rescanned when it leaves that region, when anything fixtured is anchored or
+  unanchored on that z-level, and at least once a second. Whether one blocks is checked at contact time, so a door
+  closing or a barrier hardening counts at once, and contacts are still tested against the grid's current tiles. The
   swept-area rescan ran on every tick a grid moved at all, so the three pieces of one crashed hull, jostling against
-  each other, took a live server from about 6 to 106 ms/s, 92 of it in `CacheWalls` (30 Nov, 01:29 CET). Contacts are
-  still tested against the grid's current tiles, and a cached wall that no longer blocks is dropped before it counts.
+  each other, took a live server from about 6 to 106 ms/s, 92 of it in `CacheWalls` (30 Nov, 01:29 CET).
 - Radar consoles ask for blips at `wg.radar.request_hz` (15 a second) instead of twice a second, so a turning missile
   stops lurching between straight-line guesses, and the console finds each blip's grid from its own coordinates instead
   of a spatial query per blip per frame. `ShuttleNavControl`'s radar interval was zero, which divided by zero and drew
@@ -759,7 +759,7 @@ showed these.
   - cache a region around the grid, not the swept area each tick a jittering grid moves
   - pooled copy, WallCollides removes from the set while we walk it
   - the region isn't rescanned until the grid leaves it, so keep what's inside
-  - a wall held in the region cache may have stopped being one since its scan
+  - the region cache holds every fixtured candidate; only what blocks right now counts
 - [`Content.Shared/_Goobstation/Factory/RoboticArmSystem.cs`](../../../Content.Shared/_Goobstation/Factory/RoboticArmSystem.cs): the check was inverted, so the arms never ran
 - [`Content.Shared/_Goobstation/Weapons/SmartGun/SharedLaserPointerSystem.cs`](../../../Content.Shared/_Goobstation/Weapons/SmartGun/SharedLaserPointerSystem.cs)
   - one pointer's aim is taken at most 20 times a second, however often a client sends it
