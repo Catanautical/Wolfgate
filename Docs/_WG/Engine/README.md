@@ -29,6 +29,8 @@ same evening (#924) and re-landed with the fix (#926). The bug was in content, n
 view. v295 hid that because re-entry re-applied every component; v297 (upstream #6807) re-applies only what the server
 changed. Content that changes a networked component during a client's detach (anchor or parent events with
 `Detaching`) now keeps that change after re-entry; check new handlers for it. The EngineCompat README has the details.
+While `main` was on v295 it took the Toolshed fix (Lupine#8, #929); Lupine#9 carries the same two commits onto
+`wolfgate/v297`, and the re-land pins that.
 
 On CI, #924's v295 engine lost the `wg-npc` test shard's runner twice, probably to memory; v296 cut memory use (#6901).
 
@@ -67,7 +69,8 @@ partition, so those halves of the first and fourth patches are gone.
 | `pvs: evict what a client holds under a range-limited root along with it` | PVS | Leaving a map-scoped grid's system and coming back showed its floor but none of its walls or objects until the player reconnected. The stock client moves a deleted entity's children to nullspace without marking them out of view, and it had reached only 75 of their departures a tick when the grid's deletion arrived, so the rest were never restored on return. Everything a client holds under an evicted range-limited root is now evicted with it, on the main thread before the next state, and sent as new when a viewer comes back. Picked from Lupine#4 (`wolfgate/v291`) on 2026-11-28. |
 | `grid split and merge: walk a copy of each tile's anchored entities` | Map | Since v292 a split or merge moves an anchored entity with an unanchor and an anchor, so its handlers run mid-move. Both loops walked the tile's live anchored list by index, and a handler that took a second entity off the tile ran the index off the end: `ArgumentOutOfRangeException`, with the split or merge left half done. Content's hull-section reattach hit it in `CrashReattachTest`. Both now walk a copy, and an entity a handler already moved goes with the loose-entity pass. Upstream master has the same loops. |
 | `grid split and merge: tell server content which entity is being re-anchored` | Map | Content handlers took a split's unanchor for a real one: guns dropped off hardpoints, docks undocked, armed devices disarmed, machines switched off. `GridFixtureSystem.IsReanchoring(uid)` (Robust.Server, so the stock client never needs it) is true through both legs of the move; content's `SharedWGReanchorSystem` reads it. Upstream's `AnchorStateChangedEvent.Reanchoring` (#7226) replaces it once a release has it. `ReAnchor` also keeps the body static instead of flipping it to dynamic and back. |
-| `events: ordered raises collect into a pooled buffer` | Entities | Every ordered directed raise built a new list and a closure per handler; on the live server that was the top leaf of round-restart teardown (11.7 s of move events during the reset's deletes) and of round-start grid loads. The buffer is now sized from the subscriber counts, a local for one handler or an array from the shared pool otherwise, and each nested raise rents its own. Handler order, ties included, is unchanged. |
+| `events: ordered raises collect into a pooled buffer` | Entities | Each ordered raise (`RaiseLocalOrdered`) built a new list and a closure per directed handler; it was the top allocation in round-restart teardown (11.7 s) and round-start grid loads. The buffer is sized once and rented from an array pool, one per raise so nested raises can't share it. Handler order is unchanged. Lupine#5. |
+| `toolshed: a reconnecting player's context never runs as the console` | Console | A player's cached Toolshed context lost its shell on disconnect and got it back only at InGame, while commands are accepted from connect; content reads a missing session as the server console, so every Toolshed check passed in that window. Upstream #7257 (cherry-picked) reattaches the live session and refuses a player context without one. Lupine also binds the console context, shared by the host and every `sudo` caller, to the calling shell, so output stops going to its first caller. Lupine#8; on `wolfgate/v297` through Lupine#9. |
 | `ci: build and test the wolfgate branches` | CI | Upstream's Build & Test only ran for `master`; it now runs for `wolfgate/**` pushes and pull requests too. |
 | `pvs: client acks take no lock against the send job` | PVS | Client acks took the `PendingAcks` lock on the game thread while the previous tick's async send job took it on workers after every reliable send (about 37 ms/s live in `Monitor.Enter`). The send job now records its reliable tick per session and `ProcessQueuedAcks` folds it in once the job has been waited for; the result matches the lock. Carried from Lupine#6 (`wolfgate/v295`). |
 | `net: say why net.parallel_decrypt stays off` | Network | Documents on the cvar that parallel decrypt waits behind the async PVS send's pool items (4 to 9 ms per batch against 0.1 to 0.8 ms serially), so it stays off. Carried from Lupine#6. |
@@ -77,7 +80,8 @@ Tests: `Robust.Server.IntegrationTests/GameStates/PvsEvictionTest.cs`, `PvsRange
 `Robust.Shared.IntegrationTests/Physics/FarOriginPrecision_Test.cs`, `FarGridPrecision_Test.cs`, `AwakeContacts_Test.cs`,
 `IslandListPool_Test.cs`, `PausedBodySleep_Test.cs`, `BodilessMovedGrid_Test.cs`, `Robust.Shared.IntegrationTests/Map/GridReAnchorEvents_Tests.cs`,
 `Robust.Shared.IntegrationTests/EntitySerialization/StagedGridLoadTest.cs`,
-`Robust.Shared.IntegrationTests/GameObjects/EntityEventBusTests.OrderedDispatchBuffer.cs`.
+`Robust.Shared.IntegrationTests/GameObjects/EntityEventBusTests.OrderedDispatchBuffer.cs`,
+`Robust.Shared.IntegrationTests/Toolshed/ToolshedSessionTest.cs`.
 
 ## Working on Lupine
 
