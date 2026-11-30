@@ -70,6 +70,16 @@ public sealed class PlanetStoreTest
         Assert.That(entMan.HasComponent<WGPlanetPreloadedComponent>(net.GroundMap), Is.True, "The world never formed.");
         await server.WaitRunTicks(120);
 
+        // The site stash pauses the regions it stashed at preload a slice a tick; counted before it is done, more
+        // would be asleep after the round trip whatever the store does.
+        var stash = server.System<Content.Server._WG.Dormancy.WGSiteStashSystem>();
+        for (var tick = 0; tick < 4000 && stash.Regions.Any(r => r.State == Content.Server._WG.Dormancy.WGStashState.Stashing); tick++)
+        {
+            await server.WaitRunTicks(5);
+        }
+
+        Assert.That(stash.Regions.Any(r => r.State == Content.Server._WG.Dormancy.WGStashState.Stashing), Is.False, "The site stash never settled.");
+
         var layers = new HashSet<EntityUid>(net.Layers);
         layers.UnionWith(net.LowerLayers);
         layers.Add(net.GroundMap);
