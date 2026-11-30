@@ -48,10 +48,11 @@ public sealed partial class SurgeryBui : BoundUserInterface
         _consentManager.OnServerDataLoaded += Refilter;
     }
 
-    // Re-runs Update with the stored state so the anatomy filter follows the viewer's consent.
+    // Re-runs Update with the stored state so the anatomy filter follows the viewer's consent. Only while the window
+    // is open: a consent update can arrive before it opens, and opening it runs Update anyway.
     private void Refilter()
     {
-        if (State is SurgeryBuiState state)
+        if (_window is { IsOpen: true } && State is SurgeryBuiState state)
             Update(state);
     }
     // WOLFGATE END
