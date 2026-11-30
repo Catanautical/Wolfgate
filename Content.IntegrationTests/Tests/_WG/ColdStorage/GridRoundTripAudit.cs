@@ -717,7 +717,12 @@ public sealed class GridRoundTripAudit
             return null;
         if (!m.Uid.IsValid())
             return "-";
-        var uid = loaded.Snap.Keys.FirstOrDefault(kv => kv.Value == m.Key).Key;
+        // Two entities with the same key (two stacks of one prototype in one container) can't tell which was mutated.
+        var matches = loaded.Snap.Keys.Where(kv => kv.Value == m.Key).Take(2).ToList();
+        if (matches.Count > 1)
+            return "AMBIGUOUS";
+
+        var uid = matches.Count == 1 ? matches[0].Key : EntityUid.Invalid;
         if (!uid.IsValid() || !ctx.E.EntityExists(uid))
             return "MISSING";
         try
@@ -1545,8 +1550,24 @@ public sealed class GridRoundTripAudit
 
         foreach (var key in b.Keys.Union(a.Keys))
         {
-            var bl = b.GetValueOrDefault(key) ?? new List<EntSnap>();
-            var al = a.GetValueOrDefault(key) ?? new List<EntSnap>();
+            var before0 = b.GetValueOrDefault(key) ?? new List<EntSnap>();
+            var al = (a.GetValueOrDefault(key) ?? new List<EntSnap>()).ToList();
+
+            // Identical entities pair up first, so an unchanged duplicate isn't reported both missing and changed.
+            var bl = new List<EntSnap>();
+            foreach (var e in before0)
+            {
+                var same = al.FindIndex(x => x.Sig == e.Sig);
+                if (same < 0)
+                {
+                    bl.Add(e);
+                    continue;
+                }
+
+                DiffEntity(e, al[same], leg);
+                al.RemoveAt(same);
+            }
+
             var n = Math.Min(bl.Count, al.Count);
             for (var i = n; i < bl.Count; i++)
             {
@@ -1562,6 +1583,9 @@ public sealed class GridRoundTripAudit
                 DiffEntity(bl[i], al[i], leg);
         }
     }
+
+    /// <summary>A formatted entity reference: an <c>@</c> starting a value or a list item, not one inside text such as a gas temperature.</summary>
+    private static readonly System.Text.RegularExpressions.Regex RefPattern = new(@"(^|[\[\s,{(])@");
 
     private static void DiffEntity(EntSnap b, EntSnap a, Leg leg)
     {
@@ -1583,7 +1607,7 @@ public sealed class GridRoundTripAudit
 
                 if (bv.Contains("OUT:"))
                     Bump(leg.OutRefs, $"{name} -> {Trim(av)}", $"{b.Key}: {Trim(bv)}");
-                else if (bv.Contains('@') && bv != "@" + b.Key)
+                else if (RefPattern.IsMatch(bv) && bv != "@" + b.Key)
                     Bump(bv == av ? leg.RefKept : leg.RefLost, name, $"{b.Key}: {Trim(bv)} -> {Trim(av)}");
 
                 if (bv.StartsWith('t') && double.TryParse(bv.AsSpan(1), NumberStyles.Float, Inv, out var bt) && bt != 0)

@@ -12,7 +12,8 @@ public sealed class WGColdStoreCVars
 
     /// <summary>
     /// Whether deeded ships may be stored, not only ownerless wrecks. Needs <c>wg.stasis.player_ships</c> too, since
-    /// only a ship in stasis is stored. The ship's own grid stays where it is; only what is on it is saved.
+    /// only a ship in stasis is stored on its own; an admin's <c>wg_coldstore store</c> skips that. The ship's own grid
+    /// stays where it is; only what is on it is saved.
     /// </summary>
     public static readonly CVarDef<bool> PlayerShips =
         CVarDef.Create("wg.coldstore.player_ships", false, CVar.SERVERONLY);

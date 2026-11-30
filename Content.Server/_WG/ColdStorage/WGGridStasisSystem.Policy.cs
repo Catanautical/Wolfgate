@@ -86,7 +86,7 @@ public sealed partial class WGGridStasisSystem
         {
             if (apc.Comp.MainBreakerEnabled
                 && TryComp<BatteryComponent>(apc, out var battery)
-                && battery.CurrentCharge > battery.MaxCharge * 0.01f)
+                && battery.CurrentCharge > 0f)
                 return true;
         }
 

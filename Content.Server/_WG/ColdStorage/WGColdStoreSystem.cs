@@ -381,6 +381,7 @@ public sealed partial class WGColdStoreSystem : EntitySystem
         }
 
         record.StandIn = SpawnStandIn(record);
+        record.CleanupSeen = _timing.CurTime;
         _stored[record.StandIn] = record;
         StoredEntities += record.Entities;
 
@@ -429,6 +430,7 @@ public sealed partial class WGColdStoreSystem : EntitySystem
         PauseKept(record, true);
 
         record.StandIn = job.Grid;
+        record.CleanupSeen = _timing.CurTime;
         _stored[job.Grid] = record;
         StoredEntities += record.Entities;
 
