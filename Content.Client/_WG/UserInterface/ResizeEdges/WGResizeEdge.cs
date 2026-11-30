@@ -1,16 +1,29 @@
 using System.Numerics;
+using Robust.Client.Graphics;
+using Robust.Client.Input;
 using Robust.Client.UserInterface;
 using Robust.Shared.Input;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Timing;
 
 namespace Content.Client._WG.UserInterface.ResizeEdges;
 
 /// <summary>
 /// An invisible strip along some edges of its parent, on top of the parent's children and a few pixels past its frame.
-/// Presses and moves on it pass through to the parent, so the parent's own resize grab is easy to catch.
+/// A left press on it, and the drag that follows, pass through to the parent, so the parent's own resize grab is easy
+/// to catch. The pointer at rest and the mouse wheel go to whatever is under the strip.
 /// </summary>
+/// <remarks>
+/// The engine routes the wheel to the topmost control under the pointer and only bubbles it up through that control's
+/// parents, and content can't forward it to a sibling. So the strip takes hit tests only while the left button is
+/// held, which covers the press, and tracks the hover itself each frame, setting the resize cursor directly.
+/// </remarks>
 public sealed class WGResizeEdge : Control
 {
+    [Dependency] private IInputManager _input = default!;
+    [Dependency] private IClyde _clyde = default!;
+
     /// <summary>How far inside the parent's frame the strip reaches, in virtual pixels.</summary>
     public const float Inside = 3;
 
@@ -36,10 +49,20 @@ public sealed class WGResizeEdge : Control
     private bool _pressed;
     private bool _hovered;
 
+    // Shared, so a probe sees every strip as a press would, and a higher window's strip still covers a lower one's.
+    private static bool _probing;
+
+    /// <summary>Whether the pointer is on the strip, as of the last <see cref="Track"/>.</summary>
+    public bool Hovered => _hovered;
+
+    /// <summary>Whether a press on the strip is still held.</summary>
+    public bool Pressed => _pressed;
+
     /// <param name="edges">The parent's edges the strip covers.</param>
     /// <param name="enabled">Whether the parent can be resized right now; always, if null.</param>
     public WGResizeEdge(DirectionFlag edges, Func<bool>? enabled = null)
     {
+        IoCManager.InjectDependencies(this);
         _edges = edges;
         _enabled = enabled;
         MouseFilter = MouseFilterMode.Pass;
@@ -68,12 +91,18 @@ public sealed class WGResizeEdge : Control
             SetPositionLast();
     }
 
+    // Only a held left button makes the strip a hit target, so the wheel and the resting pointer reach what is under it.
     protected override bool HasPoint(Vector2 point)
+    {
+        return (_probing || _pressed || _input.IsKeyDown(Keyboard.Key.MouseLeft)) && InBand(point + Position);
+    }
+
+    /// <summary>Whether a point in the parent's coordinates is on the strip, widened while it is hovered.</summary>
+    private bool InBand(Vector2 p)
     {
         if (Parent is not { } parent || _enabled?.Invoke() == false)
             return false;
 
-        var p = point + Position;
         var size = parent.Size;
         var outside = _hovered ? HoverOutside : Outside;
         var inside = _hovered ? HoverInside : Inside;
@@ -86,24 +115,108 @@ public sealed class WGResizeEdge : Control
             || (_edges & DirectionFlag.South) != 0 && p.Y > size.Y - inside;
     }
 
-    protected override void MouseEntered()
+    /// <summary>Whether a press at <paramref name="pointer"/> would land on the strip, with nothing above it there.</summary>
+    public bool Covers(ScreenCoordinates pointer)
     {
-        base.MouseEntered();
-        _hovered = true;
+        if (Parent is not { } parent || !InBand((pointer.Position - parent.GlobalPixelPosition) / parent.UIScale))
+            return false;
+
+        _probing = true;
+        try
+        {
+            return UserInterfaceManager.MouseGetControl(pointer) == this;
+        }
+        finally
+        {
+            _probing = false;
+        }
     }
 
-    protected override void MouseExited()
+    // Runs after the engine's own hover update and before its cursor update.
+    protected override void FrameUpdate(FrameEventArgs args)
     {
-        base.MouseExited();
+        base.FrameUpdate(args);
+        Track(_input.MouseScreenPosition);
+    }
+
+    /// <summary>
+    /// Updates the hover from the pointer and shows the resize cursor while it is on the strip. During a drag the cursor
+    /// stays as it was pressed; the engine shows it from <see cref="Control.DefaultCursorShape"/> while the strip has
+    /// the press.
+    /// </summary>
+    public void Track(ScreenCoordinates pointer)
+    {
+        if (_pressed)
+            return;
+
+        // Another control's drag keeps its own cursor.
+        var focused = UserInterfaceManager.ControlFocused;
+        if ((focused != null && focused != this) || !Covers(pointer) || Parent is not { } parent)
+        {
+            Unhover();
+            return;
+        }
+
+        _hovered = true;
+        var p = (pointer.Position - parent.GlobalPixelPosition) / parent.UIScale;
+        var shape = ShapeAt(_edges, p, parent.Size, HoverInside);
+        if (DefaultCursorShape != shape)
+            DefaultCursorShape = shape;
+
+        // Set every frame: the engine puts back the hovered control's cursor whenever the hover changes.
+        _clyde.SetCursor(_clyde.GetStandardCursor(Standard(shape)));
+    }
+
+    private void Unhover()
+    {
+        if (!_hovered)
+            return;
+
         _hovered = false;
+        var ui = UserInterfaceManager;
+        if ((ui.ControlFocused ?? ui.CurrentlyHovered) is not { } target)
+        {
+            _clyde.SetCursor(ui.WorldCursor);
+        }
+        else if (target.CustomCursorShape is { } custom)
+        {
+            // Setting a control's cursor makes the engine show it again.
+            target.CustomCursorShape = custom;
+        }
+        else
+        {
+            var shape = target.DefaultCursorShape;
+            target.DefaultCursorShape = shape;
+        }
+    }
+
+    /// <summary>Drops the press and the hover when the release or the next frame can't reach the strip.</summary>
+    private void Reset()
+    {
+        _pressed = false;
+        Unhover();
     }
 
     // A window closed mid-drag never sends the release.
     protected override void ExitedTree()
     {
-        _pressed = false;
-        _hovered = false;
+        Reset();
         base.ExitedTree();
+    }
+
+    // Hidden, the strip gets neither the release nor frame updates.
+    protected override void VisibilityChanged(bool newVisible)
+    {
+        base.VisibilityChanged(newVisible);
+        if (!newVisible)
+            Reset();
+    }
+
+    // The engine stops routing the press here, for example when another button is pressed mid-drag.
+    protected override void ControlFocusExited()
+    {
+        base.ControlFocusExited();
+        _pressed = false;
     }
 
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
@@ -120,13 +233,16 @@ public sealed class WGResizeEdge : Control
             _pressed = false;
     }
 
-    // The shape is set here on every move, not copied from the parent a frame later, so it never shows a stale one.
-    // During a drag it stays as it was pressed.
-    protected override void MouseMove(GUIMouseMoveEventArgs args)
+    private static StandardCursorShape Standard(CursorShape shape)
     {
-        base.MouseMove(args);
-        if (!_pressed && Parent is { } parent)
-            DefaultCursorShape = ShapeAt(_edges, args.RelativePosition + Position, parent.Size, _hovered ? HoverInside : Inside);
+        return shape switch
+        {
+            CursorShape.HResize => StandardCursorShape.HResize,
+            CursorShape.VResize => StandardCursorShape.VResize,
+            CursorShape.NWSEResize => StandardCursorShape.NWSEResize,
+            CursorShape.NESWResize => StandardCursorShape.NESWResize,
+            _ => StandardCursorShape.Arrow,
+        };
     }
 
     /// <summary>

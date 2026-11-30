@@ -13,11 +13,16 @@ Client controls other Wolfgate UI is built from.
 - Resize edges: a press goes to the topmost control under the pointer, so a window's contents used to cover all but
   the 2 or 3 pixels of bare frame of its 7-pixel resize margin, and the chat box's drag edges the same way.
   `WGResizeEdgesUIController` puts an invisible `WGResizeEdge` on top of every window that resizes from its margins,
-  3 px inside the frame and 6 px past it; presses and moves on it pass through to the window, whose own drag code
-  does the resize. The strip sets the resize cursor itself on every move, with the diagonal within 7 px of a corner as
-  the windows' drag code has it, and keeps it through a drag. While the pointer is on the strip it widens to 6 px
-  inside and 10 px out, so a hand drifting a pixel across its edge doesn't flip the cursor back and forth. `ResizableChatBox` adds one on its left and bottom edges. Move-only windows
-  and windows with `Resizable` off get no grab. Clients run the stock engine, so this can't be fixed there.
+  3 px inside the frame and 6 px past it; a left press and the drag after it pass through to the window, whose own
+  drag code does the resize. The strip is a hit target only while the left button is held: the engine sends the
+  wheel to the topmost control under the pointer and content can't forward it, so at rest the wheel still reaches a
+  scroll bar under the strip or the game past the frame. The strip tracks the hover itself each frame and sets the
+  resize cursor directly, with the diagonal within 7 px of a corner as the windows' drag code has it, and keeps it
+  through a drag. While the pointer is on the strip it widens to 6 px inside and 10 px out, so a hand drifting a pixel
+  across its edge doesn't flip the cursor back and forth. `ResizableChatBox` adds one on its left and bottom edges.
+  Move-only windows and windows with `Resizable` off get no grab, and a window with `RectClipContent` on itself gets
+  no band past its frame, since the engine skips its children outside it. Clients run the stock engine, so this
+  can't be fixed there.
 - Alerts: `WGAlertsWrapUIController` wraps the status alert column into more columns before it reaches the targeting
   doll. On the default screen, `DefaultGameScreen.WgPlaceAlerts` keeps the column under the chat while the doll and
   every alert fit there no wider than the chat, and otherwise moves it to the chat's left, top-aligned with it, so an
