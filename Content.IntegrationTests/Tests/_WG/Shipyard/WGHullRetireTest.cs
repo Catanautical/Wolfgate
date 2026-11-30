@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.Server._NF.Shipyard.Systems;
 using Content.Server._WG.Shipyard;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Log;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -146,6 +147,10 @@ public sealed class WGHullRetireTest
             copy = retire.RetireWithCopy(hull, new());
         });
 
+        // The failed copy logs an error by design, which would fail the pooled pair; restored before it goes back.
+        var logLevel = retire.Log.Level;
+        retire.Log.Level = LogLevel.Fatal;
+
         // Each time, the first crate still to write goes, so the next slice reaches it at once: three restarts, then a
         // fourth deletion with none left.
         for (var i = 0; i < 4; i++)
@@ -179,6 +184,7 @@ public sealed class WGHullRetireTest
             });
         });
 
+        retire.Log.Level = logLevel;
         await pair.CleanReturnAsync();
     }
 
