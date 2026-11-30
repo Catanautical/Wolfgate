@@ -87,23 +87,34 @@ public sealed partial class WGKnottingSystem : EntitySystem
     }
 
     /// <summary>
-    /// A brain or MMI put into a chassis never spawns, so a borg is offered the confirmation when its player enters it.
-    /// A job borg is attached before its spawn completes, and the asked marker keeps it from being offered twice.
+    /// A player entering a body (a brain into a chassis, a mind swap, a possession or a visit) is asked for themselves.
+    /// A body confirmed by someone else loses that yes and its knots first. A spawned body is attached before its
+    /// spawn completes, and the asked marker keeps it from being offered twice.
     /// </summary>
     private void OnPlayerAttached(PlayerAttachedEvent args)
     {
-        if (HasComp<BorgChassisComponent>(args.Entity))
-            Ask(args.Entity, args.Player);
+        if (TryComp<WGKnotConfirmedComponent>(args.Entity, out var confirmed) && confirmed.User != args.Player.UserId)
+            Unconfirm(args.Entity, "another player took over the body");
+
+        Ask(args.Entity, args.Player);
     }
 
     /// <summary>Opens the confirmation once for the player now in this body, if their saved toggles are on.</summary>
     private void Ask(EntityUid body, ICommonSession player)
     {
-        if (HasComp<WGKnotAskedComponent>(body) || !ShouldConfirm(body, player.UserId))
+        if (TryComp<WGKnotAskedComponent>(body, out var asked) && asked.User == player.UserId ||
+            !ShouldConfirm(body, player.UserId))
             return;
 
-        EnsureComp<WGKnotAskedComponent>(body);
+        EnsureComp<WGKnotAskedComponent>(body).User = player.UserId;
         _eui.OpenEui(new WGKnotConsentEui(this, body), player);
+    }
+
+    /// <summary>Ends the body's knots and takes away its yes.</summary>
+    private void Unconfirm(EntityUid body, string why)
+    {
+        UnlinkAll(body, "wg-knotting-separated-quiet", why);
+        RemCompDeferred<WGKnotConfirmedComponent>(body);
     }
 
     /// <summary>Whether a player spawning into this body is asked to confirm knotting: their saved toggles are on.</summary>
@@ -127,14 +138,17 @@ public sealed partial class WGKnottingSystem : EntitySystem
         if (player.AttachedEntity != body || TerminatingOrDeleted(body))
             return;
 
-        EnsureComp<WGKnotConfirmedComponent>(body);
+        EnsureComp<WGKnotConfirmedComponent>(body).User = player.UserId;
         _adminLog.Add(LogType.Action, $"{ToPrettyString(body):player} confirmed knotting for this round");
     }
 
-    /// <summary>The yes belongs to the player who gave it: a mind leaving the body, by a swap, possession or ghosting, takes it away.</summary>
+    /// <summary>
+    /// The yes belongs to the player who gave it: a mind leaving the body, by a swap, possession or ghosting, takes it
+    /// away and ends the body's knots.
+    /// </summary>
     private void OnConfirmedMindRemoved(Entity<WGKnotConfirmedComponent> ent, ref MindRemovedMessage args)
     {
-        RemCompDeferred<WGKnotConfirmedComponent>(ent);
+        Unconfirm(ent, "the player left the body");
     }
 
     /// <summary>The next player to enter the body is asked for themselves.</summary>
@@ -169,7 +183,7 @@ public sealed partial class WGKnottingSystem : EntitySystem
         return CanTakePart(uid)
                && _consent.HasMaster(uid)
                && _consent.HasStrictConsent(uid, KnotConsent)
-               && HasComp<WGKnotConfirmedComponent>(uid)
+               && ConfirmedByOccupant(uid)
                && IsPresent(uid)
                && _mobState.IsAlive(uid)
                && !IsHelpless(uid)
@@ -186,6 +200,13 @@ public sealed partial class WGKnottingSystem : EntitySystem
             return _consent.IsActivelyPresent(uid);
 
         return HasComp<BorgChassisComponent>(uid) && HasComp<ActorComponent>(uid);
+    }
+
+    /// <summary>The body has a yes, given by the player attached to it now.</summary>
+    private bool ConfirmedByOccupant(EntityUid uid)
+    {
+        return TryComp<WGKnotConfirmedComponent>(uid, out var confirmed)
+               && (!TryComp<ActorComponent>(uid, out var actor) || actor.PlayerSession.UserId == confirmed.User);
     }
 
     /// <summary>Asleep, stunned, knocked down or cuffed: in no state to take part.</summary>
@@ -258,6 +279,8 @@ public sealed partial class WGKnottingSystem : EntitySystem
         {
             BreakOnMove = true,
             BreakOnDamage = true,
+            // Only the one pulling sees the bar; nobody nearby who hasn't opted in learns of it.
+            Hidden = true,
         };
 
         if (!_doAfter.TryStartDoAfter(args))

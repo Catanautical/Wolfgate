@@ -102,12 +102,18 @@ public sealed partial class WGKnottingSystem
         return true;
     }
 
-    /// <summary>Removes the knot between two entities with no damage, telling each side the given line if one is given.</summary>
-    public void Unlink(EntityUid a, EntityUid b, string? line = null)
+    /// <summary>
+    /// Removes the knot between two entities with no damage, telling each side the given line if one is given. With a
+    /// reason, the end goes in the admin log; callers that log their own end leave it out.
+    /// </summary>
+    public void Unlink(EntityUid a, EntityUid b, string? line = null, string? why = null)
     {
         var link = FindLink(a, b);
         if (link == null)
             return;
+
+        if (why != null)
+            _adminLog.Add(LogType.Action, $"The knot between {ToPrettyString(a):player} and {ToPrettyString(b):player} ended: {why}");
 
         var giver = link.Giver ? a : b;
         var id = link.JointId;
@@ -129,14 +135,14 @@ public sealed partial class WGKnottingSystem
     }
 
     /// <summary>Removes every knot the entity is part of, with no damage.</summary>
-    public void UnlinkAll(EntityUid uid, string? line = null)
+    public void UnlinkAll(EntityUid uid, string? line = null, string? why = null)
     {
         if (!TryComp<WGKnottedComponent>(uid, out var knotted))
             return;
 
         foreach (var link in knotted.Links.ToArray())
         {
-            Unlink(uid, link.Partner, line);
+            Unlink(uid, link.Partner, line, why);
         }
     }
 
@@ -197,7 +203,7 @@ public sealed partial class WGKnottingSystem
     private void OnMobStateChanged(Entity<WGKnottedComponent> ent, ref MobStateChangedEvent args)
     {
         if (args.NewMobState != MobState.Alive)
-            UnlinkAll(ent, "wg-knotting-separated-quiet");
+            UnlinkAll(ent, "wg-knotting-separated-quiet", $"{ToPrettyString(ent)} went {args.NewMobState}");
     }
 
     private void OnConsentToggleUpdated(Entity<WGKnottedComponent> ent, ref EntityConsentToggleUpdatedEvent args)
@@ -206,7 +212,7 @@ public sealed partial class WGKnottingSystem
             return;
 
         if (args.ConsentToggleProtoId == KnotConsent || args.ConsentToggleProtoId == _genitals.Settings.MasterConsent)
-            UnlinkAll(ent, "wg-knotting-separated-quiet");
+            UnlinkAll(ent, "wg-knotting-separated-quiet", $"{ToPrettyString(ent)} turned off {args.ConsentToggleProtoId}");
     }
 
     private void OnPullAttempt(EntityUid uid, WGKnottedComponent comp, PullAttemptEvent args)
@@ -223,7 +229,7 @@ public sealed partial class WGKnottingSystem
         foreach (var link in comp.Links.ToArray())
         {
             if (link.JointId == args.Joint.ID)
-                Unlink(uid, link.Partner, "wg-knotting-separated-quiet");
+                Unlink(uid, link.Partner, "wg-knotting-separated-quiet", "its joint was removed");
         }
     }
 
@@ -231,7 +237,7 @@ public sealed partial class WGKnottingSystem
     {
         foreach (var link in ent.Comp.Links.ToArray())
         {
-            Unlink(ent, link.Partner);
+            Unlink(ent, link.Partner, why: "one body was removed");
         }
     }
 
@@ -258,7 +264,8 @@ public sealed partial class WGKnottingSystem
 
         foreach (var (a, b, expired) in _toRelease)
         {
-            Unlink(a, b, expired ? "wg-knotting-released" : "wg-knotting-separated-quiet");
+            Unlink(a, b, expired ? "wg-knotting-released" : "wg-knotting-separated-quiet",
+                expired ? "it released on its own" : "one of them left, disconnected or changed map");
         }
 
         _toRelease.Clear();

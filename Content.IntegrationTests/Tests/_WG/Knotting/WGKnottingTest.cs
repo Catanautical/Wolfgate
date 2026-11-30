@@ -11,6 +11,7 @@ using Content.Shared.Damage;
 using Content.Shared.Mind;
 using Content.Shared.Silicons.Borgs.Components;
 using Robust.Shared.Network;
+using Robust.Shared.Player;
 using Content.Shared.FixedPoint;
 using Content.Shared.Humanoid;
 using Content.Shared.Mobs;
@@ -65,8 +66,11 @@ public sealed class WGKnottingTest
         EntityUid borg = default;
         await server.WaitPost(() =>
         {
-            borg = Ready(server.EntMan, server.EntMan.SpawnEntity(BorgMob, coords));
+            // Attached first, so the yes below is given by the player in the chassis, as the gate requires.
+            borg = server.EntMan.SpawnEntity(BorgMob, coords);
             server.PlayerMan.SetAttachedEntity(session, borg);
+            Ready(server.EntMan, borg);
+            server.EntMan.System<WGKnottingSystem>().Confirm(borg, session);
         });
         return borg;
     }
@@ -443,6 +447,42 @@ public sealed class WGKnottingTest
         {
             Assert.That(knotting.IsPresent(borg), Is.False, "A chassis with no player attached isn't present.");
             Assert.That(knotting.CanKnot(borg, receiver), Is.False);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A different player taking over a confirmed, knotted body ends its knots and doesn't inherit the yes.</summary>
+    [Test]
+    public async Task AnotherPlayerDoesNotInheritTheYes()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var borg = await ReadyBorg(pair, map.GridCoords);
+        var other = (await server.AddDummySessions(1)).Single();
+
+        EntityUid receiver = default;
+        await server.WaitAssertion(() =>
+        {
+            var knotting = entMan.System<WGKnottingSystem>();
+            receiver = Ready(entMan, GenitalConsentTestHelpers.SpawnPresentAdult(entMan, map.GridCoords));
+            Assert.That(knotting.TryKnot(borg, receiver), Is.True, "Precondition: the confirmed borg can knot.");
+
+            // The first player leaves the chassis and another takes it, as a swap or possession does.
+            var first = entMan.GetComponent<ActorComponent>(borg).PlayerSession;
+            server.PlayerMan.SetAttachedEntity(first, null);
+            Assert.That(server.PlayerMan.SetAttachedEntity(other, borg), Is.True, "Precondition: the new player took the body.");
+            Assert.That(knotting.AreLinked(borg, receiver), Is.False, "A new player in the body must end its knots.");
+        });
+        await pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.HasComponent<WGKnotConfirmedComponent>(borg), Is.False, "The new player must not inherit the yes.");
+            Assert.That(entMan.System<WGKnottingSystem>().CanKnot(borg, receiver), Is.False);
+            server.PlayerMan.SetAttachedEntity(other, null);
         });
 
         await pair.CleanReturnAsync();

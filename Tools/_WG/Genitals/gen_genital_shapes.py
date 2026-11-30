@@ -42,6 +42,9 @@ PENIS = [
     ("Tentacle", "tentacle", "Tentacular", "tentacular", ["Sheath", "Slit"], 100),
 ]
 
+# Penis shapes written with `knotted: true` (GenitalShapePrototype.Knotted).
+KNOTTED = {"Knotted", "BarbKnot", "HemiKnot", "TipKnotted"}
+
 # (id suffix, art token, display name, examine word or None, sort order)
 TESTICLES = [
     ("Pair", "single", "Pair", None, 10),
@@ -119,6 +122,7 @@ class Shape:
         self.sizes, self.aroused, self.behind, self.behind_aroused = [], [], [], []
         self.overrides = {}
         self.sheaths = None
+        self.knotted = False
 
     @property
     def id(self):
@@ -147,6 +151,10 @@ class Shape:
             "- type: genitalShape",
             f"  id: {self.id}",
             f"  slot: {self.slot}",
+        ]
+        if self.knotted:
+            lines.append("  knotted: true")
+        lines += [
             f"  name: {self.loc}",
         ]
         if self.examine:
@@ -195,6 +203,7 @@ def penis_shapes(rsi):
             s.probe(s.behind, n, f"penis_{token}_{n}_0_BEHIND", behind=True)
             s.probe(s.behind_aroused, n, f"penis_{token}_{n}_1_BEHIND", behind=True)
         s.sheaths, s.examine = sheaths, examine is not None
+        s.knotted = suffix in KNOTTED
         s.finish()
         shapes.append(s)
         loc.append((s.loc, name, examine))
