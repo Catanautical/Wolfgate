@@ -118,6 +118,8 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
 
         // WWDP EDIT
         string locale = "humanoid-appearance-component-examine";
+        if (age.Length == 0) // WOLFGATE(Humanoid): an ageless species' line has no age word
+            locale = "wg-humanoid-appearance-examine-ageless"; // WOLFGATE(Humanoid)
 
         if (args.Examiner == args.Examined) // Use the selfaware locale when examining yourself
             locale += "-selfaware";
@@ -603,6 +605,9 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
             Log.Error("Tried to get age representation of species that couldn't be indexed: " + species);
             return Loc.GetString("identity-age-young");
         }
+
+        if (IsAgeless(speciesPrototype)) // WOLFGATE(Humanoid): an ageless species, such as IPC, has no age word
+            return string.Empty;
 
         if (age < speciesPrototype.YoungAge)
         {

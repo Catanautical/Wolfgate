@@ -61,6 +61,10 @@ public sealed partial class GenitalShapePrototype : IPrototype
     [DataField]
     public List<SheathType> AllowedSheaths = new();
 
+    /// <summary>Penis: the shape has a knot, which lets its owner use the Knotting interaction.</summary>
+    [DataField]
+    public bool Knotted;
+
     [DataField]
     public GenitalRegion Region = GenitalRegion.Groin;
 

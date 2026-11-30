@@ -2163,6 +2163,7 @@ namespace Content.Client.Lobby.UI
             RefreshTraits(); // Frontier
             UpdateSexControls(); // update sex for new species
             UpdateSpeciesGuidebookIcon();
+            UpdateAgeEdit(); // WOLFGATE(Humanoid): an ageless species hides the age field
             UpdateGenitalEditor(); // WOLFGATE(Genitals): context only; browsing an excluded species keeps the anatomy
             ReloadPreview();
         }
@@ -2305,6 +2306,15 @@ namespace Content.Client.Lobby.UI
 
         private void UpdateAgeEdit()
         {
+            // WOLFGATE(Humanoid) START: an ageless species hides the field and takes its one age
+            SpeciesPrototype? ageSpecies = null;
+            var ageless = Profile != null
+                          && _prototypeManager.TryIndex(Profile.Species, out ageSpecies)
+                          && SharedHumanoidAppearanceSystem.IsAgeless(ageSpecies);
+            AgeRow.Visible = !ageless;
+            if (ageless && Profile!.Age != ageSpecies!.MinAge)
+                Profile = Profile.WithAge(ageSpecies.MinAge);
+            // WOLFGATE END
             AgeEdit.Text = Profile?.Age.ToString() ?? "";
         }
 

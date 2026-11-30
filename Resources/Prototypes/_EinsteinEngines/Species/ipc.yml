@@ -7,8 +7,9 @@
   markingLimits: MobIPCMarkingLimits
   dollPrototype: MobIPCDummy
   skinColoration: Hues
-  minAge: 1
-  maxAge: 240
+  # WOLFGATE(Humanoid): an IPC has no age; equal bounds pin every profile to one adult age and hide the field
+  minAge: 30
+  maxAge: 30
   oldAge: 50
   youngAge: 50
   maleFirstNames: IpcFirst

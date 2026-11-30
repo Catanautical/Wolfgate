@@ -1,0 +1,8 @@
+# Knotting consent. Only matters while the Adult content master switch (GenitalMarkings) is on.
+
+- type: consentToggle
+  id: WGKnotting
+  name: Knotting
+  description: Lets other players who enable this consent knot you, linking you together for a few minutes. Needs Adult Content, you consent to this each time you spawn.
+  sortKey: 0-adult-3
+  requires: GenitalMarkings

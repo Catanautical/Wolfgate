@@ -52,6 +52,7 @@ namespace Content.Server.Carrying
         [Dependency] private PseudoItemSystem _pseudoItem = default!;
         [Dependency] private ContestsSystem _contests = default!;
         [Dependency] private TransformSystem _transform = default!;
+        [Dependency] private Content.Server._WG.Knotting.WGKnottingSystem _knotting = default!; // WOLFGATE(Knotting)
 
         public const float BaseDistanceCoeff = 0.5f; // Frontier: default throwing speed reduction
         public const float MaxDistanceCoeff = 1.0f; // Frontier: default throwing speed reduction
@@ -360,6 +361,7 @@ namespace Content.Server.Carrying
                 || !HasComp<MapGridComponent>(Transform(carrier).ParentUid)
                 || HasComp<BeingCarriedComponent>(carrier)
                 || HasComp<BeingCarriedComponent>(carried)
+                || _knotting.IsKnotted(carrier) || _knotting.IsKnotted(carried) // WOLFGATE(Knotting): a knot holds both bodies on the floor
                 || !TryComp<HandsComponent>(carrier, out var hands)
                 || hands.CountFreeHands() < carriedComp.FreeHandsRequired)
                 return false;

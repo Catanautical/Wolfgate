@@ -34,6 +34,7 @@
 - type: genitalShape
   id: WGGenitalShapePenisKnotted
   slot: Penis
+  knotted: true
   name: wg-genitals-shape-penis-knotted
   examineName: wg-genitals-shape-penis-knotted-examine
   sprite: Mobs/Customization/Markings/Genital/cocks.rsi
@@ -82,6 +83,7 @@
 - type: genitalShape
   id: WGGenitalShapePenisBarbKnot
   slot: Penis
+  knotted: true
   name: wg-genitals-shape-penis-barbknot
   examineName: wg-genitals-shape-penis-barbknot-examine
   sprite: Mobs/Customization/Markings/Genital/cocks.rsi
@@ -130,6 +132,7 @@
 - type: genitalShape
   id: WGGenitalShapePenisHemiKnot
   slot: Penis
+  knotted: true
   name: wg-genitals-shape-penis-hemiknot
   examineName: wg-genitals-shape-penis-hemiknot-examine
   sprite: Mobs/Customization/Markings/Genital/cocks.rsi
@@ -146,6 +149,7 @@
 - type: genitalShape
   id: WGGenitalShapePenisTipKnotted
   slot: Penis
+  knotted: true
   name: wg-genitals-shape-penis-tipknotted
   examineName: wg-genitals-shape-penis-tipknotted-examine
   sprite: Mobs/Customization/Markings/Genital/cocks.rsi
