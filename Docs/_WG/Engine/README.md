@@ -8,8 +8,9 @@ engine.
 ## Rule: the client stays stock
 
 Players connect with the standard SS14 launcher, which installs engines only from space-wizards' build manifest by
-the version string the server reports. Lupine never changes that string (`Tools/publish_*.py` reads it from the
-nearest upstream tag, `v295.0.3`), so clients run the unpatched upstream engine of the same version. Every patch must
+the version string the server reports. Lupine never changes that string (the publish workflow reads it from
+`RobustToolbox/MSBuild/Robust.Engine.Version.props`, `297.0.0`), so clients run the unpatched upstream engine of the
+same version. Every patch must
 therefore satisfy one of:
 
 - it only runs on the server (`Robust.Server`, server-only paths in `Robust.Shared`), or
@@ -20,11 +21,17 @@ engine, so a client-side reference to a Lupine-only member fails at load. A patc
 side of the far-distance jitter, for example) needs a forked launcher and engine CDN first; that is a separate
 decision.
 
-## Patch stack (branch `wolfgate/v295`, base `v295.0.3`)
+## Patch stack (branch `wolfgate/v297`, base `v297.0.0`)
 
-Rebased from `wolfgate/v291` (base `v291.0.4`) on 2026-11-23, which also folded in the `netstats`, duplicate-pair and
-`cold-storage` lines. Upstream v292.0.0 took over the PVS ack locks and removed the island partition, so those halves
-of the first and fourth patches are gone.
+Rebased from `wolfgate/v295` (base `v295.0.3`, at `2e4515099`, Lupine#5 included) on 2026-11-30. Only the far-grid
+precision patch needed a hand fix: its physics shutdown handler takes v297's by-ref `ComponentShutdown`. Upstream's
+v296/v297 client changes to PVS re-entry (#6807, only dirty and structural components re-applied) and implicit states
+(#7105, skipped where the server sent a full state) are covered by the stack's eviction rule: an evicted entity comes
+back as new, with every component. The minimal tree capacities (#7206) leave the broadphase margin patch as it was.
+
+`wolfgate/v295` was rebased from `wolfgate/v291` (base `v291.0.4`) on 2026-11-23, which also folded in the `netstats`,
+duplicate-pair and `cold-storage` lines. Upstream v292.0.0 took over the PVS ack locks and removed the island
+partition, so those halves of the first and fourth patches are gone.
 
 | Patch | Area | Why |
 |---|---|---|
@@ -60,10 +67,10 @@ Tests: `Robust.Server.IntegrationTests/GameStates/PvsEvictionTest.cs`, `PvsRange
 
 ## Working on Lupine
 
-- The Wolfgate submodule gitlink must point at a commit on `wolfgate/v295`, and there is one line: a patch for the
+- The Wolfgate submodule gitlink must point at a commit on `wolfgate/v297`, and there is one line: a patch for the
   live server goes on that branch, not on a side branch the gitlink follows.
-- Engine bump: fetch upstream tags, `git switch -c wolfgate/vNEW wolfgate/v295`, then
-  `git rebase --onto vNEW v295.0.3`, so `wolfgate/v295` stays as it was. Fix conflicts, push `wolfgate/vNEW` and let
+- Engine bump: fetch upstream tags, `git switch -c wolfgate/vNEW wolfgate/v297`, then
+  `git rebase --onto vNEW v297.0.0`, so `wolfgate/v297` stays as it was. Fix conflicts, push `wolfgate/vNEW` and let
   Lupine's Build & Test run on it (the PVS and physics namespaces are `Server.GameStates` and `Shared.Physics`). Then move the gitlink and `.gitmodules`' branch in a content PR and run
   `git submodule sync --recursive` in content checkouts.
 - Generic fixes (the performance items in the engine docket) go upstream as PRs to space-wizards and are picked up at
@@ -80,7 +87,7 @@ None.
 ## Non-modular edits
 
 - [`.github/workflows/wg-modules.yml`](../../../.github/workflows/wg-modules.yml): fails while the engine gitlink is not a commit on the Lupine branch .gitmodules names
-- [`.gitmodules`](../../../.gitmodules): The engine submodule points at the Lupine fork (branch wolfgate/v295) instead of space-wizards.
+- [`.gitmodules`](../../../.gitmodules): The engine submodule points at the Lupine fork (branch wolfgate/v297) instead of space-wizards.
 - [`BuildChecker/git_helper.py`](../../../BuildChecker/git_helper.py): pick up the Lupine URL in clones made before the submodule moved off space-wizards
 
 <!-- WOLFGATE-GENERATED END -->
