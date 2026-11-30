@@ -26,6 +26,12 @@ Keeps upstream content building on a newer RobustToolbox (v297) than upstream Mo
 - v297 matches a `!type:` tag's loose fallback on the whole type name, no longer on a suffix: `!type:GridSpawnGroup`
   stopped meaning `BluespaceGridSpawnGroup`. A tag that doesn't resolve makes its prototype fail to read, and the
   prototype manager logs it and drops the prototype, which the YAML linter doesn't report. Tags name the exact type.
+- v297 re-applies only the components the server changed when an entity re-enters a client's view (upstream #6807);
+  v295 re-applied all of them. Anything the client changes locally while detaching an entity therefore sticks.
+  Goobstation's `AutomationSystem` woke every body unanchored, and a client's detach to nullspace raises an unanchor,
+  so `WakeBody` turned collision on for open firelocks and airlocks leaving view, and players rubber-banded through
+  them after they came back (live, 30 Nov). It now skips a detach (`AnchorStateChangedEvent.Detaching`).
+  `WGDoorReentryTest` walks a player away from an open firelock and back.
 
 - `PrototypeIdSerializers.cs`: engine v289 removed the `PrototypeId*Serializer` validators; these copies keep
   upstream `string` prototype ID fields and their YAML linter validation. Upstream files only swap their `using`
@@ -77,6 +83,7 @@ listed under `unmarked` in `Tools/_WG/Ci/modules.yml` with the engine change it 
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/ExpeditionConsoleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/ExpeditionConsoleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/GridSplitReanchorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/GridSplitReanchorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/ShuttleProximityTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/ShuttleProximityTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGDoorReentryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGDoorReentryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGObsoleteTestApis.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGObsoleteTestApis.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeReadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeReadTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeRsi.cs`](../../../Content.IntegrationTests/Tests/_WG/EngineCompat/WGPrototypeRsi.cs)
@@ -659,7 +666,9 @@ listed under `unmarked` in `Tools/_WG/Ci/modules.yml` with the engine change it 
 - [`Content.Shared/_FarHorizons/Power/Generation/FissionGenerator/TurbineComponent.cs`](../../../Content.Shared/_FarHorizons/Power/Generation/FissionGenerator/TurbineComponent.cs): Engine v289 removed the PrototypeId serializers; uses the EngineCompat copies.
 - [`Content.Shared/_Funkystation/Atmos/Prototypes/CrystallizerRecipePrototype.cs`](../../../Content.Shared/_Funkystation/Atmos/Prototypes/CrystallizerRecipePrototype.cs): Engine v289 removed the PrototypeId serializers; uses the EngineCompat copies.
 - [`Content.Shared/_Goobstation/ChronoLegionnaire/Components/StasisBlinkProviderComponent.cs`](../../../Content.Shared/_Goobstation/ChronoLegionnaire/Components/StasisBlinkProviderComponent.cs): Engine v289 removed the PrototypeId serializers; uses the EngineCompat copies.
-- [`Content.Shared/_Goobstation/Factory/AutomationSystem.cs`](../../../Content.Shared/_Goobstation/Factory/AutomationSystem.cs): don't wake every body a grid split re-anchors
+- [`Content.Shared/_Goobstation/Factory/AutomationSystem.cs`](../../../Content.Shared/_Goobstation/Factory/AutomationSystem.cs)
+  - a detach to nullspace (leaving a client's view) isn't an unanchor; waking made open doors solid
+  - don't wake every body a grid split re-anchors
 - [`Content.Shared/_Goobstation/Factory/RoboticArmSystem.cs`](../../../Content.Shared/_Goobstation/Factory/RoboticArmSystem.cs): Engine v280 removed IMapManager; uses SharedMapSystem.
 - [`Content.Shared/_Goobstation/Radio/Components/ActiveRadioComponent.cs`](../../../Content.Shared/_Goobstation/Radio/Components/ActiveRadioComponent.cs): Engine v289 removed the PrototypeId serializers; drops their using.
 - [`Content.Shared/_Impstation/Thaven/ThavenMoodPrototype.cs`](../../../Content.Shared/_Impstation/Thaven/ThavenMoodPrototype.cs): Engine v289 removed the PrototypeId serializers; uses the EngineCompat copies.
