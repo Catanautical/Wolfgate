@@ -4,6 +4,7 @@ using Content.Server.RequiresGrid;
 using Content.Shared.Construction.Components;
 using Content.Shared._Mono.ShipGuns;
 using Content.Shared.Movement.Pulling.Components;
+using Content.Shared.Prototypes;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -37,8 +38,10 @@ public sealed class WGShipGunAnchoringTest
             {
                 var proto = protoMan.Index(id);
                 Assert.That(proto.TryGetComponent<AnchorableComponent>(out var anchorable, factory), $"{id} has no Anchorable.");
-                Assert.That(anchorable!.Flags.HasFlag(AnchorableFlags.Anchorable), $"{id} can't be wrenched down.");
-                Assert.That(anchorable.Flags.HasFlag(AnchorableFlags.Unanchorable), $"{id} can't be unwrenched.");
+                // Copied out first: calling a method on the Access-restricted field counts as more than a read.
+                var flags = anchorable!.Flags;
+                Assert.That(flags.HasFlag(AnchorableFlags.Anchorable), $"{id} can't be wrenched down.");
+                Assert.That(flags.HasFlag(AnchorableFlags.Unanchorable), $"{id} can't be unwrenched.");
             }
 
             // The reparent must keep each gun's own stats ahead of the shared artillery base.
@@ -63,7 +66,8 @@ public sealed class WGShipGunAnchoringTest
             var proto = server.ProtoMan.Index(Disruptor);
             if (proto.TryGetComponent<AnchorableComponent>(out var anchorable, factory))
             {
-                Assert.That(anchorable.Flags.HasFlag(AnchorableFlags.Unanchorable), Is.False,
+                var flags = anchorable.Flags;
+                Assert.That(flags.HasFlag(AnchorableFlags.Unanchorable), Is.False,
                     $"{Disruptor} can be unwrenched off the raider ship.");
             }
 
