@@ -503,6 +503,8 @@ public sealed partial class ChatSystem : SharedChatSystem
         var admins = _adminManager.ActiveAdmins
             .Select(p => p.Channel);
 
+        message = WgSafeSpeech(FormattedMessage.RemoveMarkupPermissive(message)); // WOLFGATE(ChatFormatting): typed markup escaped before the wraps take it
+
         string messageWrap = Loc.GetString("collective-mind-chat-wrap-message",
             ("message", message),
             ("channel", collectiveMind.LocalizedName),
