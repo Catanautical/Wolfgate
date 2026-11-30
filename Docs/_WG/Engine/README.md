@@ -21,6 +21,17 @@ engine, so a client-side reference to a Lupine-only member fails at load. A patc
 side of the far-distance jitter, for example) needs a forked launcher and engine CDN first; that is a separate
 decision.
 
+## v297 rollback and re-land (2026-11-30)
+
+v297 (#913) went live on 2026-11-30, and players rubber-banded through open firelocks and airlocks. It was rolled back the
+same evening (#924) and re-landed with the fix (#926). The bug was in content, not the engine: Goobstation's
+`AutomationSystem` turned collision on for any body unanchored, including a door detached when it leaves a client's
+view. v295 hid that because re-entry re-applied every component; v297 (upstream #6807) re-applies only what the server
+changed. Content that changes a networked component during a client's detach (anchor or parent events with
+`Detaching`) now keeps that change after re-entry; check new handlers for it. The EngineCompat README has the details.
+
+On CI, #924's v295 engine lost the `wg-npc` test shard's runner twice, probably to memory; v296 cut memory use (#6901).
+
 ## Patch stack (branch `wolfgate/v297`, base `v297.0.0`)
 
 Rebased from `wolfgate/v295` (base `v295.0.3`, at `2e4515099`, Lupine#5 included) on 2026-11-30. Only the far-grid
