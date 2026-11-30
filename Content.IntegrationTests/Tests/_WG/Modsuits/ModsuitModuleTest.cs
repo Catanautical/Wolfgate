@@ -51,6 +51,7 @@ using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Wires;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -412,7 +413,7 @@ public sealed class ModsuitModuleTest
         var client = pair.Client;
         var prototypes = client.ResolveDependency<IPrototypeManager>();
         var factory = client.ResolveDependency<IComponentFactory>();
-        var entities = client.ResolveDependency<IEntityManager>();
+        var cache = client.ResolveDependency<IResourceCache>();
 
         await client.WaitAssertion(() =>
         {
@@ -450,7 +451,7 @@ public sealed class ModsuitModuleTest
                 var proto = prototypes.Index<EntityPrototype>(id);
                 Assert.That(proto.TryGetComponent<SpriteComponent>(out _, factory), Is.True,
                     $"{proto.ID} has no sprite");
-                var rsi = WGPrototypeRsi.BaseRsi(entities, proto.ID);
+                var rsi = WGPrototypeRsi.BaseRsi(prototypes, cache, proto);
                 Assert.That(rsi, Is.Not.Null, $"{proto.ID} has no RSI");
 
                 if (proto.TryGetComponent<ModSuitSealedVisualsComponent>(out var sealedVisuals, factory))

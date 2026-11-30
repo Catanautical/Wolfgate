@@ -21,8 +21,8 @@ Keeps upstream content building on a newer RobustToolbox (v297) than upstream Mo
   life stage: a by-value handler, or a lambda without `ref`, throws when the system subscribes, and a handler typed
   `EntityEventArgs` no longer fits. v297 also removed `MathHelper.Pi`, `TwoPi` and `E` (now `MathF.PI`, `MathF.Tau`)
   and stopped resolving prototype sprite RSIs in client integration tests. A test reads a prototype's RSI with
-  `WGPrototypeRsi.BaseRsi` (an uninitialised client entity) rather than `PreloadClientResources`, which costs an
-  unpooled pair per test.
+  `WGPrototypeRsi.BaseRsi`, which loads the sprite's `sprite` path from the prototype data without creating an
+  entity, rather than `PreloadClientResources`, which costs an unpooled pair per test.
 - v297 matches a `!type:` tag's loose fallback on the whole type name, no longer on a suffix: `!type:GridSpawnGroup`
   stopped meaning `BluespaceGridSpawnGroup`. A tag that doesn't resolve makes its prototype fail to read, and the
   prototype manager logs it and drops the prototype, which the YAML linter doesn't report. Tags name the exact type.
