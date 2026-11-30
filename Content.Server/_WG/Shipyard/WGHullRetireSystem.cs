@@ -97,7 +97,7 @@ public sealed partial class WGHullRetireSystem : EntitySystem
     }
 
     /// <summary>For tests: the entities a copy in progress has yet to write, in order, or none if it isn't copying.</summary>
-    public IReadOnlyList<EntityUid> Unwritten(EntityUid grid)
+    internal IReadOnlyList<EntityUid> Unwritten(EntityUid grid)
     {
         foreach (var hull in _hulls)
         {

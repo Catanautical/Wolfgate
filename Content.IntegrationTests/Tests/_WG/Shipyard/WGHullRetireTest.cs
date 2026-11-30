@@ -130,6 +130,51 @@ public sealed class WGHullRetireTest
     }
 
     [Test]
+    public async Task RestartsRunningOutFailTheCopyWithoutStripping()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var retire = entMan.System<WGHullRetireSystem>();
+        var map = await pair.CreateTestMap();
+
+        EntityUid hull = default;
+        Task<string?> copy = default!;
+        await server.WaitPost(() =>
+        {
+            hull = CreateHull(entMan, map.Tile.Tile, 1000);
+            copy = retire.RetireWithCopy(hull, new());
+        });
+
+        // Each time, the first crate still to write goes, so the next slice reaches it at once: three restarts, then a
+        // fourth deletion with none left.
+        for (var i = 0; i < 4; i++)
+        {
+            await RunUntil(pair, () => retire.Unwritten(hull).Count > 0);
+            await server.WaitPost(() =>
+            {
+                var crate = retire.Unwritten(hull)
+                    .First(e => entMan.GetComponent<MetaDataComponent>(e).EntityPrototype?.ID == Crate);
+                entMan.DeleteEntity(crate);
+            });
+            await RunUntil(pair, () => retire.Unwritten(hull).Count == 0);
+        }
+
+        await RunUntil(pair, () => entMan.Deleted(hull) && copy.IsCompleted);
+        Assert.That(copy.GetAwaiter().GetResult(), Is.Null, "A hull that kept losing entities should fail its copy.");
+        await server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(retire.Last.Restarts, Is.EqualTo(3), "The copy should have used every restart.");
+                Assert.That(retire.Last.Stripped, Is.False, "Running out of restarts shouldn't strip entities that were fine.");
+            });
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task HullDeletedMeanwhileEndsTheCopy()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false, Dirty = true });
