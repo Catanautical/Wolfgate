@@ -29,7 +29,7 @@ public sealed partial class WGEncounterTest
   start: Manual
   ships:
   - key: raider
-    vessel: Tick
+    vessel: Bastion
     side: pirates
     captain: false
     deckhands: 1
