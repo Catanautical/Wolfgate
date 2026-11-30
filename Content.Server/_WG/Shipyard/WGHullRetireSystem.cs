@@ -42,8 +42,11 @@ public sealed partial class WGHullRetireSystem : EntitySystem
     private EntityUid? _parkMap;
     private float _parkOffset;
 
-    /// <summary>The last hull finished, for logs and tests: time spent, ticks taken and the longest tick.</summary>
-    public (string Name, double CopyMs, int CopyTicks, double DeleteMs, int DeleteTicks, double WorstMs) Last { get; private set; }
+    /// <summary>
+    /// The last hull finished, for logs and tests: time spent, ticks taken, the longest tick, how often the copy started
+    /// over for deleted entities and whether it stripped what wouldn't save.
+    /// </summary>
+    public (string Name, double CopyMs, int CopyTicks, double DeleteMs, int DeleteTicks, double WorstMs, int Restarts, bool Stripped) Last { get; private set; }
 
     /// <summary>Makes the next kept copy throw, for tests of what a failed save leaves.</summary>
     internal bool FailNextKeptCopy;
@@ -89,7 +92,13 @@ public sealed partial class WGHullRetireSystem : EntitySystem
 
         /// <summary>Set for a kept copy, which is never stripped: a throw fails it.</summary>
         public WGParkedCopy? Parked;
+
+        /// <summary>Times the copy started over because something aboard was deleted mid-copy.</summary>
+        public int Restarts;
     }
+
+    /// <summary>Most times a copy starts over for entities deleted mid-copy before it is left to the strip and retry.</summary>
+    private const int MaxRestarts = 3;
 
     public override void Initialize()
     {
@@ -146,6 +155,18 @@ public sealed partial class WGHullRetireSystem : EntitySystem
     public void ReleaseParked(EntityUid grid)
     {
         _stasis.Unpin(grid, StasisPin);
+    }
+
+    /// <summary>For tests: the entities a copy in progress has yet to write, in order, or none if it isn't copying.</summary>
+    internal IReadOnlyList<EntityUid> Unwritten(EntityUid grid)
+    {
+        foreach (var hull in _hulls)
+        {
+            if (hull.Grid == grid && hull.Copy is { Serializer: not null, Next: >= 0 } copy)
+                return copy.Entities.GetRange(copy.Next, copy.Entities.Count - copy.Next);
+        }
+
+        return Array.Empty<EntityUid>();
     }
 
     private RetiringHull GetOrPark(EntityUid grid)
@@ -257,7 +278,8 @@ public sealed partial class WGHullRetireSystem : EntitySystem
             else
                 _stasis.Unpin(hull.Grid, StasisPin);
 
-            Last = (hull.Name, hull.CopyMs, hull.CopyTicks, hull.DeleteMs, hull.DeleteTicks, hull.WorstMs);
+            Last = (hull.Name, hull.CopyMs, hull.CopyTicks, hull.DeleteMs, hull.DeleteTicks, hull.WorstMs,
+                hull.Copy?.Restarts ?? 0, hull.Copy?.Retried ?? false);
             Log.Info($"Retired {hull.Name}: copy {hull.CopyMs:0} ms over {hull.CopyTicks} ticks, delete {hull.DeleteMs:0} ms over {hull.DeleteTicks} ticks, longest {hull.WorstMs:0} ms.");
         }
     }
@@ -296,6 +318,31 @@ public sealed partial class WGHullRetireSystem : EntitySystem
                 if (_timer.Elapsed.TotalMilliseconds >= TickBudgetMs)
                     return;
 
+                // The copy spans ticks; an entity deleted before its turn can't be written, and whatever pointed at it
+                // would save as "invalid". Start over, collecting the hull again without it. One deleted after it was
+                // written isn't noticed and stays in the copy as it was then.
+                if (TerminatingOrDeleted(copy.Entities[copy.Next]))
+                {
+                    // Its components were fine, so stripping would only lose them; a hull that keeps changing fails instead.
+                    if (copy.Restarts >= MaxRestarts)
+                    {
+                        var why = $"entities aboard were deleted mid-copy {copy.Restarts + 1} times";
+                        // A kept copy's failure is its caller's to report: the cold store puts the hull back.
+                        if (copy.Parked != null)
+                            Log.Warning($"Failed to copy {hull.Name} for the cold store: {why}.");
+                        else
+                            Log.Error($"Failed to copy {hull.Name} for resale: {why}.");
+
+                        Fail(copy, why);
+                        return;
+                    }
+
+                    copy.Restarts++;
+                    copy.Serializer = null;
+                    copy.Next = 0;
+                    return;
+                }
+
                 copy.Serializer.SerializeEntity(copy.Entities[copy.Next]);
                 copy.Next++;
             }
@@ -307,17 +354,15 @@ public sealed partial class WGHullRetireSystem : EntitySystem
             // A kept copy is never stripped: whoever asked decides what a failure means.
             if (copy.Parked != null)
             {
-                copy.Parked.Error = $"{e.GetType().Name}: {e.Message}";
-                copy.Result.TrySetResult(null);
-                copy.Next = -1;
+                Fail(copy, $"{e.GetType().Name}: {e.Message}");
                 return;
             }
 
-            if (copy.Retried)
+            // Stripping is for components that won't save, not for an entity that went while it was being written.
+            if (copy.Retried || (copy.Next < copy.Entities.Count && TerminatingOrDeleted(copy.Entities[copy.Next])))
             {
                 Log.Error($"Failed to copy {hull.Name} for resale: {e}");
-                copy.Result.TrySetResult(null);
-                copy.Next = -1;
+                Fail(copy);
                 return;
             }
 
@@ -339,16 +384,26 @@ public sealed partial class WGHullRetireSystem : EntitySystem
         }
     }
 
+    /// <summary>Ends a copy without a result; a kept copy keeps the first reason it failed.</summary>
+    private static void Fail(HullCopy copy, string? why = null)
+    {
+        if (copy.Parked != null)
+            copy.Parked.Error ??= why ?? "the copy failed";
+
+        copy.Result.TrySetResult(null);
+        copy.Next = -1;
+    }
+
     private EntitySerializer BeginCopy(RetiringHull hull, HullCopy copy)
     {
-        // A kept hull may come back, so it is never changed: dead keys that break the save fail the copy instead.
-        if (copy.Parked == null)
-            _shipyard.WGPruneDeadKeys(hull.Grid);
-
-        // The event can add entities to save, such as a grid's chunk entities.
+        // The event can add entities to save, such as a grid's chunk entities, and its handlers can delete some, so
+        // dead keys are pruned after it. A kept hull may come back, so it is never changed: dead keys that break the
+        // save fail the copy instead.
         copy.Roots = new HashSet<EntityUid> { hull.Grid };
         var maps = new HashSet<MapId> { Transform(hull.Grid).MapID };
         RaiseLocalEvent(new BeforeSerializationEvent(copy.Roots, maps, FileCategory.Grid));
+        if (copy.Parked == null)
+            _shipyard.WGPruneDeadKeys(hull.Grid);
 
         // A kept copy is read back by this server in the same round, so what it points at off the hull (a station
         // record on a door's reader, a card) is still there. A resale copy outlives all of that.
