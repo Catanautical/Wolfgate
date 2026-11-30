@@ -237,7 +237,11 @@ public sealed class OrbitClimbArrivalTest
 
             var orbitBlock = Square(em.GetComponent<MapComponent>(orbit).MapId, Vector2.Zero, 5);
             var airFloor = Square(em.GetComponent<MapComponent>(air).MapId, new Vector2(-40f, -40f), 80);
-            var spared = Square(em.GetComponent<MapComponent>(air).MapId, firstCandidate + new Vector2(1f, 1f), 3);
+            // It reaches to within the 8-tile margin of the lower hull at rest without touching it, so a padded in-place
+            // check would wrongly count it as already hit and let the fallback land on it.
+            var spared = Square(em.GetComponent<MapComponent>(air).MapId, new Vector2(-20f, -20f), 14);
+            Assert.That(Box2.FromDimensions(new Vector2(-20f, -20f), new Vector2(14f, 14f))
+                .Intersects(Box2.FromDimensions(firstCandidate, new Vector2(5f, 5f))), "Precondition: the spared grid covers the first candidate.");
 
             var lowerStart = transform.GetWorldPosition(lowerHull);
             var upperStart = transform.GetWorldPosition(upperHull);
