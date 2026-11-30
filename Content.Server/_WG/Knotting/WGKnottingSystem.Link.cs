@@ -85,7 +85,9 @@ public sealed partial class WGKnottingSystem
         if (!CanKnot(giver, receiver) || !HasComp<PhysicsComponent>(giver) || !HasComp<PhysicsComponent>(receiver))
             return false;
 
-        var id = $"{JointPrefix}{GetNetEntity(giver)}-{GetNetEntity(receiver)}";
+        // The knot's own id keeps the joint name unique, so a pair that re-knots within one tick never repeats it.
+        var knot = ++_lastKnotId;
+        var id = $"{JointPrefix}{knot}";
         var joint = _joints.CreateDistanceJoint(giver, receiver, id: id);
         // Stiffness 0 with distinct limits leaves only the upper bound: either body drags the other past it.
         joint.MinLength = 0f;
@@ -95,7 +97,6 @@ public sealed partial class WGKnottingSystem
         joint.Damping = 0f;
 
         var end = _timing.CurTime + Duration;
-        var knot = ++_lastKnotId;
         EnsureComp<WGKnottedComponent>(giver).Links.Add(new WGKnotLink { Id = knot, Partner = receiver, Giver = true, JointId = id, EndTime = end });
         EnsureComp<WGKnottedComponent>(receiver).Links.Add(new WGKnotLink { Id = knot, Partner = giver, Giver = false, JointId = id, EndTime = end });
 
