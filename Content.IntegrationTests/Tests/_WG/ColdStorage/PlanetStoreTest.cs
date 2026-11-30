@@ -110,7 +110,7 @@ public sealed class PlanetStoreTest
             Assert.That(mobs, Is.Not.Empty, "Precondition: the world has mobs.");
             Assert.That(hulls, Is.Not.Empty, "Precondition: the world has hulls standing on it.");
             awake.AddRange(mobs.Where(m => !entMan.GetComponent<MetaDataComponent>(m).EntityPaused));
-            asleep = Asleep(entMan, layers);
+            asleep = Asleep(entMan, layers, stash);
             Assert.That(store.Occupied(network, net, out var who), Is.False, $"Precondition: the world is empty, but {who}.");
 
             // A file that does not read back deletes nothing. The failed save logs an error, which is the point.
@@ -140,7 +140,7 @@ public sealed class PlanetStoreTest
             Assert.That(failed.LastError, Does.Contain("read back"));
             Census(entMan, layers, out var still);
             Assert.That(still, Is.EqualTo(total).Within(50), "A save whose file did not read back deleted something.");
-            Assert.That(Asleep(entMan, layers), Is.LessThanOrEqualTo(asleep), "A save that failed left things asleep.");
+            Assert.That(Asleep(entMan, layers, stash), Is.LessThanOrEqualTo(asleep), "A save that failed left things asleep.");
 
             // Given up on for the round; let it try again for the real round trip.
             failed.Never = false;
@@ -243,7 +243,7 @@ public sealed class PlanetStoreTest
                 Assert.That(store.StoredEntities, Is.Zero);
                 Assert.That(awake.All(m => !entMan.GetComponent<MetaDataComponent>(m).EntityPaused), Is.True, "A mob that was awake before is still asleep.");
                 Assert.That(entMan.EntityExists(newcomer), Is.True, "The newcomer did not outlast the load.");
-                Assert.That(Asleep(entMan, layers), Is.LessThanOrEqualTo(asleep), "Something that was awake came back asleep.");
+                Assert.That(Asleep(entMan, layers, stash), Is.LessThanOrEqualTo(asleep), "Something that was awake came back asleep.");
                 Assert.That(entMan.Count<Content.Shared.Tools.Components.ToolComponent>(), Is.EqualTo(tools), "Something came back twice or not at all.");
                 Assert.That(CountOf(entMan, grabbedProto), Is.EqualTo(grabbedCount), $"The carried-off {grabbedProto} came back twice or was lost.");
                 Assert.That(entMan.GetComponent<TransformComponent>(grabbed).ParentUid, Is.EqualTo(holder), "The load took back what was carried off.");
@@ -290,13 +290,23 @@ public sealed class PlanetStoreTest
         return count;
     }
 
-    private static int Asleep(IEntityManager entMan, HashSet<EntityUid> layers)
+    /// <summary>
+    /// Counts what is asleep on a world, leaving out what a site stash region holds: the stash stashes and sweeps on its
+    /// own clock, so its share moves whatever the store does.
+    /// </summary>
+    private static int Asleep(IEntityManager entMan, HashSet<EntityUid> layers, Content.Server._WG.Dormancy.WGSiteStashSystem stash)
     {
+        var held = new HashSet<EntityUid>();
+        foreach (var region in stash.Regions)
+        {
+            held.UnionWith(region.Paused);
+        }
+
         var count = 0;
         var all = entMan.AllEntityQueryEnumerator<TransformComponent, MetaDataComponent>();
-        while (all.MoveNext(out _, out var xform, out var meta))
+        while (all.MoveNext(out var uid, out var xform, out var meta))
         {
-            if (meta.EntityPaused && xform.MapUid is { } map && layers.Contains(map))
+            if (meta.EntityPaused && xform.MapUid is { } map && layers.Contains(map) && !held.Contains(uid))
                 count++;
         }
 
