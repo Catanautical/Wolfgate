@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._CE.ZLevels.Core;
 using Content.Server._WG.Planets;
+using Content.Shared._CE.ZLevels.Core.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -64,6 +65,91 @@ public sealed class OrbitClimbArrivalTest
                 "The arriving hull lost tiles.");
             Assert.That(maps.GetAllTiles(parked, em.GetComponent<MapGridComponent>(parked)).Count(), Is.EqualTo(parkedTiles),
                 "The parked grid lost tiles.");
+        });
+
+        await Teardown(pair, layers);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A two-layer convoy climbing with orbit blocked moves by one offset that clears both layers, never one that clears
+    /// orbit but drops the lower layer into a grid parked on the air layer.
+    /// </summary>
+    [Test]
+    public async Task TwoLayerClimbTakesAnOffsetClearOnEveryLayer()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        await EnableFeature(pair);
+        var layers = await BuildStandalone(pair);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(layers, Has.Count.GreaterThanOrEqualTo(3), "Precondition: the stack needs an air layer under orbit.");
+
+            var maps = server.System<SharedMapSystem>();
+            var transform = server.System<SharedTransformSystem>();
+            var levels = server.System<CEZLevelsSystem>();
+            var tileDefs = server.ResolveDependency<ITileDefinitionManager>();
+            var floor = new Tile(tileDefs[FloorTile].TileId);
+            var air = layers[^2];
+            var orbit = layers[^1];
+
+            EntityUid Square(MapId map, Vector2 at)
+            {
+                var grid = maps.CreateGridEntity(map);
+                transform.SetLocalPosition(grid.Owner, at);
+                for (var x = 0; x < 5; x++)
+                for (var y = 0; y < 5; y++)
+                {
+                    maps.SetTile(grid.Owner, grid.Comp, new Vector2i(x, y), floor);
+                }
+
+                return grid.Owner;
+            }
+
+            // Two stacked transit layers: the lower arrives on the air layer, the upper in orbit.
+            var lowerTransit = maps.CreateMap(out var lowerTransitId);
+            var upperTransit = maps.CreateMap(out var upperTransitId);
+            var lowerComp = em.AddComponent<CEZTransitMapComponent>(lowerTransit);
+            lowerComp.LowerMap = layers[^3];
+            lowerComp.UpperMap = air;
+            lowerComp.TransitAbove = upperTransit;
+            var upperComp = em.AddComponent<CEZTransitMapComponent>(upperTransit);
+            upperComp.LowerMap = air;
+            upperComp.UpperMap = orbit;
+            upperComp.TransitBelow = lowerTransit;
+
+            var lowerHull = Square(lowerTransitId, Vector2.Zero);
+            var upperHull = Square(upperTransitId, Vector2.Zero);
+            upperComp.PrimaryGrid = upperHull;
+            lowerComp.PrimaryGrid = upperHull;
+
+            // Orbit is blocked where the convoy is, and the air layer where the first candidate offset would put it.
+            var bounds = Box2.FromDimensions(Vector2.Zero, new Vector2(5f, 5f)).Enlarged(CEZLevelsSystem.WGOrbitArrivalMargin);
+            var firstCandidate = new Vector2(MathF.Max(bounds.Width, bounds.Height), 0f);
+            var orbitBlock = Square(em.GetComponent<MapComponent>(orbit).MapId, Vector2.Zero);
+            var airBlock = Square(em.GetComponent<MapComponent>(air).MapId, firstCandidate);
+
+            var lowerStart = transform.GetWorldPosition(lowerHull);
+            var upperStart = transform.GetWorldPosition(upperHull);
+
+            em.EnsureComponent<CEZPhysicsComponent>(upperHull).LocalPosition = 0.9f;
+            Assert.That(levels.TryExitTransit((upperHull, em.GetComponent<MapGridComponent>(upperHull))), Is.True,
+                "The convoy would not climb.");
+
+            Assert.That(em.GetComponent<TransformComponent>(upperHull).MapUid, Is.EqualTo(orbit));
+            Assert.That(em.GetComponent<TransformComponent>(lowerHull).MapUid, Is.EqualTo(air));
+
+            var upperShift = transform.GetWorldPosition(upperHull) - upperStart;
+            var lowerShift = transform.GetWorldPosition(lowerHull) - lowerStart;
+            Assert.That(upperShift.Length(), Is.GreaterThan(0f), "The blocked climb was not moved.");
+            Assert.That(Vector2.Distance(upperShift, lowerShift), Is.LessThan(0.01f), "The convoy's layers came apart.");
+
+            Box2 World(EntityUid grid) => transform.GetWorldMatrix(grid).TransformBox(em.GetComponent<MapGridComponent>(grid).LocalAABB);
+            Assert.That(World(upperHull).Intersects(World(orbitBlock)), Is.False, "The upper layer arrived in the parked orbit grid.");
+            Assert.That(World(lowerHull).Intersects(World(airBlock)), Is.False, "The lower layer arrived in the parked air-layer grid.");
         });
 
         await Teardown(pair, layers);
