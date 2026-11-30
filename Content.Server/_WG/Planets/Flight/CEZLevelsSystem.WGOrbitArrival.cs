@@ -61,6 +61,9 @@ public sealed partial class CEZLevelsSystem
 
         var step = MathF.Max(MathF.Max(blocked.Width, blocked.Height), 1f);
         Vector2? fallback = null;
+        var hitInPlace = new HashSet<EntityUid>();
+        WgLowerLayerHits(layers, Vector2.Zero, hitInPlace);
+        var hitThere = new HashSet<EntityUid>();
         for (var ring = 1; ring <= WGOrbitArrivalRings; ring++)
         {
             for (var sample = 0; sample < WGOrbitArrivalSamples; sample++)
@@ -75,8 +78,14 @@ public sealed partial class CEZLevelsSystem
                     return;
                 }
 
+                // The fallback spares orbit only if it crushes nothing on the lower layers that staying put would have spared.
                 if (fallback == null && WgConvoyArrivesClear(layers, offset, orbitOnly: true))
-                    fallback = offset;
+                {
+                    hitThere.Clear();
+                    WgLowerLayerHits(layers, offset, hitThere);
+                    if (hitThere.IsSubsetOf(hitInPlace))
+                        fallback = offset;
+                }
             }
         }
 
@@ -133,6 +142,27 @@ public sealed partial class CEZLevelsSystem
         }
 
         return true;
+    }
+
+    /// <summary>Adds every grid the convoy's lower layers, moved by the offset, would overlap at their destinations.</summary>
+    private void WgLowerLayerHits(
+        List<(HashSet<EntityUid> Grids, Box2 Bounds, EntityUid Destination, bool Orbit)> layers,
+        Vector2 offset,
+        HashSet<EntityUid> hits)
+    {
+        foreach (var (grids, bounds, destination, orbit) in layers)
+        {
+            if (orbit || !TryComp<MapComponent>(destination, out var map))
+                continue;
+
+            _wgArrivalFound.Clear();
+            _map.FindGridsIntersecting(map.MapId, bounds.Translated(offset), ref _wgArrivalFound);
+            foreach (var other in _wgArrivalFound)
+            {
+                if (other.Owner != destination && !grids.Contains(other.Owner))
+                    hits.Add(other.Owner);
+            }
+        }
     }
 
     /// <summary>The set's world bounds grown by the arrival margin, or null for a set with no grid.</summary>
