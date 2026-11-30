@@ -33,8 +33,8 @@ public sealed class WGDoorReentryTest
         EntityUid player = default;
         await server.WaitPost(() =>
         {
-            door = em.GetNetEntity(em.SpawnEntity("Firelock", map.GridCoords.Offset(new Vector2(0.5f, 0.5f))));
-            player = em.SpawnEntity(null, new MapCoordinates(new Vector2(0.5f, 2.5f), map.MapId));
+            door = em.GetNetEntity(em.SpawnAttachedTo("Firelock", map.GridCoords.Offset(new Vector2(0.5f, 0.5f))));
+            player = em.Spawn(null, new MapCoordinates(new Vector2(0.5f, 2.5f), map.MapId));
             server.PlayerMan.SetAttachedEntity(pair.Player!, player);
         });
         await pair.RunTicksSync(30);
