@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._CE.ZLevels.Core;
 using Content.Server._WG.Planets;
+using Content.Server._WG.Planets.Bounds;
 using Content.Shared._CE.ZLevels.Core.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -124,11 +125,16 @@ public sealed class OrbitClimbArrivalTest
             var lowerHull = Square(lowerTransitId, Vector2.Zero);
             var upperHull = Square(upperTransitId, Vector2.Zero);
             upperComp.PrimaryGrid = upperHull;
-            lowerComp.PrimaryGrid = upperHull;
+            lowerComp.PrimaryGrid = lowerHull;
 
-            // Orbit is blocked where the convoy is, and the air layer where the first candidate offset would put it.
+            // Orbit is blocked where the convoy is, and the air layer where the first candidate offset would put it: one
+            // step from the convoy toward the planet's centre.
             var bounds = Box2.FromDimensions(Vector2.Zero, new Vector2(5f, 5f)).Enlarged(CEZLevelsSystem.WGOrbitArrivalMargin);
-            var firstCandidate = new Vector2(MathF.Max(bounds.Width, bounds.Height), 0f);
+            var step = MathF.Max(bounds.Width, bounds.Height);
+            var start = Angle.Zero;
+            if (server.System<WGPlanetBoundsSystem>().TryGetBounds(orbit, out var centre, out _) && (centre - bounds.Center).LengthSquared() > 0.01f)
+                start = (centre - bounds.Center).ToWorldAngle();
+            var firstCandidate = start.ToWorldVec() * step;
             var orbitBlock = Square(em.GetComponent<MapComponent>(orbit).MapId, Vector2.Zero);
             var airBlock = Square(em.GetComponent<MapComponent>(air).MapId, firstCandidate);
 

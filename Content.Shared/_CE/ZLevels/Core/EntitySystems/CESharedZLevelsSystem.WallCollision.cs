@@ -74,6 +74,7 @@ public abstract partial class CESharedZLevelsSystem
         _previousGridPosition[gridUid] = (map, current);
 
         // WOLFGATE(Performance) START: pooled copy, WallCollides removes from the set while we walk it
+        _wgContactBounds = _transform.GetWorldMatrix(gridUid).TransformBox(gridComp.LocalAABB).Enlarged(gridComp.TileSize);
         _wgWallScratch.Clear();
         _wgWallScratch.AddRange(walls);
 
@@ -105,15 +106,22 @@ public abstract partial class CESharedZLevelsSystem
 
         // Add an extra tile to the AABB so that we aren't constantly evicting tiles right at the edge of a grid.
         // Yes, I could just do 0.5; but 1 feels safer anyways.
-        var bounds = _transform.GetWorldMatrix(grid.Owner).TransformBox(grid.Comp.LocalAABB).Enlarged(grid.Comp.TileSize);
-        if (!bounds.Contains(_transform.GetWorldPosition(wall)))
+        // WOLFGATE(Performance) START: the grid's bounds are computed once per pass, and the region cache keeps what it holds
+        // var bounds = _transform.GetWorldMatrix(grid.Owner).TransformBox(grid.Comp.LocalAABB).Enlarged(grid.Comp.TileSize);
+        // if (!bounds.Contains(_transform.GetWorldPosition(wall)))
+        // {
+        //     walls.Remove(wall); // No longer within the grid bounding box; don't waste time on it anymore.
+        //     return;
+        // }
+        var wgWallPosition = _transform.GetWorldPosition(wall);
+        if (!_wgContactBounds.Contains(wgWallPosition))
         {
-            // walls.Remove(wall); // No longer within the grid bounding box; don't waste time on it anymore.
-            if (!WGKeepWall(_transform.GetWorldPosition(wall))) walls.Remove(wall); // WOLFGATE(Performance): the region isn't rescanned until the grid leaves it, so keep what's inside
+            if (!WGKeepWall(wgWallPosition))
+                walls.Remove(wall);
             return;
         }
 
-        // WOLFGATE(Performance) START: the region cache holds every fixtured candidate; only what blocks right now counts
+        // A candidate may be soft now and harden later; only what blocks right now makes a contact.
         if (!IsWall(wall))
             return;
         // WOLFGATE END

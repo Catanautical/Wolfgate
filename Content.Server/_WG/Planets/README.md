@@ -8,7 +8,9 @@ fall out of orbit, and a world's gravity well pulls adrift hulls in from the sec
 8 s after the breakup (`WGFlightSystem.DebrisSettleTime`) is wedged against the others; it is stopped and made static
 wreckage, since pinned sections never slowed below the skid stop speed and bumped each other every tick. A hull
 climbing into orbit keeps its x and y, and the CE exit explodes whatever it arrives inside, so a climb under a grid
-parked in orbit is moved outward to the nearest spot 8 tiles clear of every grid (`CEZLevelsSystem.WgClearOrbitArrival`).
+parked in orbit is moved aside first (`CEZLevelsSystem.WgClearOrbitArrival`). It searches rings of the set's own size,
+starting toward the planet's centre, for an offset that leaves every layer of the convoy inside its circle and 8 tiles
+clear of every grid. Failing that, it takes one that clears orbit alone.
 
 With `wg.planet_pvs_range_limited` on (off by default: a client returning to a layer it left saw its walls and
 objects missing until the engine re-sends a returning layer whole), every layer but orbit is range-limited in PVS

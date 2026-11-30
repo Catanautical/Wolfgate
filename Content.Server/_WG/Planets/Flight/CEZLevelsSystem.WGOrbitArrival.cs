@@ -1,6 +1,7 @@
 using System.Numerics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Content.Server._WG.Planets.Bounds;
 using Robust.Shared.Maths;
 
 namespace Content.Server._CE.ZLevels.Core;
@@ -18,17 +19,22 @@ public sealed partial class CEZLevelsSystem
     private const int WGOrbitArrivalRings = 16;
     private const int WGOrbitArrivalSamples = 16;
 
+    [Dependency] private WGPlanetBoundsSystem _wgArrivalBounds = default!;
+
     private List<Entity<MapGridComponent>> _wgArrivalFound = new();
 
     /// <summary>
     /// Moves every grid of an exiting convoy so the layer arriving in orbit overlaps no grid there, searching outward in
-    /// rings of the set's own size. An offset is taken only if every layer of the convoy arrives clear with it, so the
-    /// layers stay stacked. Leaves the convoy where it is when orbit is clear or nothing clear is found.
+    /// rings of the set's own size, starting toward the planet's centre. An offset is taken only if every layer stays
+    /// inside its destination's circle, so the edge turn-back can't push it back into what it avoided. The first offset
+    /// that clears every layer wins; failing that, the first that clears orbit. Leaves the convoy where it is when orbit
+    /// is clear or nothing is found.
     /// </summary>
     private void WgClearOrbitArrival(List<(EntityUid ConvoyMap, EntityUid Destination, int Depth)> plans)
     {
         var layers = new List<(HashSet<EntityUid> Grids, Box2 Bounds, EntityUid Destination, bool Orbit)>(plans.Count);
         Box2? orbitBounds = null;
+        var orbitMap = EntityUid.Invalid;
 
         foreach (var (convoyMap, destination, _) in plans)
         {
@@ -39,34 +45,76 @@ public sealed partial class CEZLevelsSystem
             var orbit = WgIsOrbitLayer(destination);
             layers.Add((grids, bounds, destination, orbit));
             if (orbit)
+            {
                 orbitBounds = bounds;
+                orbitMap = destination;
+            }
         }
 
         if (orbitBounds is not { } blocked || WgConvoyArrivesClear(layers, Vector2.Zero, orbitOnly: true))
             return;
 
+        // Inward first: an outward step near the edge is the one most likely to be refused.
+        var start = Angle.Zero;
+        if (_wgArrivalBounds.TryGetBounds(orbitMap, out var centre, out _) && (centre - blocked.Center).LengthSquared() > 0.01f)
+            start = (centre - blocked.Center).ToWorldAngle();
+
         var step = MathF.Max(MathF.Max(blocked.Width, blocked.Height), 1f);
+        Vector2? fallback = null;
         for (var ring = 1; ring <= WGOrbitArrivalRings; ring++)
         {
             for (var sample = 0; sample < WGOrbitArrivalSamples; sample++)
             {
-                var offset = new Angle(Math.Tau * sample / WGOrbitArrivalSamples).ToVec() * step * ring;
-                if (!WgConvoyArrivesClear(layers, offset, orbitOnly: false))
+                var offset = (start + new Angle(Math.Tau * sample / WGOrbitArrivalSamples)).ToWorldVec() * step * ring;
+                if (!WgConvoyInsideBounds(layers, offset))
                     continue;
 
-                foreach (var (grids, _, _, _) in layers)
+                if (WgConvoyArrivesClear(layers, offset, orbitOnly: false))
                 {
-                    // Loose riders are found by the hull's footprint, so they are adopted before it moves.
-                    WgAdoptStanders(grids);
-                    foreach (var grid in grids)
-                    {
-                        _transform.SetWorldPosition(grid, _transform.GetWorldPosition(grid) + offset);
-                    }
+                    WgShiftConvoy(layers, offset);
+                    return;
                 }
 
-                return;
+                if (fallback == null && WgConvoyArrivesClear(layers, offset, orbitOnly: true))
+                    fallback = offset;
             }
         }
+
+        if (fallback is { } orbitClear)
+            WgShiftConvoy(layers, orbitClear);
+    }
+
+    /// <summary>Moves every grid of the convoy by the offset, adopting loose riders first.</summary>
+    private void WgShiftConvoy(List<(HashSet<EntityUid> Grids, Box2 Bounds, EntityUid Destination, bool Orbit)> layers, Vector2 offset)
+    {
+        foreach (var (grids, _, _, _) in layers)
+        {
+            // Loose riders are found by the hull's footprint, so they are adopted before it moves.
+            WgAdoptStanders(grids);
+            foreach (var grid in grids)
+            {
+                _transform.SetWorldPosition(grid, _transform.GetWorldPosition(grid) + offset);
+            }
+        }
+    }
+
+    /// <summary>Whether every grid of the convoy, moved by the offset, lies inside its destination's circle with margin.</summary>
+    private bool WgConvoyInsideBounds(List<(HashSet<EntityUid> Grids, Box2 Bounds, EntityUid Destination, bool Orbit)> layers, Vector2 offset)
+    {
+        foreach (var (grids, _, destination, _) in layers)
+        {
+            if (!_wgArrivalBounds.TryGetBounds(destination, out var centre, out var radius))
+                continue;
+
+            foreach (var grid in grids)
+            {
+                var reach = _wgArrivalBounds.HullReach(grid) + WGPlanetBoundsSystem.HullMargin;
+                if (Vector2.Distance(_wgArrivalBounds.HullCentre(grid) + offset, centre) + reach > radius)
+                    return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Whether every layer of the convoy, moved by the offset, overlaps no grid at its destination.</summary>

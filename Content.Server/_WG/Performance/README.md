@@ -53,10 +53,10 @@ Small fixes for hot spots found in live server profiles, kept as narrow hooks in
   - `ShipShieldsSystem.FollowWolfgateShieldGrid`, 13.3: reads a map-parented hull's pose directly. Most of the cost is
     the broadphase refresh of the perimeter's 64+ edges on every hull move, which this leaves.
   - `IgnitionSourceSystem`, 10.2: lit sources expose their tiles once per atmos step (`AtmosTime`), not every tick.
-- Z-level wall contacts (`CESharedZLevelsSystem.WGWallRegion`): the anchored, fixtured entities around a grid are
-  cached for its bounds plus 4 tiles and rescanned when it leaves that region, when anything fixtured is anchored or
-  unanchored on that z-level, and at least once a second. Whether one blocks is checked at contact time, so a door
-  closing or a barrier hardening counts at once, and contacts are still tested against the grid's current tiles. The
+- Z-level wall contacts (`CESharedZLevelsSystem.WGWallRegion`): the anchored entities around a grid with an impassable
+  fixture, hard or not, are cached for its bounds plus 4 tiles. They are rescanned when it leaves that region, when one
+  is anchored or unanchored inside it, and at least once a second. Whether one blocks is checked at contact time, so a
+  barrier hardening counts at once, and contacts are still tested against the grid's current tiles. The
   swept-area rescan ran on every tick a grid moved at all, so the three pieces of one crashed hull, jostling against
   each other, took a live server from about 6 to 106 ms/s, 92 of it in `CacheWalls` (30 Nov, 01:29 CET).
 - Radar consoles ask for blips at `wg.radar.request_hz` (15 a second) instead of twice a second, so a turning missile
@@ -734,7 +734,7 @@ showed these.
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Activation.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Activation.cs)
   - a deleted entity leaves the sprite passes
   - a deleted body leaves the slope set
-- [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Cache.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Cache.cs)
+- [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Cache.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Cache.cs): a removed grid's wall region goes with it
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.cs): a wall anchored or unanchored drops the region caches on its grid
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Movement.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Movement.cs)
   - reused by OnTileChanged
@@ -758,8 +758,7 @@ showed these.
   - reused by GetWallContacts
   - cache a region around the grid, not the swept area each tick a jittering grid moves
   - pooled copy, WallCollides removes from the set while we walk it
-  - the region isn't rescanned until the grid leaves it, so keep what's inside
-  - the region cache holds every fixtured candidate; only what blocks right now counts
+  - the grid's bounds are computed once per pass, and the region cache keeps what it holds
 - [`Content.Shared/_Goobstation/Factory/RoboticArmSystem.cs`](../../../Content.Shared/_Goobstation/Factory/RoboticArmSystem.cs): the check was inverted, so the arms never ran
 - [`Content.Shared/_Goobstation/Weapons/SmartGun/SharedLaserPointerSystem.cs`](../../../Content.Shared/_Goobstation/Weapons/SmartGun/SharedLaserPointerSystem.cs)
   - one pointer's aim is taken at most 20 times a second, however often a client sends it
