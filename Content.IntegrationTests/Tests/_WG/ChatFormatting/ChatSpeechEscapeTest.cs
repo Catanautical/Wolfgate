@@ -31,6 +31,20 @@ public sealed class ChatSpeechEscapeTest
     }
 
     [Test]
+    public void TagLookupSkipsEscapedTags()
+    {
+        var spoken = ChatSystem.WgSafeSpeech("I am not [/Name] or [/BubbleContent]");
+        var wrapped = $"[Name]Ann[/Name] says, \"[BubbleContent]{spoken}[/BubbleContent]\"";
+        var message = new ChatMessage(ChatChannel.Local, spoken, wrapped, default, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SharedChatSystem.GetStringInsideTag(message, "Name"), Is.EqualTo("Ann"));
+            Assert.That(SharedChatSystem.GetStringInsideTag(message, "BubbleContent"), Is.EqualTo(spoken));
+        });
+    }
+
+    [Test]
     [TestCase(InGameICChatType.Speak, ChatChannel.Local)]
     [TestCase(InGameICChatType.Whisper, ChatChannel.Whisper)]
     [TestCase(InGameICChatType.Emote, ChatChannel.Emotes)]

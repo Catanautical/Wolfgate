@@ -28,6 +28,7 @@ Entry points: `ChatSystem.WgSafeSpeech` and `ChatSystem.ConvertCustomEmphasisToB
 
 ### Shared
 
+- [`Content.Shared/_WG/ChatFormatting/SharedChatSystem.TagLookup.cs`](../../../Content.Shared/_WG/ChatFormatting/SharedChatSystem.TagLookup.cs)
 - [`Content.Shared/_WG/ChatFormatting/WGChatEmphasis.cs`](../../../Content.Shared/_WG/ChatFormatting/WGChatEmphasis.cs)
 
 ### Integration tests
@@ -39,6 +40,7 @@ Entry points: `ChatSystem.WgSafeSpeech` and `ChatSystem.ConvertCustomEmphasisToB
 
 - [`Content.Client/UserInterface/Systems/Chat/ChatUIController.cs`](../../../Content.Client/UserInterface/Systems/Chat/ChatUIController.cs): the length is checked before the input is cleared, so a long message isn't lost
 - [`Content.Server/Chat/Systems/ChatSystem.cs`](../../Chat/Systems/ChatSystem.cs)
+  - typed markup escaped before the wraps take it
   - typed markup escaped, then emphasis; with the speech style
   - typed markup escaped, then emphasis converted, after obfuscation (so ~ replacement doesn't corrupt tags)
   - emphasis now goes on the escaped words above, never on the whole wrap
@@ -52,7 +54,7 @@ Entry points: `ChatSystem.WgSafeSpeech` and `ChatSystem.ConvertCustomEmphasisToB
   - emphasis delimiters convert to BBCode after escape (so ~ replacement doesn't corrupt tags)
   - emphasis delimiters convert to BBCode after obfuscation
 - [`Content.Shared/Chat/SharedChatSystem.cs`](../../../Content.Shared/Chat/SharedChatSystem.cs)
-  - the last close, so one typed (escaped) in the message can't cut the bubble short
+  - the first close that isn't escaped text from the message
   - was tagEnd \< 0
 - [`Resources/Locale/en-US/chat/managers/chat-manager.ftl`](../../../Resources/Locale/en-US/chat/managers/chat-manager.ftl): unescaped message for emphasis BBCode
 
