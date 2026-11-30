@@ -321,8 +321,8 @@ public sealed partial class WGKnottingSystem : EntitySystem
 
     private void AdminSeparate(EntityUid admin, EntityUid target)
     {
-        _adminLog.Add(LogType.Action, $"{ToPrettyString(admin):player} separated every knot of {ToPrettyString(target):player}");
-        UnlinkAll(target, "wg-knotting-separated-admin");
+        // Unlink logs each pair once, with the admin as the reason.
+        UnlinkAll(target, "wg-knotting-separated-admin", $"separated by admin {ToPrettyString(admin)}");
     }
 
     /// <summary>Sends a knotting line to this body's player only, as a chat line. The Fluent text carries its own markup.</summary>
