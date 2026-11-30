@@ -155,12 +155,53 @@ public sealed class PlanetStoreTest
         });
 
         var tools = entMan.Count<Content.Shared.Tools.Components.ToolComponent>();
+        var away = await pair.CreateTestMap();
+        EntityUid grabbed = default, holder = default;
+        var grabbedProto = string.Empty;
+        var grabbedCount = 0;
         try
         {
+            // Something stored is carried off the world part-way through the delete, as a player picking it up
+            // would: it stays where it was taken, awake, and its copy in the file does not come back with the load.
+            for (var tick = 0; tick < 20000 && store.Planets[network].State == WGPlanetStoreState.Saving; tick++)
+            {
+                await server.WaitRunTicks(1);
+            }
+
+            await server.WaitPost(() =>
+            {
+                var deleting = store.Planets[network];
+                Assert.That(deleting.State, Is.EqualTo(WGPlanetStoreState.Deleting), deleting.LastError);
+                grabbed = deleting.Tops.Skip(deleting.Next + 1).First(t => !entMan.Deleted(t)
+                    && entMan.HasComponent<Content.Shared.Item.ItemComponent>(t)
+                    && !entMan.GetComponent<TransformComponent>(t).Anchored);
+                grabbedProto = entMan.GetComponent<MetaDataComponent>(grabbed).EntityPrototype!.ID;
+                grabbedCount = CountOf(entMan, grabbedProto);
+
+                var was = Census(entMan, layers, out _);
+                holder = entMan.SpawnEntity(null, new MapCoordinates(Vector2.Zero, away.MapId));
+                entMan.System<SharedTransformSystem>().SetCoordinates(grabbed, new EntityCoordinates(holder, Vector2.Zero));
+                var now = Census(entMan, layers, out _);
+                foreach (var (key, count) in was)
+                {
+                    var gone = count - now.GetValueOrDefault(key);
+                    if (gone != 0)
+                        before[key] = before.GetValueOrDefault(key) - gone;
+                }
+            });
+
             for (var tick = 0; tick < 20000 && store.Planets[network].State != WGPlanetStoreState.Unloaded; tick++)
             {
                 await server.WaitRunTicks(5);
             }
+
+            await server.WaitAssertion(() => Assert.Multiple(() =>
+            {
+                Assert.That(entMan.EntityExists(grabbed), Is.True, "What was carried off during the delete was deleted.");
+                Assert.That(entMan.GetComponent<TransformComponent>(grabbed).ParentUid, Is.EqualTo(holder), "What was carried off was moved.");
+                Assert.That(entMan.GetComponent<MetaDataComponent>(grabbed).EntityPaused, Is.False, "What was carried off is still asleep.");
+                Assert.That(store.Planets[network].EscapedIds, Is.Not.Empty, "The carried-off entity was not let go.");
+            }));
 
             var planet = store.Planets[network];
             await server.WaitAssertion(() => Assert.Multiple(() =>
@@ -194,6 +235,8 @@ public sealed class PlanetStoreTest
                 Assert.That(entMan.EntityExists(newcomer), Is.True, "The newcomer did not outlast the load.");
                 Assert.That(Asleep(entMan, layers), Is.LessThanOrEqualTo(asleep), "Something that was awake came back asleep.");
                 Assert.That(entMan.Count<Content.Shared.Tools.Components.ToolComponent>(), Is.EqualTo(tools), "Something came back twice or not at all.");
+                Assert.That(CountOf(entMan, grabbedProto), Is.EqualTo(grabbedCount), $"The carried-off {grabbedProto} came back twice or was lost.");
+                Assert.That(entMan.GetComponent<TransformComponent>(grabbed).ParentUid, Is.EqualTo(holder), "The load took back what was carried off.");
                 entMan.DeleteEntity(newcomer);
                 var after = Census(entMan, layers, out var back);
                 var diff = before.Keys.Union(after.Keys)
@@ -222,6 +265,19 @@ public sealed class PlanetStoreTest
         }
 
         await pair.CleanReturnAsync();
+    }
+
+    private static int CountOf(IEntityManager entMan, string prototype)
+    {
+        var count = 0;
+        var all = entMan.AllEntityQueryEnumerator<MetaDataComponent>();
+        while (all.MoveNext(out _, out var meta))
+        {
+            if (meta.EntityPrototype?.ID == prototype)
+                count++;
+        }
+
+        return count;
     }
 
     private static int Asleep(IEntityManager entMan, HashSet<EntityUid> layers)

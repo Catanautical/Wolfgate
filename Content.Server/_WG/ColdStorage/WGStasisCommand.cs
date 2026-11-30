@@ -49,7 +49,11 @@ public sealed partial class WGStasisCommand : LocalizedEntityCommands
         {
             case "wake":
                 var asleep = _stasis.IsInStasis(grid.Value);
-                if (!_stasis.Wake(grid.Value))
+                var draining = _stasis.Draining && _stasis.Grids.TryGetValue(grid.Value, out var rec)
+                               && rec.State != WGGridStasisState.Awake;
+                if (!_stasis.Wake(grid.Value) && draining)
+                    shell.WriteLine(Loc.GetString("cmd-wg_stasis-woken-draining", ("grid", args[1])));
+                else if (!_stasis.Enabled)
                     shell.WriteError(Loc.GetString("cmd-wg_stasis-disabled"));
                 else
                     shell.WriteLine(Loc.GetString(asleep ? "cmd-wg_stasis-woken" : "cmd-wg_stasis-held", ("grid", args[1])));

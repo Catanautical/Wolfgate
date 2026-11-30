@@ -429,6 +429,7 @@ public sealed partial class WGColdStoreSystem
     private void Forget(WGStoredGrid record)
     {
         AbortStagedRestore(record);
+        DropRecovery(record);
         _stored.Remove(record.StandIn);
         _restoreQueue.Remove(record.StandIn);
         Backend.Remove(record.Key);

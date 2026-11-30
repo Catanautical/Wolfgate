@@ -321,6 +321,39 @@ public sealed partial class WGSiteStashSystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    /// Points regions at what the paused entities they still have to wake became after being saved and loaded back,
+    /// as a planet coming back from the planet store. Gives the old uids it took over; the caller wakes the rest.
+    /// </summary>
+    public HashSet<EntityUid> Remap(IReadOnlyDictionary<EntityUid, EntityUid> became)
+    {
+        var held = new HashSet<EntityUid>();
+        if (became.Count == 0)
+            return held;
+
+        foreach (var region in _regions)
+        {
+            // A waking region has already woken what is before its cursor; an awake one holds nothing.
+            var from = region.State switch
+            {
+                WGStashState.Stashing or WGStashState.Stashed => 0,
+                WGStashState.Waking => region.Cursor,
+                _ => region.Paused.Count,
+            };
+
+            for (var i = from; i < region.Paused.Count; i++)
+            {
+                if (!became.TryGetValue(region.Paused[i], out var now))
+                    continue;
+
+                held.Add(region.Paused[i]);
+                region.Paused[i] = now;
+            }
+        }
+
+        return held;
+    }
+
     /// <summary>Unpauses one entity unless it is going.</summary>
     public void WakeEntity(EntityUid uid)
     {

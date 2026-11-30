@@ -69,6 +69,7 @@ public sealed partial class WGGridStasisSystem : EntitySystem
     private readonly Dictionary<EntityUid, HashSet<string>> _pins = new();
     private readonly Dictionary<EntityUid, TimeSpan> _holds = new();
     private readonly List<WGStasisGrid> _work = new();
+    private readonly List<WGStasisGrid> _snapshot = new();
 
     /// <summary>Grids being paused or woken, so a tick with nothing to do walks none.</summary>
     private readonly HashSet<WGStasisGrid> _inFlight = new();
@@ -125,6 +126,12 @@ public sealed partial class WGGridStasisSystem : EntitySystem
     /// <summary>What the worst tick was doing.</summary>
     public string WorstTickWork = string.Empty;
 
+    /// <summary>
+    /// For tests: grids going into stasis, or waking out of it with nobody about to see them, stay part-way there.
+    /// Urgent wakes, <see cref="Wake"/> and <see cref="Pin"/> still happen.
+    /// </summary>
+    public bool HoldWork;
+
     private string _tickWork = string.Empty;
 
     public override void Initialize()
@@ -144,7 +151,8 @@ public sealed partial class WGGridStasisSystem : EntitySystem
         Subs.CVar(_cfg, WGStasisCVars.Idle, value => _idle = value, true);
         Subs.CVar(_cfg, WGStasisCVars.Range, value => _range = value, true);
         Subs.CVar(_cfg, WGStasisCVars.WakeRange, value => _wakeRange = value, true);
-        Subs.CVar(_cfg, WGStasisCVars.Budget, value => _budget = value, true);
+        // A budget of nothing would leave every grid woken from afar waking for good.
+        Subs.CVar(_cfg, WGStasisCVars.Budget, value => _budget = MathF.Max(value, 0.1f), true);
         Subs.CVar(_cfg, WGStasisCVars.Sweep, value => _sweep = value, true);
         Subs.CVar(_cfg, CVars.NetMaxUpdateRange, value => _pvsRange = value, true);
         Subs.CVar(_cfg, WGStasisCVars.DrainBudget, value => _drainBudget = MathF.Max(value, 0.1f), true);
@@ -241,15 +249,23 @@ public sealed partial class WGGridStasisSystem : EntitySystem
     /// <summary>Wakes every grid in stasis or going into it now, in this tick; for admins. Gives how many woke.</summary>
     public int WakeAllNow()
     {
+        // A copy: a listener told of the wake may forget a grid.
         var woken = 0;
-        foreach (var rec in _grids.Values)
+        _snapshot.Clear();
+        _snapshot.AddRange(_grids.Values);
+        foreach (var rec in _snapshot)
         {
-            if (rec.State == WGGridStasisState.Awake)
+            if (rec.State == WGGridStasisState.Awake || !_grids.ContainsKey(rec.Grid))
                 continue;
 
+            // One already waking was counted as woken when it began.
+            if (rec.State != WGGridStasisState.Waking)
+                woken++;
+
             WakeWhole(rec, "admin");
-            woken++;
         }
+
+        _snapshot.Clear();
 
         if (_draining)
             FinishDrain();
@@ -293,11 +309,15 @@ public sealed partial class WGGridStasisSystem : EntitySystem
             return;
         }
 
-        foreach (var rec in _grids.Values)
+        _snapshot.Clear();
+        _snapshot.AddRange(_grids.Values);
+        foreach (var rec in _snapshot)
         {
-            if (rec.State is WGGridStasisState.Pausing or WGGridStasisState.Paused)
+            if ((rec.State is WGGridStasisState.Pausing or WGGridStasisState.Paused) && _grids.ContainsKey(rec.Grid))
                 BeginWaking(rec, false, "drain");
         }
+
+        _snapshot.Clear();
 
         _draining = _grids.Count > 0;
         _arrivals.Clear();
@@ -635,7 +655,8 @@ public sealed partial class WGGridStasisSystem : EntitySystem
         if (TerminatingOrDeleted(grid))
             return;
 
-        var ev = new WGGridStasisChangedEvent(inStasis);
+        // A hollow hull stays in stasis for atmos whatever its record does.
+        var ev = new WGGridStasisChangedEvent(inStasis || _hollow.Contains(grid));
         RaiseLocalEvent(grid, ref ev);
     }
 
@@ -656,6 +677,9 @@ public sealed partial class WGGridStasisSystem : EntitySystem
         foreach (var rec in _work)
         {
             _tickWork += $" wake {rec.Grid};";
+            if (HoldWork && !rec.Urgent)
+                continue;
+
             if (!OnPausedMap(rec) && !WakeSlices(rec, rec.Urgent ? Math.Max(UrgentCeilingMs, _budget) : _budget))
                 return;
 
@@ -671,7 +695,7 @@ public sealed partial class WGGridStasisSystem : EntitySystem
 
         foreach (var rec in _work)
         {
-            if (OverBudget())
+            if (OverBudget() || HoldWork)
                 return;
 
             _tickWork += $" pause {rec.Grid};";

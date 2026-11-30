@@ -1197,17 +1197,25 @@ public sealed class ColdStoreTest
             });
             await RunUntil(pair, () => !cold.Storing);
 
+            WGStoredGrid record = default!;
+            byte[] good = default!;
+            var resources = server.ResolveDependency<IResourceManager>();
+            var notices = 0;
             await server.WaitAssertion(() =>
             {
-                Assert.That(cold.Stored.TryGetValue(grid, out var record), Is.True, "Precondition: the ship was stored on its own grid.");
-                cold.Backend.Put(record!.Key, Gzip("this: [is not a grid"), new WGColdStoreMeta(record.Name, record.Entities, record.StoredAt));
+                Assert.That(cold.Stored.TryGetValue(grid, out var stored), Is.True, "Precondition: the ship was stored on its own grid.");
+                record = stored!;
+                Assert.That(cold.Backend.TryGet(record.Key, out var bytes), Is.True);
+                good = bytes!;
+                cold.Backend.Put(record.Key, Gzip("this: [is not a grid"), new WGColdStoreMeta(record.Name, record.Entities, record.StoredAt));
+                notices = cold.RecoveryNotices;
 
                 // Every failed try logs an error, which is the point.
                 var failureLevel = pair.ServerLogHandler.FailureLevel;
                 pair.ServerLogHandler.FailureLevel = LogLevel.Fatal;
                 try
                 {
-                    for (var i = 0; i < WGColdStoreSystem.MaxFailures; i++)
+                    for (var i = 0; i < WGColdStoreSystem.MaxFailures + 1; i++)
                     {
                         Assert.That(cold.RestoreNow(grid), Is.False);
                     }
@@ -1217,16 +1225,29 @@ public sealed class ColdStoreTest
                     pair.ServerLogHandler.FailureLevel = failureLevel;
                 }
 
-                var resources = server.ResolveDependency<IResourceManager>();
                 Assert.That(record.RecoveryFile, Is.Not.Null, "The payload was not written for an admin.");
-                Assert.That(resources.UserData.Exists(new ResPath(record.RecoveryFile!)), Is.True, "The recovery file is not on disk.");
+                Assert.That(cold.RecoveryNotices, Is.EqualTo(notices + 1), "Admins were told more than once.");
                 Assert.That(entMan.Deleted(grid), Is.False, "The hull went.");
                 Assert.That(cold.Stored.ContainsKey(grid), Is.True, "The record went.");
                 Assert.That(cold.EnsureWhole(grid), Is.False, "A sale would take the hull with its contents still away.");
-                Assert.That(record.Failures, Is.EqualTo(WGColdStoreSystem.MaxFailures), "EnsureWhole tried the load again.");
+                Assert.That(record.Failures, Is.EqualTo(WGColdStoreSystem.MaxFailures + 1), "EnsureWhole tried the load again.");
             });
-        }
-        finally
+
+            // The file is written on a worker.
+            var file = new ResPath(record.RecoveryFile!);
+            record.RecoveryWrite?.Wait(TimeSpan.FromSeconds(30));
+            await server.WaitAssertion(() =>
+                Assert.That(resources.UserData.Exists(file), Is.True, "The recovery file is not on disk."));
+
+            // An admin puts good bytes back and restores it: the hull is whole and the file goes.
+            await server.WaitAssertion(() =>
+            {
+                cold.Backend.Put(record.Key, good, new WGColdStoreMeta(record.Name, record.Entities, record.StoredAt));
+                Assert.That(cold.RestoreNow(grid), Is.True, "The admin restore failed.");
+                Assert.That(cold.Stored.ContainsKey(grid), Is.False);
+            });
+            await RunUntil(pair, () => !resources.UserData.Exists(file), 300);
+        }        finally
         {
             await server.WaitPost(() => server.CfgMan.SetCVar(WGColdStoreCVars.PlayerShips, false));
             await Disable(pair);

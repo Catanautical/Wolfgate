@@ -27,6 +27,12 @@ public sealed partial class WGPlanetStoreSystem
         planet.Kept.Clear();
         planet.StoredSet.Clear();
         planet.SortNext = 0;
+        planet.KeptNext = 0;
+        planet.FilterNext = 0;
+        planet.Written.Clear();
+        planet.EscapedUids.Clear();
+        planet.EscapedIds.Clear();
+        planet.FrozeSet.Clear();
         planet.Sorted = false;
         planet.Next = 0;
         planet.Frozen = 0;
@@ -102,9 +108,17 @@ public sealed partial class WGPlanetStoreSystem
             Sort(planet, top, planet.Kept, planet.StoredSet);
         }
 
-        // What stays sleeps until the world is whole again; what the site stash already put to sleep is its own.
-        foreach (var top in planet.Kept)
+        // What stays sleeps until the world is whole again, a tree at a time; what the site stash already put to
+        // sleep is its own.
+        while (planet.KeptNext < planet.Kept.Count)
         {
+            if (_timer.Elapsed.TotalMilliseconds >= _budgetMs)
+                return false;
+
+            var top = planet.Kept[planet.KeptNext++];
+            if (TerminatingOrDeleted(top))
+                continue;
+
             _walk.Clear();
             _walk.Add(top);
             for (var i = 0; i < _walk.Count; i++)
@@ -119,13 +133,11 @@ public sealed partial class WGPlanetStoreSystem
                     _walk.Add(child);
                 }
             }
+
+            _walk.Clear();
         }
 
-        _walk.Clear();
-        planet.Kept.Clear();
-        planet.Pending.Clear();
-
-        var serializer = new EntitySerializer(_dependencies, SerializationOptions.Default with
+        var serializer = planet.Serializer ??= new EntitySerializer(_dependencies, SerializationOptions.Default with
         {
             MissingEntityBehaviour = MissingEntityBehaviour.Ignore,
             LogAutoInclude = null,
@@ -134,12 +146,41 @@ public sealed partial class WGPlanetStoreSystem
             KeepExternalParents = true,
         });
 
-        // Only what will save is written; a sound or a passing effect inside a stored tree goes with it.
-        planet.Entities.RemoveAll(uid => TerminatingOrDeleted(uid) || !serializer.IsSerializable(uid));
-        planet.StoredSet.IntersectWith(planet.Entities);
-        serializer.ReserveYamlIds(planet.StoredSet);
+        // Only what will save is written, its file id reserved a slice at a time; a sound or a passing effect inside
+        // a stored tree goes with it, and gives back anything it was keeping for the file.
+        while (planet.FilterNext < planet.Entities.Count)
+        {
+            if (_timer.Elapsed.TotalMilliseconds >= _budgetMs)
+                return false;
+
+            var end = Math.Min(planet.Entities.Count, planet.FilterNext + 64);
+            _reserve.Clear();
+            for (; planet.FilterNext < end; planet.FilterNext++)
+            {
+                var uid = planet.Entities[planet.FilterNext];
+                if (TerminatingOrDeleted(uid))
+                    continue;
+
+                if (!serializer.IsSerializable(uid))
+                {
+                    _coldStore.DropKeptOn(uid);
+                    continue;
+                }
+
+                planet.Written.Add(uid);
+                _reserve.Add(uid);
+            }
+
+            serializer.ReserveYamlIds(_reserve);
+        }
+
+        _reserve.Clear();
+        planet.Entities.Clear();
+        planet.Entities.AddRange(planet.Written);
+        planet.Written.Clear();
+        planet.Kept.Clear();
+        planet.Pending.Clear();
         planet.StoredSet.Clear();
-        planet.Serializer = serializer;
         planet.Sorted = true;
         return true;
     }
@@ -251,6 +292,7 @@ public sealed partial class WGPlanetStoreSystem
             planet.Ids = new Dictionary<EntityUid, int>(serializer.YamlUidMap);
             planet.Serializer = null;
             planet.StoredEntities = planet.Entities.Count;
+            planet.FrozeSet.UnionWith(planet.Froze);
             planet.Next = 0;
             planet.State = WGPlanetStoreState.Deleting;
             return;
@@ -267,8 +309,9 @@ public sealed partial class WGPlanetStoreSystem
                 return;
             }
 
+            // Something carried off since it was sorted stays awake where it is now; the delete leaves it alone.
             var uid = planet.Entities[planet.Frozen++];
-            if (_stash.PauseEntity(uid))
+            if (StillStored(planet, uid, serializer.YamlUidMap) && _stash.PauseEntity(uid))
                 planet.Froze.Add(uid);
         }
 
@@ -300,10 +343,11 @@ public sealed partial class WGPlanetStoreSystem
             var name = planet.Name;
             var failVerify = FailNextVerify;
             FailNextVerify = false;
+            var expected = serializer.YamlUidMap.Count;
             planet.Zip = Task.Run(() =>
             {
                 var bytes = Compress(_shipyard.WGWriteCopy(serializer.Write(), name));
-                return bytes != null && !failVerify && WGColdStoreSystem.ReadsBack(bytes) ? bytes : null;
+                return bytes != null && !failVerify && WGColdStoreSystem.ReadsBack(bytes, expected) ? bytes : null;
             });
             NoteSaveTick(planet, "serialize");
         }
@@ -361,6 +405,10 @@ public sealed partial class WGPlanetStoreSystem
         planet.Pending.Clear();
         planet.Kept.Clear();
         planet.StoredSet.Clear();
+        planet.Written.Clear();
+        planet.FrozeSet.Clear();
+        planet.KeptNext = 0;
+        planet.FilterNext = 0;
         planet.Sorted = false;
         planet.EmptySince = null;
         planet.State = WGPlanetStoreState.Loaded;
@@ -400,16 +448,29 @@ public sealed partial class WGPlanetStoreSystem
         _wakeQueue.AddRange(uids);
     }
 
-    /// <summary>Wakes queued entities until the tick has spent the urgent ceiling: someone may be arriving.</summary>
+    /// <summary>
+    /// Wakes queued entities within the slice budget, or up to the urgent ceiling while a world is loading, a load is
+    /// waiting or a player is on one.
+    /// </summary>
     private void StepWakeQueue()
     {
         if (_wakeQueue.Count == 0)
             return;
 
+        var limit = (double) _budgetMs;
+        foreach (var planet in _planets.Values)
+        {
+            if (planet.State == WGPlanetStoreState.Loading || planet.LoadWanted || Urgent(planet))
+            {
+                limit = WGGridStasisSystem.UrgentCeilingMs;
+                break;
+            }
+        }
+
         _timer.Restart();
         while (_wakeNext < _wakeQueue.Count)
         {
-            if (_timer.Elapsed.TotalMilliseconds >= WGGridStasisSystem.UrgentCeilingMs)
+            if (_timer.Elapsed.TotalMilliseconds >= limit)
             {
                 NotePhase(PhaseWake, _timer.Elapsed.TotalMilliseconds);
                 return;
@@ -436,6 +497,7 @@ public sealed partial class WGPlanetStoreSystem
     {
         _timer.Restart();
         var budget = planet.LoadWanted ? _urgentMs : _budgetMs;
+        var written = planet.Ids!;
         while (planet.Next < planet.Tops.Count)
         {
             if (_timer.Elapsed.TotalMilliseconds >= budget)
@@ -448,11 +510,19 @@ public sealed partial class WGPlanetStoreSystem
             if (Deleted(top))
                 continue;
 
+            // Picked up or carried off since: it is no longer the world's to delete.
+            if (!StillStored(planet, top, written))
+            {
+                Release(planet, top, written);
+                continue;
+            }
+
             SetDownNewcomers(planet, top);
             Del(top);
         }
 
-        // What was written and has left its tree since goes on its own.
+        // What was written and has left its tree since goes on its own, if it is still in a stored tree; what has
+        // left the world's stored trees altogether (into a hand, onto a ship that stays) is let go.
         while (planet.SweepNext < planet.Entities.Count)
         {
             if (_timer.Elapsed.TotalMilliseconds >= budget)
@@ -465,8 +535,13 @@ public sealed partial class WGPlanetStoreSystem
             for (; planet.SweepNext < end; planet.SweepNext++)
             {
                 var uid = planet.Entities[planet.SweepNext];
-                if (!TerminatingOrDeleted(uid))
+                if (TerminatingOrDeleted(uid) || planet.EscapedUids.Contains(uid))
+                    continue;
+
+                if (StillStored(planet, uid, written))
                     Del(uid);
+                else
+                    Release(planet, uid, written);
             }
         }
 
@@ -481,7 +556,7 @@ public sealed partial class WGPlanetStoreSystem
         if (_saving == planet)
             _saving = null;
 
-        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest save tick {planet.SaveWorstMs:0.#} ms ({planet.SaveWorstStep}, {planet.SaveWorstGcMs:0.#} ms of it GC), slowest delete tick {planet.DeleteWorstMs:0.#} ms, {planet.Bytes} bytes.");
+        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest save tick {planet.SaveWorstMs:0.#} ms ({planet.SaveWorstStep}, {planet.SaveWorstGcMs:0.#} ms of it GC), slowest delete tick {planet.DeleteWorstMs:0.#} ms, {planet.Bytes} bytes; {planet.EscapedIds.Count} written entities were carried off before the delete and left where they are.");
     }
 
     /// <summary>Adds this tick's delete slice to the totals and to the slowest tick of the unload.</summary>
@@ -492,6 +567,57 @@ public sealed partial class WGPlanetStoreSystem
         planet.DeleteTicks++;
         planet.DeleteWorstMs = Math.Max(planet.DeleteWorstMs, ms);
         NotePhase(PhaseDelete, ms);
+    }
+
+    /// <summary>
+    /// Whether a written entity still stands in one of the world's stored trees: every parent up to a layer or hull
+    /// was written too, and none of them has been let go.
+    /// </summary>
+    private bool StillStored(WGStoredPlanet planet, EntityUid uid, IReadOnlyDictionary<EntityUid, int> written)
+    {
+        var parent = Transform(uid).ParentUid;
+        while (parent.IsValid())
+        {
+            if (planet.Hollow.Contains(parent))
+                return true;
+
+            if (!written.ContainsKey(parent) || planet.EscapedUids.Contains(parent))
+                return false;
+
+            parent = Transform(parent).ParentUid;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Lets go of a written entity that has left the world's stored trees, with whatever written is in it: none of it
+    /// is deleted, what this put to sleep wakes, and the load leaves its copy in the file out.
+    /// </summary>
+    private void Release(WGStoredPlanet planet, EntityUid root, IReadOnlyDictionary<EntityUid, int> written)
+    {
+        _walk.Clear();
+        _walk.Add(root);
+        for (var i = 0; i < _walk.Count; i++)
+        {
+            var uid = _walk[i];
+            if (!written.TryGetValue(uid, out var id) || !planet.EscapedUids.Add(uid))
+                continue;
+
+            planet.EscapedIds.Add(id);
+            planet.StoredEntities--;
+            _coldStore.DropKeptOn(uid);
+            if (planet.FrozeSet.Contains(uid))
+                _stash.WakeEntity(uid);
+
+            var children = Transform(uid).ChildEnumerator;
+            while (children.MoveNext(out var child))
+            {
+                _walk.Add(child);
+            }
+        }
+
+        _walk.Clear();
     }
 
     /// <summary>Moves out of a tree about to be deleted whatever is in it that the file does not hold.</summary>
@@ -527,14 +653,16 @@ public sealed partial class WGPlanetStoreSystem
         _newcomers.Clear();
     }
 
-    private void BeginLoad(WGStoredPlanet planet)
+    /// <summary>Starts unpacking a world's file on a worker. False if the file is missing, which leaves it for an admin.</summary>
+    private bool BeginLoad(WGStoredPlanet planet)
     {
         if (planet.File is not { } bytes)
         {
             planet.Failures = MaxFailures;
             planet.LastError = "its file is missing";
+            FailuresCounter.WithLabels("load").Inc();
             Log.Error($"Could not load {planet.Name}: its file is missing.");
-            return;
+            return false;
         }
 
         planet.Data = null;
@@ -548,6 +676,7 @@ public sealed partial class WGPlanetStoreSystem
                 planet.Data = data;
         });
         planet.State = WGPlanetStoreState.Loading;
+        return true;
     }
 
     /// <summary>
@@ -625,9 +754,24 @@ public sealed partial class WGPlanetStoreSystem
         planet.LoadMs = load.Elapsed.TotalMilliseconds;
         planet.FinishTicks = 0;
         planet.FinishWorstMs = 0;
+        var loaded = new List<EntityUid>(result.Entities);
+
+        // What was carried off before the delete is still out there; its copy in the file goes at once.
+        if (planet.EscapedIds.Count > 0 && load.UidMap != null)
+        {
+            var dropped = new HashSet<EntityUid>();
+            foreach (var id in planet.EscapedIds)
+            {
+                if (load.UidMap.TryGetValue(id, out var copy) && dropped.Add(copy) && !TerminatingOrDeleted(copy))
+                    Del(copy);
+            }
+
+            loaded.RemoveAll(dropped.Contains);
+        }
+
         planet.Finish = new WGPlanetFinish
         {
-            Loaded = new List<EntityUid>(result.Entities),
+            Loaded = loaded,
             Away = _timing.CurTime - planet.UnloadedAt,
             UidMap = load.UidMap,
         };
@@ -664,30 +808,38 @@ public sealed partial class WGPlanetStoreSystem
                     break;
 
                 case 1:
-                    // The file has what this put to sleep ahead of the save as asleep; it wakes, and nothing else does.
                     if (planet.Ids != null && finish.UidMap != null)
                     {
                         foreach (var (old, id) in planet.Ids)
                         {
-                            if (finish.UidMap.TryGetValue(id, out var now))
+                            if (!planet.EscapedIds.Contains(id) && finish.UidMap.TryGetValue(id, out var now))
                                 finish.Became[old] = now;
                         }
                     }
 
-                    var woken = new List<EntityUid>(planet.Froze.Count);
-                    foreach (var old in planet.Froze)
+                    // The file has what was asleep when it was written as asleep. What a site stash region still
+                    // holds asleep is handed to it under its new uid; the rest (what this put to sleep, and what a
+                    // region woke while the world was away) wakes.
+                    var held = _stash.Remap(finish.Became);
+                    var woken = new List<EntityUid>();
+                    foreach (var (old, now) in finish.Became)
                     {
-                        if (finish.Became.TryGetValue(old, out var now))
+                        if (!held.Contains(old) && _metaQuery.TryComp(now, out var meta) && meta.EntityPaused)
                             woken.Add(now);
                     }
 
                     planet.Froze.Clear();
+                    planet.FrozeSet.Clear();
                     QueueWake(woken);
                     Wake(planet);
                     finish.Phase = 2;
                     break;
 
                 case 2:
+                    // Catch-up after what it applies to is awake, as when it was done in one tick.
+                    if (_wakeQueue.Count > 0)
+                        return;
+
                     while (finish.Next < finish.Loaded.Count)
                     {
                         if (_timer.Elapsed.TotalMilliseconds >= budgetMs)

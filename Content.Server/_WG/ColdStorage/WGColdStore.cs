@@ -148,4 +148,7 @@ public sealed class WGStoredGrid
 
     /// <summary>Where its bytes were written for an admin once its restores were given up on; null before that.</summary>
     public string? RecoveryFile;
+
+    /// <summary>The write of <see cref="RecoveryFile"/> on a worker, while it may still be running.</summary>
+    public System.Threading.Tasks.Task? RecoveryWrite;
 }

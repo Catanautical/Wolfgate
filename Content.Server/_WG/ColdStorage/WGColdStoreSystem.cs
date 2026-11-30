@@ -623,6 +623,7 @@ public sealed partial class WGColdStoreSystem : EntitySystem
             return;
 
         AbortStagedRestore(record);
+        DropRecovery(record);
         _stasis.SetHollow(ent.Owner, false);
         Backend.Remove(record.Key);
         StoredEntities -= record.Entities;
@@ -632,6 +633,8 @@ public sealed partial class WGColdStoreSystem : EntitySystem
 
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
+        // A recovery file is the only copy left once the round's records go, so it stays for a while.
+        PruneRecovery();
         AbortStagedRestore();
         _stored.Clear();
         _neverStore.Clear();

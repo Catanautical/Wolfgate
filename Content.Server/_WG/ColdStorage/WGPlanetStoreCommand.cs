@@ -37,7 +37,15 @@ public sealed partial class WGPlanetStoreCommand : LocalizedEntityCommands
 
         if (args[0] == "load")
         {
-            var said = _store.Load(network) switch
+            var outcome = _store.Load(network);
+            if (outcome == WGPlanetLoadOutcome.Failed)
+            {
+                _store.Planets.TryGetValue(network, out var failed);
+                shell.WriteError(Loc.GetString("cmd-wg_planetstore-load-failed", ("world", args[1]), ("error", failed?.LastError ?? string.Empty)));
+                return;
+            }
+
+            var said = outcome switch
             {
                 WGPlanetLoadOutcome.Loading => "cmd-wg_planetstore-loading",
                 WGPlanetLoadOutcome.SaveCancelled => "cmd-wg_planetstore-save-cancelled",

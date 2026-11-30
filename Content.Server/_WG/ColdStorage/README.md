@@ -65,7 +65,7 @@ map, vehicle cabins and asteroids never do.
 as any pin is held; `WGGridStasisChangedEvent` is raised on the grid when it starts going into stasis and when it
 wakes. A `Wake` or `Pin` call wakes the grid whole that tick, since its caller needs it now. A grid a viewer comes
 within PVS range plus 32 m of, or one a hold, jump or policy change wakes, goes ahead of the budget, up to
-`UrgentCeilingMs` (20 ms) a tick; the rest is done within `wg.stasis.budget_ms` (2 ms) a tick. A grid in stasis is
+`UrgentCeilingMs` (20 ms) a tick; the rest is done within `wg.stasis.budget_ms` (2 ms, at least 0.1 ms) a tick. A grid in stasis is
 swept every `wg.stasis.sweep` (60 s) for anything that turned up since. `wg.stasis.enabled` (off) is the kill switch:
 turning it off stops all watching and wakes what stasis paused `wg.stasis.drain_ms` (5 ms) a tick, so a live server
 with 300,000 paused entities drains in seconds without a stall; `wg_stasis wakeall` wakes everything in that tick.
@@ -140,9 +140,10 @@ shields and the other map-init state a load skips), placed, nudged off any grid 
 `WGGridRestoredEvent` is raised. A failed load, or a hull that still overlaps a grid after being moved on eight times,
 keeps the stand-in and bytes, logs an error and stays queued for a retry once a minute, three tries in all; after that
 only an admin restore tries it again. A kept hull (an owned ship or a station) given up on that way has its payload
-written to `/wg_coldstore/<key>.yml.gz` in the server's data directory, admins are told in admin chat and its owners
-if they are on, and its record stays: the hull can't be sold empty, and neither grid cleanup nor the stored cleanup
-clock takes it. A grid that grid cleanup would have deleted keeps cleanup's clock while stored, reset by a player near;
+written, on a worker, to `wg_coldstore/<key>.yml.gz` in the server's data directory; admins are told once in admin
+chat with the file's path on disk, and its owners if they are on. Its record stays: the hull can't be sold empty, and
+neither grid cleanup nor the stored cleanup clock takes it. The file is deleted once the grid is restored or its
+stand-in deleted; one left at round end, the only copy then, is pruned after seven days. A grid that grid cleanup would have deleted keeps cleanup's clock while stored, reset by a player near;
 when it runs out the stand-in and bytes are deleted. Records are dropped at round end.
 
 State a save does not write is carried or redone. Each pipe carries its share of its net's gas through the save in a
@@ -214,10 +215,12 @@ about 129,000 entities, nine in ten of an empty sector, and most of it is walls,
 is near.
 
 A world that has had nobody on it for `wg.planetstore.idle` (600 s) is sorted, saved into one file and what the file
-holds is deleted, each `wg.planetstore.budget_ms` (4) a tick. Assembling, compressing and reading the file back run on
-a worker, and nothing is deleted unless it parses again. Coming back, the engine's load, then the re-init, waking and
-catch-up are each done a slice a tick too, and what this system put to sleep wakes from a queue at most
-`UrgentCeilingMs` (20 ms) a tick; neither budget cvar can be set above that ceiling. The `Unloaded` and `Loaded` log
+holds is deleted, each `wg.planetstore.budget_ms` (4) a tick, sorting's last steps (putting kept trees to sleep,
+filtering what saves and reserving file ids) included. Assembling, compressing and reading the file back run on a
+worker, and nothing is deleted unless it parses again and holds as many entities as were written. Coming back, the
+engine's load, then the re-init, waking and catch-up are each done a slice a tick too; catch-up waits until what
+slept is awake. What this system put to sleep wakes from a queue within the slice budget, or up to `UrgentCeilingMs`
+(20 ms) a tick while a world is loading or someone is on one; neither budget cvar can be set above that ceiling. The `Unloaded` and `Loaded` log
 lines give each phase's total, its tick count and its slowest tick. Gauges: `wg_planetstore_worlds{state}`,
 `wg_planetstore_entities`, `wg_planetstore_bytes` and `wg_planetstore_worst_tick_ms{phase}` (save, delete, load,
 finish, wake); counters for unloads, loads, cancels and failures by phase. What stays:
@@ -238,8 +241,12 @@ as that stops being true the world is built back from its file with the staged l
 `wg.planetstore.urgent_ms` (15) once a player is on a layer below orbit. A world being saved when someone turns up
 is simply left as it is; one being deleted finishes at the urgent pace and then loads. What is to be written is put to sleep
 first, so it is deleted as it was written; as a backstop only what the file holds is deleted: what has still got
-into a stored thing is set down beside it, and what was written and has left its tree is deleted on its own. The time away is applied to what came back,
-and `WGPlanetRestoredEvent` says what each stored entity became, for anything that stayed and pointed at one.
+into a stored thing is set down beside it, and what was written and has left the world's stored trees since (picked
+up, carried onto a hull that stays, taken off the world) is left where it is, awake, and its copy in the file is
+deleted the moment the load makes it, so nothing comes back twice and nothing in a hand is lost. What a site stash
+region still holds asleep is handed back to it under its new uid; everything else written asleep wakes. The time
+away is applied to what came back, and `WGPlanetRestoredEvent` says what each stored entity became, for anything that
+stayed and pointed at one. `wg_planetstore load` says so when a world can't start loading (its file is missing).
 
 The whole world is one file so that links between its parts survive; the price is that it comes back whole, not
 nearest first, and that an occupied world never unloads any part. On Aerumna, 10,270 entities drop to 2,887 and

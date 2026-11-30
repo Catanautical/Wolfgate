@@ -318,10 +318,10 @@ public sealed class GridStasisTest
         await Enable(pair);
         try
         {
-            // With no budget, the grid is marked as going into stasis but nothing on it is gathered yet.
+            // Held, the grid is marked as going into stasis but nothing on it is gathered yet.
             await server.WaitPost(() =>
             {
-                server.CfgMan.SetCVar(WGStasisCVars.Budget, 0f);
+                stasis.HoldWork = true;
                 doomed = BuildWreck(pair, map.MapId, origin);
             });
             await Look(pair);
@@ -329,7 +329,7 @@ public sealed class GridStasisTest
             {
                 Assert.That(stasis.Grids[doomed.Grid].State, Is.EqualTo(WGGridStasisState.Pausing), "Precondition: the grid is going into stasis.");
                 entMan.DeleteEntity(doomed.Grid);
-                server.CfgMan.SetCVar(WGStasisCVars.Budget, 1000f);
+                stasis.HoldWork = false;
             });
             await server.WaitRunTicks(1);
             await server.WaitAssertion(() => Assert.That(stasis.Grids.ContainsKey(doomed.Grid), Is.False, "The deleted grid's record was kept."));
@@ -342,14 +342,14 @@ public sealed class GridStasisTest
             });
             await Look(pair);
             Assert.That(stasis.IsInStasis(wreck.Grid), Is.True, "Precondition: the wreck sleeps.");
-            await server.WaitPost(() => server.CfgMan.SetCVar(WGStasisCVars.Budget, 0f));
+            await server.WaitPost(() => stasis.HoldWork = true);
             await Move(pair, viewer, map.MapUid, At(origin, stasis.UrgentRange + 50f));
             await Look(pair, 1);
             await server.WaitAssertion(() =>
             {
                 Assert.That(stasis.Grids[wreck.Grid].State, Is.EqualTo(WGGridStasisState.Waking), "Precondition: the wreck is waking bit by bit.");
                 maps.SetPaused(map.MapId, true);
-                server.CfgMan.SetCVar(WGStasisCVars.Budget, 1000f);
+                stasis.HoldWork = false;
             });
             await server.WaitRunTicks(1);
             await server.WaitAssertion(() =>
@@ -363,6 +363,7 @@ public sealed class GridStasisTest
             await server.WaitPost(() =>
             {
                 maps.SetPaused(map.MapId, false);
+                stasis.HoldWork = false;
                 server.CfgMan.SetCVar(WGStasisCVars.WakeRange, wakeRange);
                 server.CfgMan.SetCVar(WGStasisCVars.Budget, 2f);
                 server.CfgMan.SetCVar(WGStasisCVars.Enabled, false);
@@ -373,6 +374,55 @@ public sealed class GridStasisTest
     }
 
     /// <summary>Turns stasis on with no idle wait, no budget limit and a one-second sweep; NPCs stay put.</summary>
+    /// <summary>With the budget set to nothing, a wreck woken from afar still finishes waking, a slice a tick.</summary>
+    [Test]
+    public async Task ANothingBudgetStillWakesAWreckFromAfar()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var stasis = server.System<WGGridStasisSystem>();
+        var map = await pair.CreateTestMap();
+        var viewer = await PlanetFixture.AttachViewer(pair, map.MapUid, Far);
+        var origin = new Vector2(300f, 0f);
+        Wreck wreck = default!;
+
+        await Enable(pair);
+        await server.WaitPost(() => wreck = BuildWreck(pair, map.MapId, origin));
+        await server.WaitRunTicks(5);
+
+        try
+        {
+            await Look(pair);
+            Assert.That(stasis.IsInStasis(wreck.Grid), Is.True, "Precondition: the wreck went into stasis.");
+
+            // A wake range well past the urgent one, so the wake below is not urgent.
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WGStasisCVars.WakeRange, stasis.UrgentRange + 300f);
+                server.CfgMan.SetCVar(WGStasisCVars.Budget, 0f);
+            });
+            await Move(pair, viewer, map.MapUid, At(origin, stasis.UrgentRange + 150f));
+            await server.WaitPost(stasis.EvaluateNow);
+            await server.WaitRunTicks(30);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(stasis.Grids[wreck.Grid].State, Is.EqualTo(WGGridStasisState.Awake), "A wreck woken from afar never finished waking.");
+                Assert.That(Paused(entMan, wreck.Item) || Paused(entMan, wreck.Mouse), Is.False, "Something stayed paused.");
+            });
+        }
+        finally
+        {
+            await server.WaitPost(() =>
+            {
+                server.CfgMan.SetCVar(WGStasisCVars.WakeRange, WGStasisCVars.WakeRange.DefaultValue);
+                server.CfgMan.SetCVar(WGStasisCVars.Budget, WGStasisCVars.Budget.DefaultValue);
+                server.CfgMan.SetCVar(WGStasisCVars.Enabled, false);
+            });
+        }
+
+        await pair.CleanReturnAsync();
+    }
     private static async Task Enable(TestPair pair)
     {
         await pair.Server.WaitPost(() =>

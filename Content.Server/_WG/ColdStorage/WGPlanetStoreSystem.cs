@@ -87,6 +87,7 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
     private readonly Dictionary<EntityUid, TimeSpan> _arriving = new();
     private readonly List<EntityUid> _walk = new();
     private readonly List<EntityUid> _newcomers = new();
+    private readonly HashSet<EntityUid> _reserve = new();
     private readonly System.Diagnostics.Stopwatch _timer = new();
     private TimeSpan _gcAtStart;
     private ErrorCounter _serializerErrors = default!;
@@ -266,9 +267,6 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
                 case WGPlanetStoreState.Unloaded:
                     if (!wanted || planet.Failures >= MaxFailures)
                         break;
-
-                    if (planet.State == WGPlanetStoreState.Saving)
-                        CancelsCounter.Inc();
 
                     if (planet.State == WGPlanetStoreState.Saving)
                         Log.Info($"Stopped unloading {planet.Name}, nothing deleted: {(occupied ? Loc.GetString(why) : "the planet store was turned off")}.");
@@ -452,6 +450,7 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
             case WGPlanetStoreState.Saving:
                 // Nothing has been deleted yet: forget the save.
                 CancelSave(planet);
+                CancelsCounter.Inc();
                 return WGPlanetLoadOutcome.SaveCancelled;
 
             case WGPlanetStoreState.Deleting:
@@ -461,8 +460,7 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
                 return WGPlanetLoadOutcome.Loading;
 
             case WGPlanetStoreState.Unloaded:
-                BeginLoad(planet);
-                return WGPlanetLoadOutcome.Loading;
+                return BeginLoad(planet) ? WGPlanetLoadOutcome.Loading : WGPlanetLoadOutcome.Failed;
 
             case WGPlanetStoreState.Loading:
                 return WGPlanetLoadOutcome.Loading;
@@ -587,6 +585,9 @@ public enum WGPlanetLoadOutcome : byte
 
     /// <summary>It is coming back from its file.</summary>
     Loading,
+
+    /// <summary>It could not start coming back (its file is missing); <see cref="WGStoredPlanet.LastError"/> says why.</summary>
+    Failed,
 }
 
 /// <summary>What the planet store knows about one world.</summary>
@@ -664,6 +665,22 @@ public sealed class WGStoredPlanet
     /// <summary>What stood on the layers and hulls when the unload began, still to be sorted.</summary>
     internal readonly List<EntityUid> Pending = new();
     internal int SortNext;
+
+    /// <summary>How far sorting has got putting kept trees to sleep, and filtering and reserving what is written.</summary>
+    internal int KeptNext, FilterNext;
+
+    /// <summary>What passed the filter so far; becomes <see cref="Entities"/> once sorting is done.</summary>
+    internal readonly List<EntityUid> Written = new();
+
+    /// <summary>
+    /// Written entities that left the world's stored trees before the delete (picked up, carried off), and their file
+    /// ids: they were left where they are, and the load drops their copies.
+    /// </summary>
+    internal readonly HashSet<EntityUid> EscapedUids = new();
+    public readonly HashSet<int> EscapedIds = new();
+
+    /// <summary><see cref="Froze"/> as a set, for the delete.</summary>
+    internal readonly HashSet<EntityUid> FrozeSet = new();
 
     /// <summary>Trees that stay, sorted so far; they are put to sleep once sorting is done.</summary>
     internal readonly List<EntityUid> Kept = new();
