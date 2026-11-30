@@ -20,8 +20,12 @@ Keeps upstream content building on a newer RobustToolbox (v297) than upstream Mo
   (trees start at the minimum and grow). v297 raises `ComponentShutdown` by-ref, as a struct carrying the entity's
   life stage: a by-value handler, or a lambda without `ref`, throws when the system subscribes, and a handler typed
   `EntityEventArgs` no longer fits. v297 also removed `MathHelper.Pi`, `TwoPi` and `E` (now `MathF.PI`, `MathF.Tau`)
-  and stopped preloading RSIs and sprites in client integration tests; a test that needs them sets
-  `PreloadClientResources`.
+  and stopped resolving prototype sprite RSIs in client integration tests. A test reads a prototype's RSI with
+  `WGPrototypeRsi.BaseRsi` (an uninitialised client entity) rather than `PreloadClientResources`, which costs an
+  unpooled pair per test.
+- v297 matches a `!type:` tag's loose fallback on the whole type name, no longer on a suffix: `!type:GridSpawnGroup`
+  stopped meaning `BluespaceGridSpawnGroup`. A tag that doesn't resolve makes its prototype fail to read, and the
+  prototype manager logs it and drops the prototype, which the YAML linter doesn't report. Tags name the exact type.
 
 - `PrototypeIdSerializers.cs`: engine v289 removed the `PrototypeId*Serializer` validators; these copies keep
   upstream `string` prototype ID fields and their YAML linter validation. Upstream files only swap their `using`
