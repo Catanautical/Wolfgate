@@ -131,20 +131,26 @@ public sealed class WGResizeEdgeTest
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
         var client = pair.Client;
         FancyWindow window = default!;
+        PanelContainer late = default!;
 
         await client.WaitPost(() =>
         {
             window = new FancyWindow { Title = "Late child", SetSize = new Vector2(400, 300) };
             window.Open(new Vector2(100, 100));
             // Straight onto the window, not its contents, so it is the strip's sibling.
-            window.AddChild(new PanelContainer { MouseFilter = Control.MouseFilterMode.Stop });
+            late = new PanelContainer { MouseFilter = Control.MouseFilterMode.Stop };
+            window.AddChild(late);
         });
         await pair.RunTicksSync(2);
 
         await client.WaitAssertion(() =>
         {
             var strip = window.Children.OfType<WGResizeEdge>().Single();
-            Assert.That(window.Children.Last(), Is.SameAs(strip), "A child added after opening sits above the strip.");
+            var children = window.Children.ToList();
+            Assert.That(children.IndexOf(late), Is.LessThan(children.IndexOf(strip)), "A child added after opening sits above the strip.");
+            // Only controls that take no mouse input, such as the branding header that keeps itself last, may sit above it.
+            Assert.That(children.Skip(children.IndexOf(strip) + 1).All(c => c.MouseFilter == Control.MouseFilterMode.Ignore),
+                "A control that takes the mouse sits above the strip.");
             Assert.That(strip.Covers(At(window, window.PixelSize.X - 1, window.PixelSize.Y / 2f)),
                 "The late child covers the right edge.");
             window.Close();
