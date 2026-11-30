@@ -79,8 +79,7 @@ public abstract partial class SharedExamineCardSystem : EntitySystem
                 Gender.Male => Loc.GetString("identity-gender-masculine"),
                 _ => Loc.GetString("identity-gender-person"),
             };
-            // An ageless species has no age word.
-            card.Appearance = $"{_humanoid.GetAgeRepresentation(appearance.Species, appearance.Age)} {gender}".TrimStart();
+            card.Appearance = $"{_humanoid.GetAgeRepresentation(appearance.Species, appearance.Age)} {gender}";
 
             card.Species = _humanoid.GetSpeciesRepresentation(appearance.Species, appearance.CustomSpeciesName);
         }

@@ -257,8 +257,7 @@
                                         <Control HorizontalExpand="True" />
                                         <LineEdit Name="CustomSpeciesNameEdit" MinWidth="180" />
                                     </BoxContainer>
-                                    <!-- WOLFGATE(Humanoid): Name="AgeRow" lets an ageless species hide the age field -->
-                                    <BoxContainer Name="AgeRow" HorizontalExpand="True">
+                                    <BoxContainer HorizontalExpand="True">
                                         <Label Text="{Loc 'humanoid-profile-editor-age-label'}" StyleClasses="CreatorFieldLabel" VAlign="Center" />
                                         <Control HorizontalExpand="True" />
                                         <LineEdit Name="AgeEdit" MinWidth="80" />

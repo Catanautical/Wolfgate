@@ -39,8 +39,6 @@ public static class ExamineChipRules
         // Already on the card: appearance, species and held items.
         new("humanoid-appearance-component-examine", null),
         new("humanoid-appearance-component-examine-selfaware", null),
-        new("wg-humanoid-appearance-examine-ageless", null),
-        new("wg-humanoid-appearance-examine-ageless-selfaware", null),
         new("comp-hands-examine", null),
         new("comp-hands-examine-empty", null),
         new("comp-hands-examine-selfaware", null),

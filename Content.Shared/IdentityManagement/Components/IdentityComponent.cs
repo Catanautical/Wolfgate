@@ -64,10 +64,8 @@ public sealed class IdentityRepresentation
         };
 
         // i.e. 'young assistant man' or 'old cargo technician person' or 'middle-aged captain'
-        // WOLFGATE(Humanoid) START: an ageless species' empty age word leaves no leading space
-        return (PresumedJob is null
+        return PresumedJob is null
             ? $"{AgeString} {genderString}"
-            : $"{AgeString} {PresumedJob} {genderString}").TrimStart();
-        // WOLFGATE END
+            : $"{AgeString} {PresumedJob} {genderString}";
     }
 }
