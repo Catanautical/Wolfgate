@@ -16,8 +16,9 @@ namespace Content.Client._WG.UserInterface.ResizeEdges;
 /// </summary>
 /// <remarks>
 /// The engine routes the wheel to the topmost control under the pointer and only bubbles it up through that control's
-/// parents, and content can't forward it to a sibling. So the strip takes hit tests only while the left button is
-/// held, which covers the press, and tracks the hover itself each frame, setting the resize cursor directly.
+/// parents, and content can't forward it to a sibling. So the strip takes hit tests only while the click button is
+/// held, which covers the press, and tracks the hover itself each frame, setting the resize cursor directly once the
+/// engine has set its own for the frame.
 /// </remarks>
 public sealed class WGResizeEdge : Control
 {
@@ -45,9 +46,12 @@ public sealed class WGResizeEdge : Control
 
     private readonly DirectionFlag _edges;
     private readonly Func<bool>? _enabled;
+    private readonly Action _applyCursor;
     private Control? _parent;
     private bool _pressed;
     private bool _hovered;
+    private ICursor? _cursor;
+    private bool _cursorQueued;
 
     // Shared, so a probe sees every strip as a press would, and a higher window's strip still covers a lower one's.
     private static bool _probing;
@@ -58,6 +62,9 @@ public sealed class WGResizeEdge : Control
     /// <summary>Whether a press on the strip is still held.</summary>
     public bool Pressed => _pressed;
 
+    /// <summary>Whether the resize cursor is waiting for the engine's deferred actions to put it on.</summary>
+    public bool CursorQueued => _cursorQueued;
+
     /// <param name="edges">The parent's edges the strip covers.</param>
     /// <param name="enabled">Whether the parent can be resized right now; always, if null.</param>
     public WGResizeEdge(DirectionFlag edges, Func<bool>? enabled = null)
@@ -65,6 +72,7 @@ public sealed class WGResizeEdge : Control
         IoCManager.InjectDependencies(this);
         _edges = edges;
         _enabled = enabled;
+        _applyCursor = ApplyCursor;
         MouseFilter = MouseFilterMode.Pass;
     }
 
@@ -91,10 +99,29 @@ public sealed class WGResizeEdge : Control
             SetPositionLast();
     }
 
-    // Only a held left button makes the strip a hit target, so the wheel and the resting pointer reach what is under it.
+    // Only a held click button makes the strip a hit target, so the wheel and the resting pointer reach what is under it.
     protected override bool HasPoint(Vector2 point)
     {
-        return (_probing || _pressed || _input.IsKeyDown(Keyboard.Key.MouseLeft)) && InBand(point + Position);
+        return InBand(point + Position) && (_probing || _pressed || ClickHeld());
+    }
+
+    /// <summary>
+    /// Whether a key bound to the click is down. The engine marks the key down before its press hit test, so this holds
+    /// for the press itself.
+    /// </summary>
+    private bool ClickHeld()
+    {
+        var bindings = _input.GetKeyBindings(EngineKeyFunctions.UIClick);
+        if (bindings.Count == 0)
+            return _input.IsKeyDown(Keyboard.Key.MouseLeft);
+
+        foreach (var binding in bindings)
+        {
+            if (_input.IsKeyDown(binding.BaseKey))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether a point in the parent's coordinates is on the strip, widened while it is hovered.</summary>
@@ -163,8 +190,21 @@ public sealed class WGResizeEdge : Control
         if (DefaultCursorShape != shape)
             DefaultCursorShape = shape;
 
-        // Set every frame: the engine puts back the hovered control's cursor whenever the hover changes.
-        _clyde.SetCursor(_clyde.GetStandardCursor(Standard(shape)));
+        // The engine sets the hovered control's cursor later this frame whenever the hover, the focus or that control's
+        // cursor changes, so the resize cursor goes on after it, from the deferred actions that run next.
+        _cursor = _clyde.GetStandardCursor(Standard(shape));
+        if (_cursorQueued)
+            return;
+
+        _cursorQueued = true;
+        UserInterfaceManager.DeferAction(_applyCursor);
+    }
+
+    private void ApplyCursor()
+    {
+        _cursorQueued = false;
+        if (_hovered && !_pressed && _cursor != null)
+            _clyde.SetCursor(_cursor);
     }
 
     private void Unhover()
@@ -173,21 +213,11 @@ public sealed class WGResizeEdge : Control
             return;
 
         _hovered = false;
+        // Assigning the world cursor makes the engine pick the cursor again for whatever it hovers. Unhovered from a
+        // frame update, that is later this frame.
         var ui = UserInterfaceManager;
-        if ((ui.ControlFocused ?? ui.CurrentlyHovered) is not { } target)
-        {
-            _clyde.SetCursor(ui.WorldCursor);
-        }
-        else if (target.CustomCursorShape is { } custom)
-        {
-            // Setting a control's cursor makes the engine show it again.
-            target.CustomCursorShape = custom;
-        }
-        else
-        {
-            var shape = target.DefaultCursorShape;
-            target.DefaultCursorShape = shape;
-        }
+        var world = ui.WorldCursor;
+        ui.WorldCursor = world;
     }
 
     /// <summary>Drops the press and the hover when the release or the next frame can't reach the strip.</summary>

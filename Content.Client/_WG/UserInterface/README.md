@@ -14,11 +14,11 @@ Client controls other Wolfgate UI is built from.
   the 2 or 3 pixels of bare frame of its 7-pixel resize margin, and the chat box's drag edges the same way.
   `WGResizeEdgesUIController` puts an invisible `WGResizeEdge` on top of every window that resizes from its margins,
   3 px inside the frame and 6 px past it; a left press and the drag after it pass through to the window, whose own
-  drag code does the resize. The strip is a hit target only while the left button is held: the engine sends the
-  wheel to the topmost control under the pointer and content can't forward it, so at rest the wheel still reaches a
-  scroll bar under the strip or the game past the frame. The strip tracks the hover itself each frame and sets the
-  resize cursor directly, with the diagonal within 7 px of a corner as the windows' drag code has it, and keeps it
-  through a drag. While the pointer is on the strip it widens to 6 px inside and 10 px out, so a hand drifting a pixel
+  drag code does the resize. The strip is a hit target only while a key bound to the click is held: the engine sends
+  the wheel to the topmost control under the pointer and content can't forward it, so at rest the wheel still reaches
+  a scroll bar under the strip or the game past the frame. The strip tracks the hover itself each frame and sets the
+  resize cursor from a deferred UI action, after the engine has set the hovered control's cursor for that frame, with
+  the diagonal within 7 px of a corner as the windows' drag code has it, and keeps it through a drag. While the pointer is on the strip it widens to 6 px inside and 10 px out, so a hand drifting a pixel
   across its edge doesn't flip the cursor back and forth. `ResizableChatBox` adds one on its left and bottom edges.
   Move-only windows and windows with `Resizable` off get no grab, and a window with `RectClipContent` on itself gets
   no band past its frame, since the engine skips its children outside it. Clients run the stock engine, so this

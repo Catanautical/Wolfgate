@@ -81,6 +81,7 @@ public sealed class WGResizeEdgeTest
             {
                 Assert.That(fancyStrip.Hovered, "The pointer 4 out should hover the strip.");
                 Assert.That(fancyStrip.DefaultCursorShape, Is.EqualTo(Control.CursorShape.HResize));
+                Assert.That(fancyStrip.CursorQueued, "The resize cursor should wait for the engine's own cursor pass.");
                 Assert.That(fancyStrip.Covers(At(fancy, fw + 8, fh / 2f)), "Hovered, the strip should reach further out.");
                 Assert.That(fancyStrip.Covers(At(fancy, fw - 5, fh / 2f)), "Hovered, the strip should reach further in.");
                 Assert.That(fancyStrip.Covers(At(fancy, fw + 12, fh / 2f)), Is.False);
@@ -88,6 +89,24 @@ public sealed class WGResizeEdgeTest
             fancyStrip.Track(At(fancy, fw + 12, fh / 2f));
             Assert.That(fancyStrip.Hovered, Is.False);
             Assert.That(fancyStrip.Covers(At(fancy, fw + 8, fh / 2f)), Is.False, "Unhovered again, it shrinks back.");
+
+            // The engine marks the click key down before its press hit test, and the strip takes that hit test.
+            var input = client.ResolveDependency<IInputManager>();
+            var click = input.GetKeyBindings(EngineKeyFunctions.UIClick).Select(b => b.BaseKey)
+                .DefaultIfEmpty(Keyboard.Key.MouseLeft).First();
+            var edge = At(fancy, fw - 1, fh / 2f);
+            input.KeyDown(new KeyEventArgs(click, false, false, false, false, false, 0));
+            try
+            {
+                Assert.That(ui.MouseGetControl(edge), Is.SameAs(fancyStrip), "With the click held, the press should land on the strip.");
+            }
+            finally
+            {
+                input.KeyUp(new KeyEventArgs(click, false, false, false, false, false, 0));
+                ui.ControlFocused = null;
+            }
+
+            Assert.That(ui.MouseGetControl(edge), Is.Not.SameAs(fancyStrip), "Released, the strip still takes hit tests.");
 
             fancy.Close();
             plain.Close();
