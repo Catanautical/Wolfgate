@@ -213,7 +213,8 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
             if (!_planets.TryGetValue(uid, out var planet))
                 _planets[uid] = planet = new WGStoredPlanet { Network = uid, Name = net.Surface.Id };
 
-            var wanted = !_enabled || Occupied(uid, net, out _);
+            var occupied = Occupied(uid, net, out var why);
+            var wanted = !_enabled || occupied;
             switch (planet.State)
             {
                 case WGPlanetStoreState.Loaded:
@@ -225,14 +226,19 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
 
                     planet.EmptySince ??= now;
                     if (_saving == null && !planet.Never && (now - planet.EmptySince.Value).TotalSeconds >= _idle)
-                        TryUnload(uid, out _);
+                        BeginUnload(planet, net);
                     break;
 
                 case WGPlanetStoreState.Saving:
                 case WGPlanetStoreState.Deleting:
                 case WGPlanetStoreState.Unloaded:
-                    if (wanted && planet.Failures < MaxFailures)
-                        Load(uid);
+                    if (!wanted || planet.Failures >= MaxFailures)
+                        break;
+
+                    if (planet.State == WGPlanetStoreState.Saving)
+                        Log.Info($"Stopped unloading {planet.Name}, nothing deleted: {(occupied ? Loc.GetString(why) : "the planet store was turned off")}.");
+
+                    Load(uid);
                     break;
             }
         }
@@ -365,8 +371,9 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
     }
 
     /// <summary>
-    /// Starts unloading a world now, whoever is or isn't there; for admins and tests. False with the Fluent id of the reason if
-    /// another world is being saved, or this one is not loaded.
+    /// Starts unloading a world now, without waiting out <c>wg.planetstore.idle</c>; for admins and tests. False with
+    /// the Fluent id of the reason if the store is off, another world is being saved, this one is not loaded, or
+    /// anything keeps it loaded: an unload started then would only be stopped at the next look.
     /// </summary>
     public bool TryUnload(EntityUid network, out string? reason)
     {
@@ -380,10 +387,14 @@ public sealed partial class WGPlanetStoreSystem : EntitySystem
         if (!_planets.TryGetValue(network, out var planet))
             _planets[network] = planet = new WGStoredPlanet { Network = network, Name = net.Surface.Id };
 
-        if (_saving != null)
+        if (!_enabled)
+            reason = "wg-planetstore-why-disabled";
+        else if (_saving != null)
             reason = "wg-planetstore-why-busy";
         else if (planet.State != WGPlanetStoreState.Loaded)
             reason = "wg-planetstore-why-not-loaded";
+        else if (Occupied(network, net, out var why))
+            reason = why.Length > 0 ? why : "wg-planetstore-why-vetoed";
 
         if (reason != null)
             return false;
@@ -499,7 +510,6 @@ public record struct WGPlanetStoreCheckEvent(EntityUid Network)
 [ByRefEvent]
 public readonly record struct WGPlanetRestoredEvent(EntityUid Network, IReadOnlyDictionary<EntityUid, EntityUid> Became);
 
-/// <summary>What the planet store knows about one world.</summary>
 /// <summary>What asking for a world to be loaded came to.</summary>
 public enum WGPlanetLoadOutcome : byte
 {
@@ -513,6 +523,7 @@ public enum WGPlanetLoadOutcome : byte
     Loading,
 }
 
+/// <summary>What the planet store knows about one world.</summary>
 public sealed class WGStoredPlanet
 {
     /// <summary>Someone wants the world back while the last of it is still being deleted; it loads once that is done.</summary>
@@ -563,6 +574,25 @@ public sealed class WGStoredPlanet
     public double LoadMs;
     public int LoadTicks;
     public double WorstMs;
+
+    /// <summary>Everything that stands on the world has been sorted and the serializer is made.</summary>
+    public bool Sorted;
+
+    public int SaveTicks;
+    public int DeleteTicks;
+
+    /// <summary>The longest single tick of this unload's save or delete, in milliseconds.</summary>
+    public double WorstUnloadMs;
+
+    /// <summary>What stood on the layers and hulls when the unload began, still to be sorted.</summary>
+    internal readonly List<EntityUid> Pending = new();
+    internal int SortNext;
+
+    /// <summary>Trees that stay, sorted so far; they are put to sleep once sorting is done.</summary>
+    internal readonly List<EntityUid> Kept = new();
+
+    /// <summary>Entities sorted into the file so far.</summary>
+    internal readonly HashSet<EntityUid> StoredSet = new();
 
     internal EntitySerializer? Serializer;
     internal Task<byte[]?>? Zip;

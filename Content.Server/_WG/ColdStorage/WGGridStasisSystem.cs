@@ -138,6 +138,9 @@ public sealed partial class WGGridStasisSystem : EntitySystem
 
     private readonly HashSet<EntityUid> _hollow = new();
 
+    /// <summary>Whether a grid is marked hollow: its contents are in the cold store or on their way there.</summary>
+    public bool IsHollow(EntityUid grid) => _hollow.Contains(grid);
+
     /// <summary>
     /// Marks a grid whose contents are in the cold store. It counts as in stasis whatever its record says: with its
     /// walls gone, atmos would vent every tile to space.

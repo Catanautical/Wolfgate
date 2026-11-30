@@ -102,6 +102,17 @@ public sealed class PlanetStoreTest
             asleep = Asleep(entMan, layers);
             Assert.That(store.Occupied(network, net, out var who), Is.False, $"Precondition: the world is empty, but {who}.");
             Assert.That(store.TryUnload(network, out var why), Is.True, why);
+        });
+
+        // What stands on the world is sorted a slice a tick before anything is written.
+        for (var tick = 0; tick < 2000 && !store.Planets[network].Sorted && store.Planets[network].State == WGPlanetStoreState.Saving; tick++)
+        {
+            await server.WaitRunTicks(1);
+        }
+
+        await server.WaitPost(() =>
+        {
+            Assert.That(store.Planets[network].Sorted, Is.True, store.Planets[network].LastError);
 
             // Something turns up inside a stored thing once the save has started: the file will not hold it.
             var stored = store.Planets[network];
@@ -129,7 +140,8 @@ public sealed class PlanetStoreTest
                 Assert.That(mobs.All(entMan.EntityExists), Is.True, "A mob was deleted.");
                 Assert.That(mobs.All(m => entMan.GetComponent<MetaDataComponent>(m).EntityPaused), Is.True, "A mob is awake on an empty world.");
                 Assert.That(entMan.EntityExists(newcomer), Is.True, "What entered a stored thing after the save began was deleted with it.");
-                TestContext.Out.WriteLine($"Unloaded: {total} -> {left} entities; stored {planet.StoredEntities}, kept {planet.KeptEntities}; save {planet.SaveMs:0} ms, delete {planet.DeleteMs:0} ms, {planet.Bytes} bytes.");
+                TestContext.Out.WriteLine($"Unloaded: {total} -> {left} entities; stored {planet.StoredEntities}, kept {planet.KeptEntities}; save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest tick {planet.WorstUnloadMs:0.#} ms, {planet.Bytes} bytes.");
+                Assert.That(planet.SaveTicks, Is.GreaterThan(1), "The save ran in one tick, not in slices.");
             }));
 
             await server.WaitRunTicks(60);
@@ -160,6 +172,15 @@ public sealed class PlanetStoreTest
                 Assert.That(entMan.Count<WGKeptPipeGasComponent>() + entMan.Count<WGKeptWiresComponent>(), Is.Zero, "Kept state was not given back.");
                 TestContext.Out.WriteLine($"Loaded: {back} entities; load {planet.LoadMs:0} ms over {planet.LoadTicks} ticks, slowest {planet.WorstMs:0.#} ms.");
             }));
+
+            // An unload the next look would stop is refused with its reason instead of starting.
+            await server.WaitAssertion(() =>
+            {
+                server.CfgMan.SetCVar(WGPlanetStoreCVars.Enabled, false);
+                Assert.That(store.TryUnload(network, out var why), Is.False);
+                Assert.That(why, Is.EqualTo("wg-planetstore-why-disabled"));
+                Assert.That(planet.State, Is.EqualTo(WGPlanetStoreState.Loaded));
+            });
         }
         finally
         {

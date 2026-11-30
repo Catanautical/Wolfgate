@@ -1,3 +1,4 @@
+using Content.Server._WG.ColdStorage;
 using Content.Shared.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Robust.Shared.Map.Components;
@@ -8,6 +9,17 @@ namespace Content.Server._Mono.Cleanup;
 /// <summary>Grid cleanup's verdict on a grid about to be stored, so its stand-in can keep the same clock.</summary>
 public sealed partial class GridCleanupSystem
 {
+    [Dependency] private WGGridStasisSystem _wgStasis = default!;
+
+    /// <summary>
+    /// Whether the cold store runs this grid's cleanup clock: its stand-in, or a kept hull from the moment its
+    /// contents start going, before the stand-in is in place.
+    /// </summary>
+    private bool WGColdStoreKeepsClock(EntityUid uid)
+    {
+        return HasComp<WGStoredGridComponent>(uid) || _wgStasis.IsHollow(uid);
+    }
+
     /// <summary>How long a grid must stay a candidate before it goes, at the current entity pressure.</summary>
     internal TimeSpan WGCleanupDuration => _duration * WGDurationScale;
 

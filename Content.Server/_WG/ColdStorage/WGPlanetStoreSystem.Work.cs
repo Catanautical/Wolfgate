@@ -14,8 +14,8 @@ namespace Content.Server._WG.ColdStorage;
 public sealed partial class WGPlanetStoreSystem
 {
     /// <summary>
-    /// Sorts everything on a world's layers and hulls into what goes into the file and what stays, and starts the
-    /// save. Atmos is stopped on the layers and hulls first: their walls are about to go.
+    /// Starts unloading a world: marks its layers and hulls hollow, so atmos stops before their walls go, and lists
+    /// what stands on them for <see cref="StepSorting"/> to sort a slice a tick.
     /// </summary>
     private void BeginUnload(WGStoredPlanet planet, WGPlanetNetworkComponent net)
     {
@@ -23,17 +23,25 @@ public sealed partial class WGPlanetStoreSystem
         planet.Slept.Clear();
         planet.Entities.Clear();
         planet.Hollow.Clear();
+        planet.Pending.Clear();
+        planet.Kept.Clear();
+        planet.StoredSet.Clear();
+        planet.SortNext = 0;
+        planet.Sorted = false;
         planet.Next = 0;
         planet.Frozen = 0;
         planet.Froze.Clear();
         planet.Errors = 0;
         planet.KeptEntities = 0;
+        planet.SaveMs = 0;
+        planet.DeleteMs = 0;
+        planet.SaveTicks = 0;
+        planet.DeleteTicks = 0;
+        planet.WorstUnloadMs = 0;
         planet.Zip = null;
         planet.File = null;
         planet.LoadWanted = false;
 
-        var kept = new List<EntityUid>();
-        var stored = new HashSet<EntityUid>();
         foreach (var layer in Maps(net, false))
         {
             if (TerminatingOrDeleted(layer))
@@ -50,13 +58,13 @@ public sealed partial class WGPlanetStoreSystem
                     var aboard = Transform(child).ChildEnumerator;
                     while (aboard.MoveNext(out var onHull))
                     {
-                        Sort(planet, onHull, kept, stored);
+                        planet.Pending.Add(onHull);
                     }
 
                     continue;
                 }
 
-                Sort(planet, child, kept, stored);
+                planet.Pending.Add(child);
             }
         }
 
@@ -66,8 +74,32 @@ public sealed partial class WGPlanetStoreSystem
             _away.Add(uid);
         }
 
+        planet.State = WGPlanetStoreState.Saving;
+        _saving = planet;
+    }
+
+    /// <summary>
+    /// Sorts this tick's share of what stands on a world into what goes into the file and what stays, and puts what
+    /// stays to sleep. Once all is sorted the serializer is made and the ids reserved. True when sorting is done.
+    /// </summary>
+    private bool StepSorting(WGStoredPlanet planet)
+    {
+        while (planet.SortNext < planet.Pending.Count)
+        {
+            if (_timer.Elapsed.TotalMilliseconds >= _budgetMs)
+                return false;
+
+            var top = planet.Pending[planet.SortNext++];
+            // Something that has since gone, or moved off the layer or hull it stood on, is sorted with its new tree
+            // if that comes later, or set down as a newcomer when its tree is deleted.
+            if (TerminatingOrDeleted(top) || !planet.Hollow.Contains(Transform(top).ParentUid))
+                continue;
+
+            Sort(planet, top, planet.Kept, planet.StoredSet);
+        }
+
         // What stays sleeps until the world is whole again; what the site stash already put to sleep is its own.
-        foreach (var top in kept)
+        foreach (var top in planet.Kept)
         {
             _walk.Clear();
             _walk.Add(top);
@@ -86,8 +118,10 @@ public sealed partial class WGPlanetStoreSystem
         }
 
         _walk.Clear();
+        planet.Kept.Clear();
+        planet.Pending.Clear();
 
-        planet.Serializer = new EntitySerializer(_dependencies, SerializationOptions.Default with
+        var serializer = new EntitySerializer(_dependencies, SerializationOptions.Default with
         {
             MissingEntityBehaviour = MissingEntityBehaviour.Ignore,
             LogAutoInclude = null,
@@ -97,11 +131,13 @@ public sealed partial class WGPlanetStoreSystem
         });
 
         // Only what will save is written; a sound or a passing effect inside a stored tree goes with it.
-        planet.Entities.RemoveAll(uid => !planet.Serializer.IsSerializable(uid));
-        stored.IntersectWith(planet.Entities);
-        planet.Serializer.ReserveYamlIds(stored);
-        planet.State = WGPlanetStoreState.Saving;
-        _saving = planet;
+        planet.Entities.RemoveAll(uid => TerminatingOrDeleted(uid) || !serializer.IsSerializable(uid));
+        planet.StoredSet.IntersectWith(planet.Entities);
+        serializer.ReserveYamlIds(planet.StoredSet);
+        planet.StoredSet.Clear();
+        planet.Serializer = serializer;
+        planet.Sorted = true;
+        return true;
     }
 
     /// <summary>Puts a child of a layer or hull, with its tree, among the stored or the kept.</summary>
@@ -114,6 +150,10 @@ public sealed partial class WGPlanetStoreSystem
         for (var i = 0; i < _walk.Count; i++)
         {
             var uid = _walk[i];
+            // Sorted already, in an earlier slice, before it was moved in here.
+            if (stored.Contains(uid))
+                continue;
+
             if (_metaQuery.GetComponent(uid).EntityPrototype is { MapSavable: false } && !Harmless(uid)
                 || HasComp<ActorComponent>(uid)
                 || TryComp<MindContainerComponent>(uid, out var mind) && mind.HasMind
@@ -170,7 +210,21 @@ public sealed partial class WGPlanetStoreSystem
             return;
         }
 
-        if (planet.State != WGPlanetStoreState.Saving || planet.Serializer is not { } serializer)
+        if (planet.State != WGPlanetStoreState.Saving)
+        {
+            _saving = null;
+            return;
+        }
+
+        if (!planet.Sorted)
+        {
+            _timer.Restart();
+            StepSorting(planet);
+            NoteSaveTick(planet);
+            return;
+        }
+
+        if (planet.Serializer is not { } serializer)
         {
             _saving = null;
             return;
@@ -205,7 +259,7 @@ public sealed partial class WGPlanetStoreSystem
         {
             if (_timer.Elapsed.TotalMilliseconds >= _budgetMs)
             {
-                planet.SaveMs += _timer.Elapsed.TotalMilliseconds;
+                NoteSaveTick(planet);
                 return;
             }
 
@@ -221,7 +275,7 @@ public sealed partial class WGPlanetStoreSystem
             {
                 if (_timer.Elapsed.TotalMilliseconds >= _budgetMs)
                 {
-                    planet.SaveMs += _timer.Elapsed.TotalMilliseconds;
+                    NoteSaveTick(planet);
                     return;
                 }
 
@@ -236,10 +290,11 @@ public sealed partial class WGPlanetStoreSystem
                 return;
             }
 
-            var node = serializer.Write();
-            planet.SaveMs += _timer.Elapsed.TotalMilliseconds;
+            // Every entity is written; putting the file together and compressing it touch no entity, so they run
+            // on a worker. A throw there faults the task and fails the save.
             var name = planet.Name;
-            planet.Zip = Task.Run(() => Compress(_shipyard.WGWriteCopy(node, name)));
+            planet.Zip = Task.Run(() => Compress(_shipyard.WGWriteCopy(serializer.Write(), name)));
+            NoteSaveTick(planet);
         }
         catch (Exception e)
         {
@@ -249,6 +304,15 @@ public sealed partial class WGPlanetStoreSystem
         {
             _slicing = null;
         }
+    }
+
+    /// <summary>Adds this tick's save slice to the totals and to the slowest tick of the unload.</summary>
+    private void NoteSaveTick(WGStoredPlanet planet)
+    {
+        var ms = _timer.Elapsed.TotalMilliseconds;
+        planet.SaveMs += ms;
+        planet.SaveTicks++;
+        planet.WorstUnloadMs = Math.Max(planet.WorstUnloadMs, ms);
     }
 
     /// <summary>Stops a save that has deleted nothing and leaves the world as it was.</summary>
@@ -270,6 +334,10 @@ public sealed partial class WGPlanetStoreSystem
         planet.Zip = null;
         planet.Entities.Clear();
         planet.Tops.Clear();
+        planet.Pending.Clear();
+        planet.Kept.Clear();
+        planet.StoredSet.Clear();
+        planet.Sorted = false;
         planet.EmptySince = null;
         planet.State = WGPlanetStoreState.Loaded;
         if (_saving == planet)
@@ -315,7 +383,7 @@ public sealed partial class WGPlanetStoreSystem
         {
             if (_timer.Elapsed.TotalMilliseconds >= budget)
             {
-                planet.DeleteMs += _timer.Elapsed.TotalMilliseconds;
+                NoteDeleteTick(planet);
                 return;
             }
 
@@ -333,7 +401,7 @@ public sealed partial class WGPlanetStoreSystem
                 Del(uid);
         }
 
-        planet.DeleteMs += _timer.Elapsed.TotalMilliseconds;
+        NoteDeleteTick(planet);
         planet.Tops.Clear();
         planet.Entities.Clear();
         planet.Next = 0;
@@ -343,7 +411,16 @@ public sealed partial class WGPlanetStoreSystem
         if (_saving == planet)
             _saving = null;
 
-        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms, delete {planet.DeleteMs:0} ms, {planet.Bytes} bytes.");
+        Log.Info($"Unloaded {planet.Name}: {planet.StoredEntities} entities stored, {planet.KeptEntities} kept asleep, save {planet.SaveMs:0} ms over {planet.SaveTicks} ticks, delete {planet.DeleteMs:0} ms over {planet.DeleteTicks} ticks, slowest tick {planet.WorstUnloadMs:0.#} ms, {planet.Bytes} bytes.");
+    }
+
+    /// <summary>Adds this tick's delete slice to the totals and to the slowest tick of the unload.</summary>
+    private void NoteDeleteTick(WGStoredPlanet planet)
+    {
+        var ms = _timer.Elapsed.TotalMilliseconds;
+        planet.DeleteMs += ms;
+        planet.DeleteTicks++;
+        planet.WorstUnloadMs = Math.Max(planet.WorstUnloadMs, ms);
     }
 
     /// <summary>Moves out of a tree about to be deleted whatever is in it that the file does not hold.</summary>

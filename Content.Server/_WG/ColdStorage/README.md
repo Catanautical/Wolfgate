@@ -33,7 +33,7 @@ everything else in the round.
 3. **Stasis** (built): the planet site stash (`Dormancy`) extended to grids in space.
 4. **Store and restore** (built, in memory): the stand-in, waking on approach, owned ships behind their own switch
    and catch-up on wake (see Catch-up).
-5. **Engine (Lupine, server-only)** (built, not yet run live): grid loading spread over ticks, so a restore with
+5. **Engine (Lupine, server-only)** (built, on `wolfgate/v295` and `wolfgate/v297`, not yet run live): grid loading spread over ticks, so a restore with
    time to spare (the usual case) no longer stalls a tick, and unchanged grids no longer re-added for every player every tick (`net.pvs_force_delta`, off by
    default).
 6. **Persistence** (planned): stored grids in the database, restored after a restart.
@@ -201,8 +201,9 @@ ship's owning players, wherever the ship is.
 about 129,000 entities, nine in ten of an empty sector, and most of it is walls, cables, flora and furniture nobody
 is near.
 
-A world that has had nobody on it for `wg.planetstore.idle` (600 s) is saved into one file and what the file holds
-is deleted, `wg.planetstore.budget_ms` (4) a tick. What stays:
+A world that has had nobody on it for `wg.planetstore.idle` (600 s) is sorted, saved into one file and what the file
+holds is deleted, each `wg.planetstore.budget_ms` (4) a tick; assembling and compressing the file run on a worker. The
+`Unloaded` log line gives the save and delete totals with their tick counts and the slowest single tick. What stays:
 
 - the layers themselves, their terrain and air, and the orbit layer with everything on it;
 - every hull standing on the world, emptied like an owned ship's, so whatever points at the grid still does;
@@ -232,7 +233,9 @@ missing (the cavern queue was one, found by the round-trip test) or that go on p
 world should pass `PlanetStoreTest` before the switch is turned on for it.
 
 `wg_planetstore` (Debug) lists worlds with their state and who is keeping each loaded, and `wg_planetstore unload
-<surface>` or `load <surface>` does it by hand.
+<surface>` or `load <surface>` does it by hand. An unload by hand skips the idle wait only: it is refused, with the
+reason, while the store is off or anything keeps the world loaded, since the next look would stop it. A save stopped
+that way logs why.
 
 ## Limits
 
