@@ -15,6 +15,7 @@ using Content.Shared.Damage;
 using Content.Shared.Maps;
 using Content.Shared.Parallax.Biomes;
 using Robust.Client.GameObjects;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -221,7 +222,7 @@ public sealed class CavernMouthTest
         var client = pair.Client;
         var protoMan = client.ResolveDependency<IPrototypeManager>();
         var factory = client.ResolveDependency<IComponentFactory>();
-        var entities = client.ResolveDependency<IEntityManager>();
+        var cache = client.ResolveDependency<IResourceCache>();
         var states = WGCavernShadeVisualsSystem.AllStates().ToHashSet();
 
         await client.WaitAssertion(() =>
@@ -234,7 +235,7 @@ public sealed class CavernMouthTest
                     Assert.That(shade.TryComp<SpriteComponent>(out _, factory), Is.True,
                         $"{shade.ID} has no sprite.");
 
-                    var rsi = WGPrototypeRsi.BaseRsi(entities, shade.ID);
+                    var rsi = WGPrototypeRsi.BaseRsi(protoMan, cache, shade);
                     Assert.That(rsi, Is.Not.Null, $"{shade.ID} has no RSI.");
                     if (rsi == null)
                         continue;

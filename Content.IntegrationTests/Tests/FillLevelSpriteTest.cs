@@ -2,6 +2,7 @@ using System.Linq;
 using Content.IntegrationTests.Tests._WG.EngineCompat; // WOLFGATE(EngineCompat)
 using Content.Shared.Chemistry.Components;
 using Robust.Client.GameObjects;
+using Robust.Client.ResourceManagement; // WOLFGATE(EngineCompat)
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -22,7 +23,7 @@ public sealed class FillLevelSpriteTest
         var client = pair.Client;
         var protoMan = client.ResolveDependency<IPrototypeManager>();
         var componentFactory = client.ResolveDependency<IComponentFactory>();
-        var entities = client.ResolveDependency<IEntityManager>(); // WOLFGATE(EngineCompat): engine v297 tests don't preload prototype RSIs
+        var cache = client.ResolveDependency<IResourceCache>(); // WOLFGATE(EngineCompat): engine v297 tests don't preload prototype RSIs
 
         await client.WaitAssertion(() =>
         {
@@ -40,7 +41,7 @@ public sealed class FillLevelSpriteTest
 
                 // WOLFGATE(EngineCompat) START: engine v297 tests don't preload prototype RSIs
                 // var rsi = sprite.BaseRSI;
-                var rsi = WGPrototypeRsi.BaseRsi(entities, proto.ID);
+                var rsi = WGPrototypeRsi.BaseRsi(protoMan, cache, proto);
                 Assert.That(rsi, Is.Not.Null, $"{proto.ID} has no RSI");
                 if (rsi == null)
                     continue;

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Utility;
 using YamlDotNet.RepresentationModel;
 
@@ -14,7 +15,7 @@ namespace Content.IntegrationTests.Tests._WG.EngineCompat;
 [TestFixture]
 public sealed class WGPrototypeReadTest
 {
-    /// <summary>Every non-abstract prototype in Resources/Prototypes of a kind the server loads is indexed.</summary>
+    /// <summary>Every prototype in Resources/Prototypes of a kind the server loads is indexed, unless the engine holds it abstract.</summary>
     [Test]
     public async Task EveryPrototypeIsRead()
     {
@@ -49,16 +50,24 @@ public sealed class WGPrototypeReadTest
                             || idNode is not YamlScalarNode { Value: { } id })
                             continue;
 
-                        if (node.Children.TryGetValue(new YamlScalarNode("abstract"), out var abstractNode)
-                            && abstractNode is YamlScalarNode { Value: "true" })
-                            continue;
-
                         if (prototypes.IsIgnored(kindName) || !prototypes.TryGetKindType(kindName, out var kind))
                             continue;
 
+                        if (prototypes.TryIndex(kind, id, out _))
+                        {
+                            checkedCount++;
+                            continue;
+                        }
+
+                        // The engine's mapping says abstract for `abstract: True` and for files content marks abstract.
+                        if (prototypes.TryGetMapping(kind, id, out var mapping)
+                            && mapping.TryGet<ValueDataNode>("abstract", out var abstractNode)
+                            && bool.TryParse(abstractNode.Value, out var isAbstract)
+                            && isAbstract)
+                            continue;
+
                         checkedCount++;
-                        if (!prototypes.TryIndex(kind, id, out _))
-                            missing.Add($"{kindName} {id} in {path}");
+                        missing.Add($"{kindName} {id} in {path}");
                     }
                 }
             }
