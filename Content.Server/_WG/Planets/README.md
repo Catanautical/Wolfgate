@@ -10,8 +10,9 @@ wreckage, since pinned sections never slowed below the skid stop speed and bumpe
 climbing into orbit keeps its x and y, and the CE exit explodes whatever it arrives inside, so a climb under a grid
 parked in orbit is moved aside first (`CEZLevelsSystem.WgClearOrbitArrival`). It searches rings of the set's own size,
 starting toward the planet's centre, for an offset that leaves every layer of the convoy inside its circle and 8 tiles
-clear of every grid. Failing that, it takes one that clears orbit and hits no lower-layer grid that staying put would
-have spared.
+clear of every grid; a layer's own ground grid doesn't count. Failing that, it takes one that clears orbit and whose
+hulls overlap no lower-layer grid they don't already overlap in place. If no sampled offset passes, the convoy arrives
+where it is.
 
 With `wg.planet_pvs_range_limited` on (off by default: a client returning to a layer it left saw its walls and
 objects missing until the engine re-sends a returning layer whole), every layer but orbit is range-limited in PVS

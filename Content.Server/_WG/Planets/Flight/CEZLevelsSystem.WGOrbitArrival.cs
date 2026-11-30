@@ -144,23 +144,33 @@ public sealed partial class CEZLevelsSystem
         return true;
     }
 
-    /// <summary>Adds every grid the convoy's lower layers, moved by the offset, would overlap at their destinations.</summary>
+    /// <summary>
+    /// Adds every grid that one of the lower layers' hulls, moved by the offset, would actually overlap at its destination.
+    /// Each hull's own footprint is used, with no margin, so a grid merely near the convoy in place doesn't count as hit.
+    /// </summary>
     private void WgLowerLayerHits(
         List<(HashSet<EntityUid> Grids, Box2 Bounds, EntityUid Destination, bool Orbit)> layers,
         Vector2 offset,
         HashSet<EntityUid> hits)
     {
-        foreach (var (grids, bounds, destination, orbit) in layers)
+        foreach (var (grids, _, destination, orbit) in layers)
         {
             if (orbit || !TryComp<MapComponent>(destination, out var map))
                 continue;
 
-            _wgArrivalFound.Clear();
-            _map.FindGridsIntersecting(map.MapId, bounds.Translated(offset), ref _wgArrivalFound);
-            foreach (var other in _wgArrivalFound)
+            foreach (var grid in grids)
             {
-                if (other.Owner != destination && !grids.Contains(other.Owner))
-                    hits.Add(other.Owner);
+                if (!_mapGridQuery.TryComp(grid, out var gridComp))
+                    continue;
+
+                var footprint = _transform.GetWorldMatrix(grid).TransformBox(gridComp.LocalAABB).Translated(offset);
+                _wgArrivalFound.Clear();
+                _map.FindGridsIntersecting(map.MapId, footprint, ref _wgArrivalFound);
+                foreach (var other in _wgArrivalFound)
+                {
+                    if (other.Owner != destination && !grids.Contains(other.Owner))
+                        hits.Add(other.Owner);
+                }
             }
         }
     }

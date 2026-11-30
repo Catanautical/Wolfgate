@@ -253,7 +253,8 @@ public sealed class OrbitClimbArrivalTest
 
             Box2 World(EntityUid grid) => transform.GetWorldMatrix(grid).TransformBox(em.GetComponent<MapGridComponent>(grid).LocalAABB);
             Assert.That(World(upperHull).Intersects(World(orbitBlock)), Is.False, "The upper layer arrived in the parked orbit grid.");
-            Assert.That(em.EntityExists(spared) && World(lowerHull).Intersects(World(spared)), Is.False,
+            Assert.That(em.EntityExists(spared), Is.True, "The fallback destroyed a grid that staying put would have spared.");
+            Assert.That(World(lowerHull).Intersects(World(spared)), Is.False,
                 "The fallback landed the lower layer on a grid that staying put would have spared.");
             Assert.That(em.EntityExists(airFloor), Is.True);
         });
