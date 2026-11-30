@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client._WG.Modsuits;
 using Content.Client.Overlays;
+using Content.IntegrationTests.Tests._WG.EngineCompat;
 using Content.Server.Cargo.Systems;
 using Content.Server.Damage.Systems;
 using Content.Server.Medical.Components;
@@ -411,6 +412,7 @@ public sealed class ModsuitModuleTest
         var client = pair.Client;
         var prototypes = client.ResolveDependency<IPrototypeManager>();
         var factory = client.ResolveDependency<IComponentFactory>();
+        var entities = client.ResolveDependency<IEntityManager>();
 
         await client.WaitAssertion(() =>
         {
@@ -446,9 +448,9 @@ public sealed class ModsuitModuleTest
                      })
             {
                 var proto = prototypes.Index<EntityPrototype>(id);
-                Assert.That(proto.TryGetComponent<SpriteComponent>(out var sprite, factory), Is.True,
+                Assert.That(proto.TryGetComponent<SpriteComponent>(out _, factory), Is.True,
                     $"{proto.ID} has no sprite");
-                var rsi = sprite!.BaseRSI;
+                var rsi = WGPrototypeRsi.BaseRsi(entities, proto.ID);
                 Assert.That(rsi, Is.Not.Null, $"{proto.ID} has no RSI");
 
                 if (proto.TryGetComponent<ModSuitSealedVisualsComponent>(out var sealedVisuals, factory))
