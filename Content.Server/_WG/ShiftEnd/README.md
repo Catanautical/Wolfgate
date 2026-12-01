@@ -35,6 +35,7 @@ Entry points: `WGShiftEndSystem` (call, cancel, panel state), `WGShiftEndSystem.
 
 - [`Content.Server/_WG/ShiftEnd/ShipyardSystem.ShiftEnd.cs`](ShipyardSystem.ShiftEnd.cs)
 - [`Content.Server/_WG/ShiftEnd/WGContractSystem.ShiftEnd.cs`](WGContractSystem.ShiftEnd.cs)
+- [`Content.Server/_WG/ShiftEnd/WGLatestReads.cs`](WGLatestReads.cs)
 - [`Content.Server/_WG/ShiftEnd/WGShiftEndActionsComponent.cs`](WGShiftEndActionsComponent.cs)
 - [`Content.Server/_WG/ShiftEnd/WGShiftEndCommand.cs`](WGShiftEndCommand.cs)
 - [`Content.Server/_WG/ShiftEnd/WGShiftEndEui.cs`](WGShiftEndEui.cs)
@@ -57,6 +58,10 @@ Entry points: `WGShiftEndSystem` (call, cancel, panel state), `WGShiftEndSystem.
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/ShiftEnd/WGShiftEndTest.cs`](../../../Content.IntegrationTests/Tests/_WG/ShiftEnd/WGShiftEndTest.cs)
+
+### Unit tests
+
+- [`Content.Tests/_WG/ShiftEnd/WGLatestReadsTest.cs`](../../../Content.Tests/_WG/ShiftEnd/WGLatestReadsTest.cs)
 
 ### Prototypes
 
