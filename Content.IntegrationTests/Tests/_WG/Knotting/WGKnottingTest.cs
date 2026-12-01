@@ -489,6 +489,8 @@ public sealed class WGKnottingTest
             var elsewhere = entMan.SpawnEntity("MobObserver", player.Map.GridCoords);
             minds.Visit(player.Mind, elsewhere);
             Assert.That(knotting.AreLinked(player.Body, receiver), Is.False, "Leaving the body on a visit must end its knots.");
+            Assert.That(entMan.HasComponent<WGKnotAskedComponent>(player.Body), Is.False,
+                "Leaving the body must clear the asked marker at once.");
             minds.UnVisit(player.Mind);
         });
         await pair.RunTicksSync(2);

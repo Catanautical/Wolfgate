@@ -21,7 +21,7 @@ public sealed partial class WGKnotPullApartDoAfterEvent : DoAfterEvent
         KnotId = knotId;
     }
 
-    public override DoAfterEvent Clone() => this;
+    public override DoAfterEvent Clone() => new WGKnotPullApartDoAfterEvent(KnotId);
 }
 
 /// <summary>The spawned player's answer to the knotting confirmation for this round.</summary>
