@@ -1,4 +1,5 @@
 using Content.Server._NF.CryoSleep;
+using Content.Server.Station.Components;
 using Content.Shared._NF.Bank;
 using Content.Shared._NF.Bank.BUI;
 using Content.Shared._NF.Bank.Components;
@@ -206,26 +207,41 @@ public sealed partial class WGShiftEndSystem
     }
 
     /// <summary>
-    /// An empty cryo pod to leave through: one on the main station if it has one free, otherwise any free pod.
+    /// An empty cryo pod to leave through: a free one on Caelestinus Central first, otherwise the free pod nearest the
+    /// body, on its own map before any other.
     /// </summary>
-    private EntityUid? FindCryoPod()
+    private EntityUid? FindCryoPod(EntityUid body)
     {
-        var station = _shipyard.FindShiftEndConsole() is { } console ? _station.GetOwningStation(console) : null;
-        EntityUid? fallback = null;
+        var from = _transform.GetMapCoordinates(body);
+        EntityUid? nearest = null;
+        var nearestDistance = float.MaxValue;
+        var nearestSameMap = false;
 
-        var query = EntityQueryEnumerator<CryoSleepComponent>();
-        while (query.MoveNext(out var uid, out var cryo))
+        var query = EntityQueryEnumerator<CryoSleepComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var cryo, out var xform))
         {
             if (cryo.BodyContainer.ContainedEntity != null)
                 continue;
 
-            if (station != null && _station.GetOwningStation(uid) == station)
+            if (xform.GridUid is { } grid
+                && TryComp<BecomesStationComponent>(grid, out var station)
+                && station.Id == CaelestinusStation)
+            {
                 return uid;
+            }
 
-            fallback ??= uid;
+            var at = _transform.GetMapCoordinates(uid, xform);
+            var sameMap = at.MapId == from.MapId;
+            var distance = sameMap ? (at.Position - from.Position).LengthSquared() : float.MaxValue;
+            if (nearest != null && (nearestSameMap && !sameMap || sameMap == nearestSameMap && distance >= nearestDistance))
+                continue;
+
+            nearest = uid;
+            nearestDistance = distance;
+            nearestSameMap = sameMap;
         }
 
-        return fallback;
+        return nearest;
     }
 
     /// <summary>Puts the player's character into cryo sleep at once, the way a pod stores a body.</summary>
@@ -246,7 +262,7 @@ public sealed partial class WGShiftEndSystem
             return;
         }
 
-        if (FindCryoPod() is not { } pod || !TryComp<CryoSleepComponent>(pod, out var cryo))
+        if (FindCryoPod(body) is not { } pod || !TryComp<CryoSleepComponent>(pod, out var cryo))
         {
             Tell(body, Loc.GetString("wg-shift-end-cryo-no-pod"));
             return;

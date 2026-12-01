@@ -16,7 +16,6 @@ using Content.Server.GameTicking;
 using Content.Server.Popups;
 using Content.Server.RoundEnd;
 using Content.Server.Stack;
-using Content.Server.Station.Systems;
 using Content.Shared._Mono.Traits.Physical;
 using Content.Shared._NF.Bank.Components;
 using Content.Shared._WG.SafetyDepositBox.BUI;
@@ -66,7 +65,7 @@ public sealed partial class WGShiftEndSystem : EntitySystem
     [Dependency] private ShipyardSystem _shipyard = default!;
     [Dependency] private SharedActionsSystem _actions = default!;
     [Dependency] private StackSystem _stack = default!;
-    [Dependency] private StationSystem _station = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private GameTicker _ticker = default!;
     [Dependency] private WGScratchTicketSystem _tickets = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -81,6 +80,9 @@ public sealed partial class WGShiftEndSystem : EntitySystem
     private static readonly EntProtoId BoxConsoleProto = "SafetyDepositConsole";
 
     private static readonly ProtoId<StackPrototype> CashStack = "Credit";
+
+    /// <summary>The station key of Caelestinus Central, whose cryo pods the panel sends people to first.</summary>
+    private const string CaelestinusStation = "Frontier";
     private static readonly string[] Pockets = ["pocket1", "pocket2"];
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(2);
 
@@ -362,7 +364,7 @@ public sealed partial class WGShiftEndSystem : EntitySystem
             state.LargeBoxCost = _boxes.GetBoxCost(console.LargeBoxProto);
         }
 
-        state.CanCryo = _mobState.IsAlive(body) && FindCryoPod() != null;
+        state.CanCryo = _mobState.IsAlive(body) && FindCryoPod(body) != null;
         return state;
     }
 
