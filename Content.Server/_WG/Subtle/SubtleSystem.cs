@@ -164,7 +164,8 @@ public sealed partial class SubtleSystem : EntitySystem
         }
 
         // Stripping markup un-escapes it, so what's left is escaped again before emphasis converts.
-        message = ChatSystem.WgSafeSpeech(message);
+        // The wrap is italic.
+        message = ChatSystem.WgSafeSpeech(message, italic: true);
 
         // Emotes use the identity name, as it doesn't involve the voice.
         var identity = Identity.Entity(source, EntityManager);

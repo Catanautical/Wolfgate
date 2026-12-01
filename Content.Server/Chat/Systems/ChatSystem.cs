@@ -883,7 +883,8 @@ public sealed partial class ChatSystem : SharedChatSystem
         // WOLFGATE(ChatFormatting) START: markup stripped without throwing, what's left escaped, then emphasis converted
         // var cleanAction = FormattedMessage.RemoveMarkupOrThrow(action);
         // cleanAction = ConvertCustomEmphasisToBBCode(cleanAction);
-        var cleanAction = WgSafeSpeech(FormattedMessage.RemoveMarkupPermissive(action));
+        // The wrap is italic, so bold in an emote is bold italic.
+        var cleanAction = WgSafeSpeech(FormattedMessage.RemoveMarkupPermissive(action), italic: true);
         // WOLFGATE END
         var wrappedMessage = Loc.GetString("chat-manager-entity-me-wrap-message",
             ("entityName", name),
