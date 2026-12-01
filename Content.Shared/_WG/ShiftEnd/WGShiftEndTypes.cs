@@ -10,6 +10,9 @@ namespace Content.Shared._WG.ShiftEnd;
 public static class WGShiftEndCommands
 {
     public const string Admin = "wg_shiftend";
+
+    /// <summary>The action that reopens the panel; the client makes its button glow.</summary>
+    public const string PanelAction = "WGActionShiftEndPanel";
 }
 
 /// <summary>The body's own action while a shift end is called: open the shift-end panel again.</summary>

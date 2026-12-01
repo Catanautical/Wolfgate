@@ -49,6 +49,8 @@ Entry points: `WGShiftEndSystem` (call, cancel, panel state), `WGShiftEndSystem.
 
 ### Client
 
+- [`Content.Client/_WG/ShiftEnd/WGShiftEndActionGlow.cs`](../../../Content.Client/_WG/ShiftEnd/WGShiftEndActionGlow.cs)
+- [`Content.Client/_WG/ShiftEnd/WGShiftEndActionGlowSystem.cs`](../../../Content.Client/_WG/ShiftEnd/WGShiftEndActionGlowSystem.cs)
 - [`Content.Client/_WG/ShiftEnd/WGShiftEndAdminWindow.xaml`](../../../Content.Client/_WG/ShiftEnd/WGShiftEndAdminWindow.xaml)
 - [`Content.Client/_WG/ShiftEnd/WGShiftEndAdminWindow.xaml.cs`](../../../Content.Client/_WG/ShiftEnd/WGShiftEndAdminWindow.xaml.cs)
 - [`Content.Client/_WG/ShiftEnd/WGShiftEndEui.cs`](../../../Content.Client/_WG/ShiftEnd/WGShiftEndEui.cs)

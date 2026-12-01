@@ -72,7 +72,7 @@ public sealed partial class WGShiftEndSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private WGVehicleShopSystem _vehicles = default!;
 
-    public static readonly EntProtoId ActionId = "WGActionShiftEndPanel";
+    public static readonly EntProtoId ActionId = WGShiftEndCommands.PanelAction;
 
     /// <summary>The station ATM whose taxes a deposit from the panel pays.</summary>
     private static readonly EntProtoId AtmProto = "ComputerBankATM";
