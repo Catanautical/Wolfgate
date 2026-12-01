@@ -35,7 +35,7 @@ public partial class ChatInputBox : PanelContainer // WOLFGATE(ChatInput): parti
             MinWidth = 75
         };
         Container.AddChild(ChannelSelector);
-        // WOLFGATE(ChatInput) START: the growing input box, with the buttons kept at the top as it grows
+        // WOLFGATE(ChatInput) START: the growing input box
         // Input = new HistoryLineEdit
         // {
         //     Name = "Input",
@@ -43,7 +43,6 @@ public partial class ChatInputBox : PanelContainer // WOLFGATE(ChatInput): parti
         //     HorizontalExpand = true,
         //     StyleClasses = {"chatLineEdit"}
         // };
-        ChannelSelector.VerticalAlignment = VAlignment.Top;
         Input = new WGChatInputEdit
         {
             Name = "Input",
@@ -56,13 +55,12 @@ public partial class ChatInputBox : PanelContainer // WOLFGATE(ChatInput): parti
         FilterButton = new ChannelFilterButton
         {
             Name = "FilterButton",
-            StyleClasses = {"chatFilterOptionButton"},
-            VerticalAlignment = VAlignment.Top, // WOLFGATE(ChatInput): stays at the top as the input grows
+            StyleClasses = {"chatFilterOptionButton"}
         };
         Container.AddChild(FilterButton);
         AddStyleClass(StyleNano.StyleClassChatSubPanel);
         ChannelSelector.OnChannelSelect += UpdateActiveChannel;
-        WgBuildInputExtras(); // WOLFGATE(ChatInput): counter, composer and help buttons
+        WgBuildInputExtras(); // WOLFGATE(ChatInput): counter, composer and help buttons, and the row's alignment
     }
 
     private void UpdateActiveChannel(ChatSelectChannel selectedChannel)

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Client._WG.ChatInput;
 using Content.Client.Stylesheets;
 using Content.Shared._WG.ChatLimits;
@@ -17,38 +18,44 @@ public partial class ChatInputBox
     private const int WgCounterWarnRemaining = 200;
 
     private Label _wgCounter = default!;
+    private Button[] _wgIconButtons = default!;
     private WGChatComposeWindow? _wgComposer;
+
+    /// <summary>The size the icon buttons share; its height is the selector's and a one-line input's too.</summary>
+    private Vector2 _wgIconSize;
 
     /// <summary>The formatting and prefix help.</summary>
     public WGChatHelpButton WgHelpButton { get; private set; } = default!;
 
-    /// <summary>Adds the remaining-length counter, the composer button and the formatting help button.</summary>
+    /// <summary>
+    /// Adds the remaining-length counter, the composer button and the formatting help button, and lines the row up:
+    /// everything beside the input sits at the bottom, so the buttons stay where they are while the input grows upwards.
+    /// </summary>
     private void WgBuildInputExtras()
     {
         _wgCounter = new Label
         {
             Name = "WGChatCounter",
             Visible = false,
-            VerticalAlignment = VAlignment.Top,
-            Margin = new Thickness(2, 4, 2, 0),
+            VAlign = Label.VAlignMode.Center,
+            MouseFilter = MouseFilterMode.Pass,
             ToolTip = Loc.GetString("wg-chat-input-counter-tooltip"),
         };
 
+        // The composer and help buttons take the filter button's look, so the three read as one set.
         var compose = new Button
         {
             Name = "WGChatCompose",
             Text = Loc.GetString("wg-chat-input-compose-button"),
             ToolTip = Loc.GetString("wg-chat-input-compose-tooltip"),
-            VerticalAlignment = VAlignment.Top,
-            StyleClasses = { StyleNano.StyleClassChatChannelSelectorButton },
+            StyleClasses = { StyleNano.StyleClassChatFilterOptionButton },
         };
         compose.OnPressed += _ => WgOpenComposer();
 
         WgHelpButton = new WGChatHelpButton
         {
             Name = "WGChatHelp",
-            VerticalAlignment = VAlignment.Top,
-            StyleClasses = { StyleNano.StyleClassChatChannelSelectorButton },
+            StyleClasses = { StyleNano.StyleClassChatFilterOptionButton },
         };
 
         // Between the input and the filter button.
@@ -60,8 +67,62 @@ public partial class ChatInputBox
         Container.AddChild(WgHelpButton);
         WgHelpButton.SetPositionInParent(at + 2);
 
+        _wgIconButtons = new Button[] { compose, WgHelpButton, FilterButton };
+        ChannelSelector.VerticalAlignment = VAlignment.Bottom;
+        _wgCounter.VerticalAlignment = VAlignment.Bottom;
+        foreach (var button in _wgIconButtons)
+        {
+            button.VerticalAlignment = VAlignment.Bottom;
+        }
+
         Input.OnTextChanged += _ => WgUpdateCounter();
         ChannelSelector.OnChannelSelect += _ => WgUpdateCounter();
+    }
+
+    protected override Vector2 MeasureOverride(Vector2 availableSize)
+    {
+        var size = base.MeasureOverride(availableSize);
+        WgEvenRow();
+        return size;
+    }
+
+    protected override void StylePropertiesChanged()
+    {
+        base.StylePropertiesChanged();
+
+        // The shared size only grows, so a new stylesheet starts it over.
+        if (_wgIconButtons != null)
+            WgSetRowSize(Vector2.Zero);
+    }
+
+    /// <summary>
+    /// Gives the icon buttons the size of the largest of them, and the selector, the counter and a one-line input the
+    /// same height. The sizes come from the buttons as styled, so this holds under any stylesheet.
+    /// </summary>
+    private void WgEvenRow()
+    {
+        var size = _wgIconSize;
+        foreach (var button in _wgIconButtons)
+        {
+            size = Vector2.Max(size, button.DesiredSize);
+        }
+
+        size.Y = MathF.Max(size.Y, ChannelSelector.DesiredSize.Y);
+        if (size != _wgIconSize)
+            WgSetRowSize(size);
+    }
+
+    private void WgSetRowSize(Vector2 size)
+    {
+        _wgIconSize = size;
+        foreach (var button in _wgIconButtons)
+        {
+            button.MinSize = size;
+        }
+
+        ChannelSelector.MinHeight = size.Y;
+        _wgCounter.MinHeight = size.Y;
+        Input.RowHeight = size.Y;
     }
 
     /// <summary>The channel the typed text will go to, a typed prefix winning over the selected channel, and the text without the prefix.</summary>
