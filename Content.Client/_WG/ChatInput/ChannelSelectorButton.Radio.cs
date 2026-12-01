@@ -91,15 +91,14 @@ public sealed partial class ChannelSelectorButton
     public static Vector2 WgPopupOrigin(Vector2 button, float buttonHeight, UIBox2? window, Vector2 size, Vector2 screen)
     {
         Vector2 origin;
-        var left = window?.Left - WgPopupGap - size.X;
-        var right = window?.Right + WgPopupGap;
-        if (left >= 0)
+        var foot = button.Y + buttonHeight - size.Y;
+        if (window is { } chat && chat.Left - WgPopupGap - size.X >= 0)
         {
-            origin = new Vector2(left.Value, button.Y + buttonHeight - size.Y);
+            origin = new Vector2(chat.Left - WgPopupGap - size.X, foot);
         }
-        else if (right + size.X <= screen.X)
+        else if (window is { } other && other.Right + WgPopupGap + size.X <= screen.X)
         {
-            origin = new Vector2(right.Value, button.Y + buttonHeight - size.Y);
+            origin = new Vector2(other.Right + WgPopupGap, foot);
         }
         else
         {
