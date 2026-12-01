@@ -60,7 +60,9 @@ public sealed partial class WGChatFadeUIController : UIController
         if (box == null)
             return;
 
-        Advance(box, (_fadeBackground || _fadeAll) && !IsEngaged(box), args.DeltaSeconds);
+        // Docked in the cockpit it is a panel of that screen, not a window over the game.
+        var away = (_fadeBackground || _fadeAll) && !box.WgCockpitDocked && !IsEngaged(box);
+        Advance(box, away, args.DeltaSeconds);
     }
 
     /// <summary>Follows another chat box, starting from fully shown; the one before is left as it was found.</summary>
