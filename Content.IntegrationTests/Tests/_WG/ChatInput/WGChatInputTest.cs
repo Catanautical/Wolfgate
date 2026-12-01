@@ -2,6 +2,7 @@
 using Content.Client._WG.ChatInput;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.Client.UserInterface.Systems.Chat.Controls;
+using Content.Shared._WG.ChatInput;
 using Content.Shared._WG.ChatLimits;
 using Content.Shared.Chat;
 using Robust.Client.UserInterface;
@@ -64,6 +65,31 @@ public sealed class WGChatInputTest
             composer.Close();
             Assert.That(box.Input.Text, Is.EqualTo("a draft"), "Closing the composer lost the draft.");
 
+            // A formatting button wraps the selection, and the preview shows the emphasis as the chat log will.
+            box.ChannelSelector.Select(ChatSelectChannel.Local);
+            box.Input.SetText("a quiet word");
+            composer = new WGChatComposeWindow(box);
+            composer.OpenCentered();
+            composer.Editor.CursorPosition = new TextEdit.CursorPos(7, TextEdit.LineBreakBias.Top);
+            composer.Editor.SelectionStart = new TextEdit.CursorPos(2, TextEdit.LineBreakBias.Top);
+            composer.Format(WGChatFormatEdit.Italic);
+            Assert.That(composer.PreviewMarkup, Does.Contain("[italic]quiet[/italic]"), "The preview didn't show the emphasis.");
+            Assert.That(composer.Editor.SelectionLength, Is.EqualTo(5), "The formatted words weren't left selected.");
+            composer.Close();
+            Assert.That(box.Input.Text, Is.EqualTo("a |quiet| word"), "The formatting button didn't wrap the selection.");
+
+            // The row's buttons all sit at the bottom, where they stay while the input grows.
+            foreach (var name in new[] { "ChannelSelector", "WGChatCompose", "WGChatHelp", "FilterButton" })
+            {
+                Assert.That(FindControl(box, name).VerticalAlignment, Is.EqualTo(Control.VAlignment.Bottom), $"{name} isn't aligned with the others.");
+            }
+
+            // Channels that keep new lines and take emphasis are the ones the preview treats that way.
+            Assert.That(WGChatPreview.TakesEmphasis(ChatSelectChannel.Subtle), Is.True);
+            Assert.That(WGChatPreview.TakesEmphasis(ChatSelectChannel.LOOC), Is.False);
+            Assert.That(WGChatPreview.KeepsNewlines(ChatSelectChannel.Subtle), Is.True);
+            Assert.That(WGChatPreview.KeepsNewlines(ChatSelectChannel.Local), Is.False);
+
             // The help builds from Fluent and its markup parses.
             Assert.DoesNotThrow(() => _ = new WGChatHelpPopup());
 
@@ -76,6 +102,25 @@ public sealed class WGChatInputTest
     private static Label FindLabel(Control root, string name)
     {
         return TryFind(root, name) ?? throw new AssertionException($"No label named {name}.");
+    }
+
+    private static Control FindControl(Control root, string name)
+    {
+        return TryFindControl(root, name) ?? throw new AssertionException($"No control named {name}.");
+    }
+
+    private static Control? TryFindControl(Control root, string name)
+    {
+        foreach (var child in root.Children)
+        {
+            if (child.Name == name)
+                return child;
+
+            if (TryFindControl(child, name) is { } found)
+                return found;
+        }
+
+        return null;
     }
 
     private static Label? TryFind(Control root, string name)
