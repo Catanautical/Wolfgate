@@ -1,7 +1,9 @@
+using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.HTN;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.Cockpit;
+using Content.Shared._WG.NpcCrew;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Interaction;
@@ -30,6 +32,9 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
 
     /// <summary>Added to an unanchored chair's squared distance, so any anchored chair in reach comes before it.</summary>
     private const float LoosePenalty = SeatReach * SeatReach;
+
+    /// <summary>Added for a chair a pilot would have to take from a gunner, so any chair that is free comes before it.</summary>
+    private const float BumpPenalty = LoosePenalty * 2f;
 
     /// <summary>How often a crewman standing at his post looks for a chair again.</summary>
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(3);
@@ -132,8 +137,20 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         if (buckle.BuckledTo is { } current)
             return current == comp.Seat;
 
-        if (!TryFindSeat(uid, console, false, buckle.Range, out var seat)
-            || !_buckle.TryBuckle(uid, uid, seat, buckle, popup: false))
+        if (!TryFindSeat(uid, console, false, buckle.Range, out var seat))
+            return false;
+
+        // Only a gunner can still sit there now (SeatFree), and he gets up for the pilot and works his guns standing.
+        if (TryComp<StrapComponent>(seat, out var strap))
+        {
+            foreach (var other in strap.BuckledEntities.ToArray())
+            {
+                if (other != uid)
+                    Unseat(other);
+            }
+        }
+
+        if (!_buckle.TryBuckle(uid, uid, seat, buckle, popup: false))
             return false;
 
         // The chair was picked for its reach, but a buckle offset or a wall corner can still put the console out of it.
@@ -206,12 +223,14 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         {
             var xform = Transform(strap);
             if (xform.GridUid != grid || !strapComp.Enabled || strapComp.Position != StrapPosition.Stand
-                || !HasComp<WGCockpitSeatComponent>(strap) || !SeatFree(uid, strap, strapComp)
+                || !HasComp<WGCockpitSeatComponent>(strap) || !SeatFree(uid, strap, strapComp, out var bump)
                 || comp != null && (comp.Unusable.ContainsKey(strap) || walk && comp.Unreachable.ContainsKey(strap)))
                 continue;
 
-            // A loose office chair rolls off when the hull is hit; a bolted one is taken first.
-            var distance = (_transform.GetWorldPosition(xform) - there).LengthSquared() + (xform.Anchored ? 0f : LoosePenalty);
+            // A loose office chair rolls off when the hull is hit; a bolted one is taken first. A pilot takes a gunner's
+            // chair only when no other will do.
+            var distance = (_transform.GetWorldPosition(xform) - there).LengthSquared()
+                           + (xform.Anchored ? 0f : LoosePenalty) + (bump ? BumpPenalty : 0f);
             if (distance >= best
                 || !_interaction.InRangeUnobstructed(_transform.GetMapCoordinates(strap, xform), console, SeatReach,
                     predicate: other => other == strap || other == uid)
@@ -226,23 +245,48 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         return best < float.MaxValue;
     }
 
-    /// <summary>Nobody else sits in it or is headed for it.</summary>
-    private bool SeatFree(EntityUid uid, EntityUid seat, StrapComponent strap)
+    /// <summary>
+    /// Nobody else sits in it or is headed for it, or for a pilot, only a crew gunner, who gives it up to him;
+    /// <paramref name="bump"/> says so.
+    /// </summary>
+    private bool SeatFree(EntityUid uid, EntityUid seat, StrapComponent strap, out bool bump)
     {
+        bump = false;
+        var pilot = Pilots(uid);
         foreach (var buckled in strap.BuckledEntities)
         {
-            if (buckled != uid)
+            if (buckled == uid)
+                continue;
+            if (!pilot || !Yields(buckled, seat))
                 return false;
+            bump = true;
         }
 
         var others = EntityQueryEnumerator<WGCrewSeatComponent>();
         while (others.MoveNext(out var other, out var comp))
         {
-            if (other != uid && (comp.Seat == seat || comp.Walking == seat && SeatWalkRunning(other)))
+            if (other == uid || comp.Seat != seat && (comp.Walking != seat || !SeatWalkRunning(other)))
+                continue;
+            if (!pilot || Pilots(other))
                 return false;
+            bump = true;
         }
 
         return true;
+    }
+
+    /// <summary>Whether the crewman flies the ship or is meant to: the helm comes first for a chair.</summary>
+    private bool Pilots(EntityUid uid)
+    {
+        return CompOrNull<WGPilotDutyComponent>(uid)?.AtHelm == true
+               || CompOrNull<WGCrewComponent>(uid)?.Duty == WGCrewDuties.Pilot;
+    }
+
+    /// <summary>A crew gunner who sat down in this chair at his post, and gives it up to a pilot.</summary>
+    private bool Yields(EntityUid buckled, EntityUid seat)
+    {
+        return !Pilots(buckled) && !HasComp<ActorComponent>(buckled)
+               && CompOrNull<WGCrewSeatComponent>(buckled)?.Seat == seat;
     }
 
     /// <summary>Whether the crewman's running plan is still the walk to a chair.</summary>

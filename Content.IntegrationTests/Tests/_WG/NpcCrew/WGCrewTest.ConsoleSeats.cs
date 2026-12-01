@@ -67,6 +67,52 @@ public sealed partial class WGCrewTest
         });
     }
 
+    /// <summary>
+    /// One chair between the helm and a gun console: the gunner sits first, then gives it up to the pilot and works his
+    /// guns standing, without taking it back.
+    /// </summary>
+    [Test]
+    public async Task PilotTakesSharedChairFromGunner()
+    {
+        var deck = await CreateDeck(new Vector2(6, 0), 7, gravity: true);
+        EntityUid gunner = default, chair = default, helm = default;
+        await Server.WaitPost(() =>
+        {
+            SEntMan.EnsureComponent<Content.Server.Shuttles.Components.ShuttleComponent>(deck);
+            helm = SEntMan.SpawnAtPosition(TestHelm, new EntityCoordinates(deck, new Vector2(3.5f)));
+            SEntMan.SpawnAtPosition("WGTestGunnery", new EntityCoordinates(deck, new Vector2(5.5f, 3.5f)));
+            chair = SEntMan.SpawnAtPosition(SeatChair, new EntityCoordinates(deck, new Vector2(4.5f, 2.5f)));
+            gunner = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Gunner,
+                new EntityCoordinates(deck, new Vector2(6.5f, 0.5f)), "seats")!.Value;
+        });
+        await WaitUntil(() => SEntMan.GetComponent<WGGunnerDutyComponent>(gunner).AtConsole
+                && SEntMan.GetComponent<BuckleComponent>(gunner).BuckledTo == chair,
+            600, () => $"The gunner should man his console from the shared chair. {Describe(gunner)}");
+
+        EntityUid pilot = default;
+        await Server.WaitPost(() =>
+        {
+            pilot = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Pilot,
+                new EntityCoordinates(deck, new Vector2(3.5f, 2.5f)), "seats")!.Value;
+            SEntMan.GetComponent<HTNComponent>(pilot).Enabled = false;
+        });
+        await WaitUntil(() => Server.System<WGPilotDutySystem>().TryFindHelm(pilot, out var available) && available == helm,
+            120, () => DescribePilot(pilot, helm));
+        await Server.WaitAssertion(() =>
+            Assert.That(Server.System<WGPilotDutySystem>().TryTakeHelm(pilot, helm), Is.True, DescribePilot(pilot, helm)));
+        await WaitUntil(() => SEntMan.GetComponent<BuckleComponent>(pilot).BuckledTo == chair,
+            300, () => $"The pilot should take the shared chair from the gunner. {DescribePilot(pilot, helm)}");
+
+        await RunTicks(240);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<BuckleComponent>(pilot).BuckledTo, Is.EqualTo(chair));
+            Assert.That(Server.System<WGPilotDutySystem>().IsAtHelm(pilot), Is.True, DescribePilot(pilot, helm));
+            Assert.That(SEntMan.GetComponent<BuckleComponent>(gunner).BuckledTo, Is.Null);
+            Assert.That(SEntMan.GetComponent<WGGunnerDutyComponent>(gunner).AtConsole, Is.True, Describe(gunner));
+        });
+    }
+
     /// <summary>A pilot who takes the helm sits in the chair beside it and keeps flying; letting go gets him up.</summary>
     [Test]
     public async Task PilotSitsAtHelm()

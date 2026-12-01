@@ -101,7 +101,8 @@ Pilots, gunners, captains and radio officers defend themselves only against pers
 engagement rule is On Sight. They actively return after displacement or combat; pilots retain their assigned helm.
 Pilots and gunners walk to a free chair within reach of their console first and buckle in while they hold it, so rams
 and hull hits don't knock them down, and unbuckle when they leave the post (`WGCrewSeatSystem`). A chair they can't
-reach is passed over for 30 s and they walk straight to the console; with no chair free they stand, as before.
+reach is passed over for 30 s and they walk straight to the console; with no chair free they stand, as before. A
+pilot outranks a gunner for a chair both could use: when no other is free, the gunner gets up and works standing.
 A pilot leaves the controls to a player the crew authorize who works a helm of the ship, and his orders, dock timers
 and waypoints included, wait until 3 s after they stop; a boarder at the helm only shares the input with him.
 Injury and casualty reports require a witness or working headset reception on the same ship.
