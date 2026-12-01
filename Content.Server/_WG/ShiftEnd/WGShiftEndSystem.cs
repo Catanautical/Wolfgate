@@ -74,8 +74,8 @@ public sealed partial class WGShiftEndSystem : EntitySystem
 
     public static readonly EntProtoId ActionId = "WGActionShiftEndPanel";
 
-    /// <summary>The ATM whose taxes a deposit from the panel pays.</summary>
-    private static readonly EntProtoId AtmProto = "ComputerBankATMDeposit";
+    /// <summary>The station ATM whose taxes a deposit from the panel pays.</summary>
+    private static readonly EntProtoId AtmProto = "ComputerBankATM";
 
     /// <summary>The deposit console whose box sizes the panel sells.</summary>
     private static readonly EntProtoId BoxConsoleProto = "SafetyDepositConsole";

@@ -163,7 +163,7 @@ public sealed class WGShiftEndTest
         await server.WaitAssertion(() =>
         {
             var taxes = 0;
-            if (server.ProtoMan.Index<EntityPrototype>("ComputerBankATMDeposit").TryGetComponent<BankATMComponent>(out var atm, entMan.ComponentFactory))
+            if (server.ProtoMan.Index<EntityPrototype>("ComputerBankATM").TryGetComponent<BankATMComponent>(out var atm, entMan.ComponentFactory))
             {
                 foreach (var (_, coeff) in atm.TaxAccounts)
                     taxes += coeff > 0 ? (int) Math.Floor(500 * coeff) : 0;
