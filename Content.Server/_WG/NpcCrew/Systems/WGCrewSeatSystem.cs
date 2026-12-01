@@ -70,7 +70,7 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
             if (buckle.BuckledTo != seat)
             {
                 comp.Seat = null;
-                comp.NextTry = now + UnbuckledRetry;
+                comp.SitAgainAfter = now + UnbuckledRetry;
                 continue;
             }
 
@@ -132,8 +132,7 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         if (buckle.BuckledTo is { } current)
             return current == comp.Seat;
 
-        if (!TryFindSeat(uid, console, false, out var seat)
-            || !_interaction.InRangeUnobstructed(uid, seat, buckle.Range, predicate: other => other == uid || other == seat)
+        if (!TryFindSeat(uid, console, false, buckle.Range, out var seat)
             || !_buckle.TryBuckle(uid, uid, seat, buckle, popup: false))
             return false;
 
@@ -168,9 +167,16 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
 
     /// <summary>
     /// The free chair nearest the console within <see cref="SeatReach"/> of it, with a clear line to it. With
-    /// <paramref name="walk"/>, a chair he set out for and never reached is passed over too.
+    /// <paramref name="walk"/>, a chair he set out for and never reached is passed over too. None while he waits out
+    /// being unbuckled.
     /// </summary>
     public bool TryFindSeat(EntityUid uid, EntityUid console, bool walk, out EntityUid seat)
+    {
+        return TryFindSeat(uid, console, walk, null, out seat);
+    }
+
+    /// <summary><see cref="TryFindSeat(EntityUid, EntityUid, bool, out EntityUid)"/>, counting only chairs within <paramref name="reach"/> of him when given.</summary>
+    private bool TryFindSeat(EntityUid uid, EntityUid console, bool walk, float? reach, out EntityUid seat)
     {
         seat = default;
         if (TerminatingOrDeleted(console) || Transform(console) is not { GridUid: { } grid } consoleXform)
@@ -180,6 +186,9 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         var comp = CompOrNull<WGCrewSeatComponent>(uid);
         if (comp != null)
         {
+            if (now < comp.SitAgainAfter)
+                return false;
+
             Expire(comp.Unreachable, now);
             Expire(comp.Unusable, now);
             if (walk && comp.Walking is { } missed && !SeatWalkRunning(uid))
@@ -205,7 +214,9 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
             var distance = (_transform.GetWorldPosition(xform) - there).LengthSquared() + (xform.Anchored ? 0f : LoosePenalty);
             if (distance >= best
                 || !_interaction.InRangeUnobstructed(_transform.GetMapCoordinates(strap, xform), console, SeatReach,
-                    predicate: other => other == strap || other == uid))
+                    predicate: other => other == strap || other == uid)
+                || reach is { } range
+                    && !_interaction.InRangeUnobstructed(uid, strap, range, predicate: other => other == uid || other == strap))
                 continue;
 
             best = distance;

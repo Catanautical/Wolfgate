@@ -64,7 +64,7 @@ public sealed partial class WGPickHelmOperator : HTNOperator
         var walkTo = helm;
         if (Seat)
         {
-            if (!_seats.TryFindSeat(owner, helm, false, out var seat))
+            if (!_seats.TryFindSeat(owner, helm, true, out var seat))
                 return HTNOperatorStatus.Failed;
             walkTo = seat;
             _seats.StartWalk(owner, seat);

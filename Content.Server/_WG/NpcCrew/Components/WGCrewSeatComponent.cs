@@ -13,6 +13,9 @@ public sealed partial class WGCrewSeatComponent : Component
     /// <summary>When he next looks for a chair while standing at his post.</summary>
     [ViewVariables] public TimeSpan NextTry;
 
+    /// <summary>Until when he takes no chair at all, after someone else unbuckled him.</summary>
+    [ViewVariables] public TimeSpan SitAgainAfter;
+
     /// <summary>Chairs he could not walk to, and until when he walks straight to the console instead.</summary>
     [ViewVariables] public Dictionary<EntityUid, TimeSpan> Unreachable = new();
 
