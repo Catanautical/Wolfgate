@@ -164,6 +164,9 @@ public partial class ChatBox
             plain.Pop();
             Contents.AddMessage(plain, tagsAllowed: null);
         }
+
+        // The chat window's fade dims a line that arrives while it is faded (Content.Client/_WG/ChatFade).
+        WgRaiseEntryAdded();
     }
 
     private void WgOnChannelFilter(ChatChannel channel, bool active)
