@@ -540,8 +540,11 @@ public sealed class WGKnottingTest
             // The tug starts on the first knot, which then ends and re-forms before the tug completes.
             StartPullApart(player.Body, receiver);
             knotting.Unlink(player.Body, receiver);
-            Assert.That(knotting.TryKnot(player.Body, receiver), Is.True, "Precondition: the pair can knot again.");
         });
+        // A tick between, as in play: the client can't take a joint's removal and re-creation in one state.
+        await pair.RunTicksSync(1);
+        await server.WaitAssertion(() =>
+            Assert.That(knotting.TryKnot(player.Body, receiver), Is.True, "Precondition: the pair can knot again."));
         await pair.RunTicksSync(ticks);
 
         await server.WaitAssertion(() =>
