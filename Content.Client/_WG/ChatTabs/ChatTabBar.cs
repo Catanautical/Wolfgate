@@ -1,7 +1,5 @@
 using System.Numerics;
 using Content.Client._WG.UserInterface.WindowPopout;
-using Content.Client.Resources;
-using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
@@ -16,16 +14,11 @@ public sealed class ChatTabBar : BoxContainer
 {
     public const string StyleClassChatTab = "wgChatTab";
 
-    private const string CollapseTexture = "/Textures/Interface/Nano/inverted_triangle.svg.png";
-    private const string ExpandTexture = "/Textures/Interface/Nano/triangle_right.png";
-
-    [Dependency] private IResourceCache _cache = default!;
-
     private readonly ChatTabsUIController _tabs;
     private readonly BoxContainer _buttons;
     private readonly ChatTabStrip _strip;
     private readonly Button _addButton;
-    private readonly TextureRect _collapseIcon;
+    private readonly ChatTabChevron _collapseIcon;
     private readonly ChatTabPopup _settings = new();
 
     private int _shownSelected = -1;
@@ -48,18 +41,15 @@ public sealed class ChatTabBar : BoxContainer
 
     public ChatTabBar()
     {
-        IoCManager.InjectDependencies(this);
         _tabs = UserInterfaceManager.GetUIController<ChatTabsUIController>();
 
         Orientation = LayoutOrientation.Horizontal;
         SeparationOverride = 4;
         Margin = new Thickness(8, 6, 8, 0);
 
-        // Square, so the tabs don't shift when the icon turns between its two shapes.
-        _collapseIcon = new TextureRect
+        // Square, so the tabs don't shift when the chevron turns.
+        _collapseIcon = new ChatTabChevron
         {
-            MinSize = new Vector2(12, 12),
-            Stretch = TextureRect.StretchMode.KeepCentered,
             HorizontalAlignment = HAlignment.Center,
             VerticalAlignment = VAlignment.Center,
         };
@@ -192,10 +182,12 @@ public sealed class ChatTabBar : BoxContainer
         _strip.ScrollIntoView(button.Position.X, button.Position.X + button.Size.X);
     }
 
-    /// <summary>Shows the collapse button as collapsed, pointing right to open the chat, or as open, pointing down.</summary>
+    /// <summary>
+    /// Shows the collapse button as open, pointing up to roll the log up, or as collapsed, pointing down to let it down.
+    /// </summary>
     public void ShowCollapsed(bool collapsed)
     {
-        _collapseIcon.Texture = _cache.GetTexture(collapsed ? ExpandTexture : CollapseTexture);
+        _collapseIcon.Direction = collapsed ? ChatTabChevronDirection.Down : ChatTabChevronDirection.Up;
         CollapseButton.ToolTip = Loc.GetString(collapsed ? "wg-chat-tabs-expand" : "wg-chat-tabs-collapse");
     }
 

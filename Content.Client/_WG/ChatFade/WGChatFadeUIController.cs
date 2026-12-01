@@ -34,8 +34,16 @@ public sealed partial class WGChatFadeUIController : UIController
     /// <summary>The first line of the log that may carry a fade, or -1 while none does.</summary>
     private int _fadedFrom = -1;
 
+    /// <summary>Which way the fade is going, and where the current leg of it started; see <see cref="WGChatFade.Shown"/>.</summary>
+    private bool _fadingOut;
+    private float _fromProgress;
+    private float _fromShown;
+
     /// <summary>The fade right now: 0 fully shown, 1 fully faded.</summary>
     public float Progress { get; private set; }
+
+    /// <summary>The fade as it is shown, eased from <see cref="Progress"/>.</summary>
+    public float Shown { get; private set; }
 
     /// <summary>How solid the log's unmatched lines are: 1 while they are fully shown.</summary>
     public float TextAlpha { get; private set; } = 1;
@@ -75,6 +83,10 @@ public sealed partial class WGChatFadeUIController : UIController
 
         _box = box;
         Progress = 0;
+        Shown = 0;
+        _fadingOut = false;
+        _fromProgress = 0;
+        _fromShown = 0;
         _awayFor = 0;
         _shownBackground = 0;
         _shownWindow = 0;
@@ -97,9 +109,18 @@ public sealed partial class WGChatFadeUIController : UIController
         if (!box.IsInsideTree)
             return;
 
+        // A new leg starts from what is on show now.
+        if (away != _fadingOut)
+        {
+            _fadingOut = away;
+            _fromProgress = Progress;
+            _fromShown = Shown;
+        }
+
         _awayFor = away ? _awayFor + deltaSeconds : 0;
         Progress = WGChatFade.Step(Progress, away, _awayFor, deltaSeconds);
-        Show(box, Progress);
+        Shown = WGChatFade.Shown(Progress, away, _fromProgress, _fromShown);
+        Show(box, Shown);
     }
 
     /// <summary>
@@ -145,10 +166,9 @@ public sealed partial class WGChatFadeUIController : UIController
         return false;
     }
 
-    private void Show(ResizableChatBox box, float progress)
+    /// <summary>Shows a fade of <paramref name="eased"/>, already eased, on the box.</summary>
+    private void Show(ResizableChatBox box, float eased)
     {
-        var eased = WGChatFade.Ease(progress);
-
         // The background follows either option. The player's own opacity is its ceiling; the stock handler sets it
         // on this same style box, and on a new one when the setting changes, so it is set every frame of a fade.
         if ((eased > 0 || _shownBackground > 0) && box.ChatWindowPanel.PanelOverride is StyleBoxFlat flat)

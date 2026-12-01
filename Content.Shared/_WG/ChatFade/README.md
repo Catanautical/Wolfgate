@@ -14,8 +14,9 @@ Players set it under Options › Wolfgate › Chat › Chat window:
 
 The window counts as in use while the cursor is over it or over any popup, while it has the keyboard, while one of
 its own popups is open, and while it flashes at a refused message. Fading starts 0.6 s after that ends and takes
-0.5 s; coming back takes 0.12 s. Both are eased at each end (`WGChatFade.Ease`). The separated layout and other chat
-boxes don't fade.
+0.5 s, eased at both ends; coming back takes 0.12 s, eased out so the window answers the cursor at once. Turning
+mid-fade starts the new leg from what is on show, so nothing jumps (`WGChatFade.Shown`). The separated layout and other
+chat boxes don't fade.
 
 `WGChatFadeUIController` does it from outside the chat box: each frame it looks up the screen's `ResizableChatBox`,
 reads `IUserInterfaceManager.CurrentlyHovered`, and sets the panel's background alpha and the `Modulate` of the tab

@@ -73,6 +73,26 @@ public sealed class WGChatFadeTest
     }
 
     [Test]
+    public void ComingBackAnswersAtOnceAndTurningDoesNotJump()
+    {
+        Assert.Multiple(() =>
+        {
+            // A whole fade out and back reaches both ends.
+            Assert.That(WGChatFade.Shown(1, true, 0, 0), Is.EqualTo(1f));
+            Assert.That(WGChatFade.Shown(0, false, 1, 1), Is.Zero);
+
+            // A quarter of the way back, more than a quarter of the window is already back.
+            Assert.That(WGChatFade.Shown(0.75f, false, 1, 1), Is.LessThan(0.75f));
+
+            // Turning either way starts from what is on show.
+            Assert.That(WGChatFade.Shown(0.6f, false, 0.6f, 0.4f), Is.EqualTo(0.4f).Within(0.0001f));
+            Assert.That(WGChatFade.Shown(0.3f, true, 0.3f, 0.2f), Is.EqualTo(0.2f).Within(0.0001f));
+            Assert.That(WGChatFade.Shown(1, true, 0.3f, 0.2f), Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(WGChatFade.Shown(0, false, 0.6f, 0.4f), Is.Zero);
+        });
+    }
+
+    [Test]
     public void AsManyLinesFollowTheFadeAsCanBeOnShow()
     {
         Assert.Multiple(() =>

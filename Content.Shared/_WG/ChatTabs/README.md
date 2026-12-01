@@ -18,10 +18,10 @@ with a Dock button instead. Closing the window docks the log. The window survive
 between the lobby and the round. `wg.ui_window_popout` hides the button, as it does for other windows.
 
 The tabs sit in a `ChatTabStrip`, which clips them and scrolls them sideways (the mouse wheel, or to keep the selected
-tab in view) when they don't fit. It replaced an engine `ScrollContainer`, whose hidden scroll bar never moved and
+tab in view) when they don't fit; an edge with tabs past it is shaded, with a small arrow. It replaced an engine `ScrollContainer`, whose hidden scroll bar never moved and
 which laid the row out twice at two sizes, so the tabs could start out of place until hovered.
 
-The small triangle before the first tab collapses the floating chat box to its tabs and input line, and opens it again;
+The small chevron before the first tab (up while open, down while collapsed, `ChatTabChevron`) collapses the floating chat box to its tabs and input line, and opens it again;
 so does the key **Hide or show the chat log** (`WGToggleChatCollapse`, unbound by default, under User Interface in
 the Wolfgate key bindings), and clicking the selected tab opens it. While collapsed, lines on the selected tab count as
 unread on it, as other tabs' lines always do. The box can't be resized while collapsed. Docked chat boxes and the
@@ -58,6 +58,7 @@ when a filter first reveals it.
 - [`Content.Client/_WG/ChatTabs/ChatLogWindow.cs`](../../../Content.Client/_WG/ChatTabs/ChatLogWindow.cs)
 - [`Content.Client/_WG/ChatTabs/ChatTab.cs`](../../../Content.Client/_WG/ChatTabs/ChatTab.cs)
 - [`Content.Client/_WG/ChatTabs/ChatTabBar.cs`](../../../Content.Client/_WG/ChatTabs/ChatTabBar.cs)
+- [`Content.Client/_WG/ChatTabs/ChatTabChevron.cs`](../../../Content.Client/_WG/ChatTabs/ChatTabChevron.cs)
 - [`Content.Client/_WG/ChatTabs/ChatTabPopup.cs`](../../../Content.Client/_WG/ChatTabs/ChatTabPopup.cs)
 - [`Content.Client/_WG/ChatTabs/ChatTabStrip.cs`](../../../Content.Client/_WG/ChatTabs/ChatTabStrip.cs)
 - [`Content.Client/_WG/ChatTabs/ChatTabsUIController.Collapse.cs`](../../../Content.Client/_WG/ChatTabs/ChatTabsUIController.Collapse.cs)

@@ -45,11 +45,39 @@ public static class WGChatFade
         return awayFor < Delay ? progress : MathF.Min(1, progress + deltaSeconds / OutTime);
     }
 
-    /// <summary>The fade as it is shown: eased at both ends, so it starts and settles gently.</summary>
+    /// <summary>Eased at both ends, so the fade out starts and settles gently.</summary>
     public static float Ease(float progress)
     {
         var p = Math.Clamp(progress, 0, 1);
         return p * p * (3 - 2 * p);
+    }
+
+    /// <summary>Fast at first and gentle at the end, so the window answers the cursor at once.</summary>
+    public static float EaseOut(float progress)
+    {
+        var p = 1 - Math.Clamp(progress, 0, 1);
+        return 1 - p * p;
+    }
+
+    /// <summary>
+    /// The fade as it is shown, 0 fully shown and 1 fully faded, at <paramref name="progress"/>. Fading out it eases at
+    /// both ends; coming back it eases out. Each leg starts from where the last one turned, at
+    /// <paramref name="fromProgress"/> showing <paramref name="fromShown"/>, so turning mid-fade doesn't jump.
+    /// </summary>
+    public static float Shown(float progress, bool fadingOut, float fromProgress, float fromShown)
+    {
+        if (fadingOut)
+        {
+            if (fromProgress >= 1)
+                return 1;
+
+            return fromShown + (1 - fromShown) * Ease((progress - fromProgress) / (1 - fromProgress));
+        }
+
+        if (fromProgress <= 0)
+            return 0;
+
+        return fromShown * (1 - EaseOut((fromProgress - progress) / fromProgress));
     }
 
     /// <summary>The background's opacity at a point of the fade, from the player's own setting down to nothing.</summary>

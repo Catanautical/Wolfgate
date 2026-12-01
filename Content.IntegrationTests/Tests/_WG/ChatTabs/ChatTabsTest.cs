@@ -304,6 +304,7 @@ public sealed class ChatTabsTest : InteractionTest
             Assert.That(strip.Overflows, "the tabs don't fit");
             Assert.That(_tabs.Selected, Is.EqualTo(ChatTab.MaxTabs - 1));
             Assert.That(strip.Offset, Is.GreaterThan(0));
+            Assert.That(strip.MoreLeft, "the cue shows tabs past the left edge");
             AssertSelectedInView();
         });
 
@@ -312,6 +313,8 @@ public sealed class ChatTabsTest : InteractionTest
         await Client.WaitAssertion(() =>
         {
             Assert.That(strip.Offset, Is.Zero);
+            Assert.That(strip.MoreLeft, Is.False);
+            Assert.That(strip.MoreRight, "the cue shows tabs past the right edge");
             AssertSelectedInView();
         });
     }
