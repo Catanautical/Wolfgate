@@ -22,6 +22,7 @@ public sealed class WGShiftEndActionGlow : Control
 
     private readonly WGShiftEndActionGlowSystem _system;
     private readonly ActionButton _button;
+    private readonly Vector2[] _quad = new Vector2[4];
 
     public WGShiftEndActionGlow(WGShiftEndActionGlowSystem system, ActionButton button)
     {
@@ -61,13 +62,11 @@ public sealed class WGShiftEndActionGlow : Control
         var slant = size.Y * 0.5f;
         var x = -band - slant + sweep * (size.X + band + slant * 2f);
         var shine = Color.White.WithAlpha(0.35f * MathF.Sin(sweep * MathF.PI));
-        Span<Vector2> quad = stackalloc Vector2[]
-        {
-            new(x + slant, 0),
-            new(x + slant + band, 0),
-            new(x + band, size.Y),
-            new(x, size.Y),
-        };
-        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, quad, shine);
+        // A reused array: the client sandbox refuses stackalloc.
+        _quad[0] = new Vector2(x + slant, 0);
+        _quad[1] = new Vector2(x + slant + band, 0);
+        _quad[2] = new Vector2(x + band, size.Y);
+        _quad[3] = new Vector2(x, size.Y);
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, _quad, shine);
     }
 }
