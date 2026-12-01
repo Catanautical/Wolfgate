@@ -227,6 +227,15 @@ public sealed class WGShiftEndTest
         await server.WaitPost(() =>
         {
             (console, customer, idCard) = IronmanShipPurchaseTest.SpawnShipyard(entMan, map, session);
+
+            // The shift-end shipyard is the main station's: the one hosting sector services. On a reused server another
+            // station may have claimed that, so this one is marked as the host outright.
+            var station = server.System<Content.Server.Station.Systems.StationSystem>().GetOwningStation(console)!.Value;
+#pragma warning disable RA0002
+            var host = entMan.GetComponent<Content.Server._NF.SectorServices.StationSectorServiceHostComponent>(station);
+            if (!host.SectorUid.Valid)
+                host.SectorUid = entMan.Spawn();
+#pragma warning restore RA0002
             // Just the price, so the sale's deposit lands on a near-empty account the deposit tax leaves alone.
             var bank = entMan.EnsureComponent<BankAccountComponent>(customer);
             var price = server.ProtoMan.Index<VesselPrototype>("Guppy").Price;
