@@ -1,13 +1,14 @@
 <controls:FancyWindow xmlns="https://spacestation14.io"
                       xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
                       Title="{Loc wg-shift-end-title}"
-                      MinSize="560 480"
-                      SetSize="600 680">
+                      MinSize="560 200">
     <BoxContainer Orientation="Vertical" Margin="10" SeparationOverride="8">
         <Label Name="CountdownLabel" StyleClasses="LabelHeading" HorizontalAlignment="Center" />
-        <RichTextLabel Name="IntroLabel" HorizontalExpand="True" />
+        <!-- Rich text measures as one unwrapped line; the cap makes it wrap instead of widening the window. -->
+        <RichTextLabel Name="IntroLabel" HorizontalExpand="True" MaxWidth="540" />
 
-        <ScrollContainer VerticalExpand="True" HScrollEnabled="False">
+        <!-- Reports its content's size, so the window grows to fit every section; it only scrolls once capped to the screen. -->
+        <ScrollContainer VerticalExpand="True" HScrollEnabled="False" ReturnMeasure="True">
             <BoxContainer Orientation="Vertical" SeparationOverride="8">
                 <!-- Ship and vehicles -->
                 <PanelContainer StyleClasses="AngleRect">
@@ -58,7 +59,7 @@
                 <PanelContainer StyleClasses="AngleRect">
                     <BoxContainer Orientation="Vertical" Margin="10" SeparationOverride="4">
                         <Label Text="{Loc wg-shift-end-section-leave}" StyleClasses="LabelSubHeading" />
-                        <RichTextLabel Name="CryoNote" HorizontalExpand="True" />
+                        <RichTextLabel Name="CryoNote" HorizontalExpand="True" MaxWidth="520" />
                         <controls:ConfirmButton Name="CryoButton" Text="{Loc wg-shift-end-cryo}" HorizontalExpand="True" />
                     </BoxContainer>
                 </PanelContainer>

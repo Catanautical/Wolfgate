@@ -4,7 +4,7 @@
                Title="{Loc wg-shift-end-admin-title}"
                MinSize="420 200">
     <BoxContainer Orientation="Vertical" SeparationOverride="6" Margin="4">
-        <RichTextLabel Name="HelpLabel" HorizontalExpand="True" />
+        <RichTextLabel Name="HelpLabel" HorizontalExpand="True" MaxWidth="420" />
         <BoxContainer Orientation="Horizontal" SeparationOverride="8">
             <Label Text="{Loc wg-shift-end-admin-minutes}" VerticalAlignment="Center" />
             <SpinBox Name="MinutesSpin" MinWidth="110" />
