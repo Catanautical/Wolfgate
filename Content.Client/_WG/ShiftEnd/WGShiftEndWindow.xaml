@@ -4,8 +4,10 @@
                       MinSize="560 200">
     <BoxContainer Orientation="Vertical" Margin="10" SeparationOverride="8">
         <Label Name="CountdownLabel" StyleClasses="LabelHeading" HorizontalAlignment="Center" />
-        <!-- Rich text measures as one unwrapped line; the cap makes it wrap instead of widening the window. -->
-        <RichTextLabel Name="IntroLabel" HorizontalExpand="True" MaxWidth="540" />
+        <BoxContainer Orientation="Vertical" HorizontalAlignment="Center">
+            <Label Text="{Loc wg-shift-end-intro-early}" HorizontalAlignment="Center" />
+            <Label Text="{Loc wg-shift-end-intro-lost}" HorizontalAlignment="Center" />
+        </BoxContainer>
 
         <!-- Reports its content's size, so the window grows to fit every section; it only scrolls once capped to the screen. -->
         <ScrollContainer VerticalExpand="True" HScrollEnabled="False" ReturnMeasure="True">

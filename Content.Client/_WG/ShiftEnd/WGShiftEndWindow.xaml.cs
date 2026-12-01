@@ -48,7 +48,6 @@ public sealed partial class WGShiftEndWindow : FancyWindow
         RobustXamlLoader.Load(this);
         IoCManager.InjectDependencies(this);
 
-        IntroLabel.SetMessage(Loc.GetString("wg-shift-end-intro"));
         CryoNote.SetMessage(Loc.GetString("wg-shift-end-cryo-note"));
 
         AmountSpin.IsValid = v => v >= 0;
