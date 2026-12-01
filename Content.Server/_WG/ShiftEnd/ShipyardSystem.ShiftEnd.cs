@@ -27,14 +27,22 @@ public sealed partial class ShipyardSystem
     /// <summary>The invisible stand-in that runs the sale at the station.</summary>
     private static readonly EntProtoId ShiftEndHost = "WGShiftEndShipyardHost";
 
-    /// <summary>The main station's shipyard console, if the sector has one.</summary>
+    /// <summary>
+    /// The main station's shipyard console, if it has one: the main station is the one hosting the sector's services,
+    /// so a point of interest's console is never picked.
+    /// </summary>
     public EntityUid? FindShiftEndConsole()
     {
         var query = EntityQueryEnumerator<ShipyardConsoleComponent, MetaDataComponent>();
         while (query.MoveNext(out var uid, out _, out var meta))
         {
-            if (meta.EntityPrototype?.ID == ShiftEndConsole.Id && _station.GetOwningStation(uid) != null)
+            if (meta.EntityPrototype?.ID == ShiftEndConsole.Id
+                && _station.GetOwningStation(uid) is { } station
+                && TryComp<Content.Server._NF.SectorServices.StationSectorServiceHostComponent>(station, out var host)
+                && host.SectorUid.Valid)
+            {
                 return uid;
+            }
         }
 
         return null;
@@ -42,7 +50,7 @@ public sealed partial class ShipyardSystem
 
     /// <summary>
     /// The ship on the player's deed and what the main station's shipyard would pay for it now, after the sale rate and
-    /// taxes. A voucher ship pays nothing.
+    /// taxes. A voucher ship pays nothing. False when there is no ship, or no shipyard to sell it to.
     /// </summary>
     public bool TryShiftEndQuote(EntityUid player, out EntityUid shuttle, out int quote, out bool voucher)
     {
@@ -53,8 +61,11 @@ public sealed partial class ShipyardSystem
         if (!_idSystem.TryFindIdCard(player, out var idCard) || !TryGetDeedShip(idCard, out shuttle))
             return false;
 
+        if (FindShiftEndConsole() is not { } console || !TryComp<ShipyardConsoleComponent>(console, out var comp))
+            return false;
+
         voucher = CompOrNull<ShuttleDeedComponent>(idCard)?.PurchasedWithVoucher == true;
-        if (voucher || FindShiftEndConsole() is not { } console || !TryComp<ShipyardConsoleComponent>(console, out var comp))
+        if (voucher)
             return true;
 
         var appraisal = _wgShipServices.ResaleValue(shuttle, WGShownAppraisal(shuttle));

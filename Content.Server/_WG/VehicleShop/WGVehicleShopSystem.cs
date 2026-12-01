@@ -466,7 +466,7 @@ public sealed class WGVehicleShopSystem : EntitySystem
         var query = EntityQueryEnumerator<WGVehicleBuyerComponent>();
         while (query.MoveNext(out var uid, out var buyer))
         {
-            if (buyer.Buyer == user && !TerminatingOrDeleted(uid))
+            if (buyer.Buyer == user && !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid))
                 found.Add(uid);
         }
 
@@ -506,7 +506,8 @@ public sealed class WGVehicleShopSystem : EntitySystem
         if (!_players.TryGetSessionByEntity(user, out var session)
             || !TryComp<WGVehicleBuyerComponent>(vehicle, out var buyer)
             || buyer.Buyer != session.UserId
-            || TerminatingOrDeleted(vehicle))
+            || TerminatingOrDeleted(vehicle)
+            || EntityManager.IsQueuedForDeletion(vehicle))
         {
             refusal = Loc.GetString("wg-vehicle-shop-remote-not-yours");
             return false;

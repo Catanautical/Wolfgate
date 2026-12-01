@@ -55,6 +55,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
     [Dependency] private MonoCoinsManager _coinBase = default!; // I had to.
     [Dependency] private ISharedPlayerManager _playerManager = default!;
     [Dependency] private WGShipServiceSystem _shipServices = default!;
+    [Dependency] private SharedContainerSystem _containers = default!;
 
     private readonly HashSet<Guid> _pendingBoxes = new();
 
@@ -436,18 +437,39 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
             Log.Info($"Saving box nickname: {nickname}");
         }
 
-        // Save to database
-        await _dbManager.DepositSafetyDepositBoxItems(boxComp.BoxId!.Value, entityDataList);
-
-        // Update nickname if one was set
-        if (nickname != null)
-        {
-            await _dbManager.UpdateSafetyDepositBoxNickname(boxComp.BoxId!.Value, nickname);
-        }
-
-        // Remove from slot before deleting to properly update UI
+        // Out of everyone's reach while the database writes, so nothing can be taken out of a box already saved.
         if (console is { } at)
             _itemSlots.TryEject(at, at.Comp.BoxSlot, null, out _);
+        if (_containers.TryGetContainingContainer(boxEntity, out var holder))
+            _containers.Remove(boxEntity, holder, force: true);
+        _transform.DetachEntity(boxEntity, Transform(boxEntity));
+
+        try
+        {
+            // Save to database
+            await _dbManager.DepositSafetyDepositBoxItems(boxComp.BoxId!.Value, entityDataList);
+
+            // Update nickname if one was set
+            if (nickname != null)
+            {
+                await _dbManager.UpdateSafetyDepositBoxNickname(boxComp.BoxId!.Value, nickname);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to save safety deposit box {boxComp.BoxId}: {ex}");
+
+            // Nothing was stored, so the box goes back to the player as it was.
+            if (!TerminatingOrDeleted(boxEntity))
+            {
+                _transform.SetCoordinates(boxEntity, Transform(player).Coordinates);
+                _hands.TryPickupAnyHand(player, boxEntity);
+            }
+
+            ConsolePopup(player, Loc.GetString("safety-deposit-console-error-transaction-failed"));
+            PlayDenySound(console);
+            return;
+        }
 
         // Delete the physical box
         QueueDel(boxEntity);

@@ -106,6 +106,13 @@ public sealed class WGSavingsSystem : EntitySystem
                 return;
             }
 
+            // The bank side follows whoever plays the body now; if that changed while savings were read, stop.
+            if (!_players.TryGetSessionByEntity(player, out var playing) || playing.UserId != user)
+            {
+                Deny(atm, player, "bank-atm-menu-transaction-denied");
+                return;
+            }
+
             if (toSavings ? bank.Balance < amount : savings < amount)
             {
                 Deny(atm, player, "bank-insufficient-funds");

@@ -54,7 +54,9 @@ public sealed partial class WGShiftEndCommand : LocalizedEntityCommands
             return;
         }
 
-        shell.WriteLine(Loc.GetString("wg-shift-end-started", ("minutes", minutes)));
+        // A countdown already running is kept, so report the one that actually stands.
+        var left = _shiftEnd.EndsAt is { } end ? end - _timing.CurTime : TimeSpan.FromMinutes(minutes);
+        shell.WriteLine(Loc.GetString("wg-shift-end-started", ("minutes", Math.Max(0, (int) Math.Ceiling(left.TotalMinutes)))));
     }
 
     public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)

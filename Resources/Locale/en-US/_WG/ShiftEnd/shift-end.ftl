@@ -32,6 +32,9 @@ wg-shift-end-contract-reason = the shift is ending early.
 
 ## Player panel
 
+ent-WGActionShiftEndPanel = Shift-end panel
+    .desc = The shift is ending early. Sell your ship, bank your cash and store your boxes from anywhere.
+
 wg-shift-end-title = Shift end
 wg-shift-end-intro = The shift is ending early. Anything you don't sell, bank or store is lost when the round ends.
 wg-shift-end-countdown = The round ends in { $time }

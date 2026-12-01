@@ -1,7 +1,5 @@
 - type: entity
-  id: WGActionShiftEndPanel
-  name: Shift-end panel
-  description: The shift is ending early. Sell your ship, bank your cash and store your boxes from anywhere.
+  id: WGActionShiftEndPanel # name and description in shift-end.ftl
   components:
   - type: InstantAction
     itemIconStyle: NoItem

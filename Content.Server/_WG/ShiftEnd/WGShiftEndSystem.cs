@@ -95,6 +95,9 @@ public sealed partial class WGShiftEndSystem : EntitySystem
 
     private readonly Dictionary<ICommonSession, WGShiftEndEui> _open = new();
     private readonly Dictionary<EntityUid, List<SafetyDepositBoxInfo>> _boxCache = new();
+
+    /// <summary>The number of the latest box read started for each body, so an older read finishing late is dropped.</summary>
+    private readonly Dictionary<EntityUid, int> _boxReads = new();
     private TimeSpan _nextRefresh;
 
     public override void Initialize()
@@ -176,6 +179,7 @@ public sealed partial class WGShiftEndSystem : EntitySystem
             eui.Close();
         _open.Clear();
         _boxCache.Clear();
+        _boxReads.Clear();
 
         var query = EntityQueryEnumerator<WGShiftEndActionsComponent>();
         var bodies = new List<EntityUid>();
@@ -211,6 +215,7 @@ public sealed partial class WGShiftEndSystem : EntitySystem
             eui.Close();
         _open.Clear();
         _boxCache.Clear();
+        _boxReads.Clear();
     }
 
     /// <summary>Opens the panel for a player in a body with a bank account and gives that body the action to reopen it.</summary>
@@ -253,15 +258,16 @@ public sealed partial class WGShiftEndSystem : EntitySystem
 
     private void Open(ICommonSession session)
     {
+        // Read the current body's boxes even when the panel is already open, since the body may be a new one.
+        if (session.AttachedEntity is { } body)
+            RefreshBoxes(body);
+
         if (_open.ContainsKey(session))
             return;
 
         var eui = new WGShiftEndEui(this);
         _open[session] = eui;
         _eui.OpenEui(eui, session);
-
-        if (session.AttachedEntity is { } body)
-            RefreshBoxes(body);
     }
 
     /// <summary>Forgets a panel the player closed.</summary>
@@ -277,13 +283,20 @@ public sealed partial class WGShiftEndSystem : EntitySystem
             RefreshBoxes(player);
     }
 
-    /// <summary>Reads the player's boxes again, then refreshes their panel.</summary>
+    /// <summary>Reads the player's boxes again, then refreshes their panel. Only the latest read for a body is kept.</summary>
     private async void RefreshBoxes(EntityUid body)
     {
+        var read = _boxReads.GetValueOrDefault(body) + 1;
+        _boxReads[body] = read;
+
         try
         {
-            if (await _boxes.GetOwnedBoxesAsync(body) is not { } boxes || TerminatingOrDeleted(body))
+            if (await _boxes.GetOwnedBoxesAsync(body) is not { } boxes
+                || TerminatingOrDeleted(body)
+                || _boxReads.GetValueOrDefault(body) != read)
+            {
                 return;
+            }
 
             _boxCache[body] = boxes;
             if (_players.TryGetSessionByEntity(body, out var session) && _open.TryGetValue(session, out var eui))

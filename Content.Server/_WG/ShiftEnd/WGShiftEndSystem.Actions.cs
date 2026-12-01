@@ -180,9 +180,10 @@ public sealed partial class WGShiftEndSystem
         if (Actor(session) is not { } body)
             return;
 
+        // The first registered box carried, the one the panel shows.
         foreach (var item in Carried(body))
         {
-            if (!HasComp<SafetyDepositBoxComponent>(item))
+            if (!TryComp<SafetyDepositBoxComponent>(item, out var box) || box.BoxId == null)
                 continue;
 
             _boxes.RemoteDeposit(body, item);
