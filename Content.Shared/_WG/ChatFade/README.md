@@ -14,7 +14,8 @@ Players set it under Options › Wolfgate › Chat › Chat window:
 
 The window counts as in use while the cursor is over it or over any popup, while it has the keyboard, while one of
 its own popups is open, and while it flashes at a refused message. Fading starts 0.6 s after that ends and takes
-0.5 s; coming back takes 0.12 s. The separated layout and other chat boxes don't fade.
+0.5 s; coming back takes 0.12 s. Both are eased at each end (`WGChatFade.Ease`). The separated layout and other chat
+boxes don't fade.
 
 `WGChatFadeUIController` does it from outside the chat box: each frame it looks up the screen's `ResizableChatBox`,
 reads `IUserInterfaceManager.CurrentlyHovered`, and sets the panel's background alpha and the `Modulate` of the tab
@@ -22,10 +23,12 @@ bar and input line. It handles no input and changes no mouse filter.
 
 The log is the engine's `OutputPanel`, which draws every line with one modulate, and a line's colours are part of its
 laid-out message. So the unmatched lines are faded by replacing each one's message with a copy whose colours are less
-solid (`WGChatFade.Scale`, `OutputPanel.SetMessage`), in three steps on the way out and one on the way back. Only the
-newest 150 lines are touched, and the log scrolls to its end as the fade begins. Scaling is undone by scaling with the
-inverse, so nothing keeps the originals; a line that arrives while faded is scaled as it is added
-(`ChatBox.WgEntryAdded`). While the log is in the pop-out window only the background fades.
+solid (`WGChatFade.Scale`, `OutputPanel.SetMessage`). Each faded colour tag keeps the colour from before the fade in a
+`wgfade` attribute, and every step is worked out from it, so a line can fade and come back any number of times without
+drift. While the fade moves, only the newest lines that can be on show (`WGChatFade.VisibleLines`) follow it, in steps
+of 0.02 alpha, which is about every frame; the rest of the newest 150 catch up once it settles. The log scrolls to its
+end as the fade begins, and a line that arrives while faded is faded as it is added (`ChatBox.WgEntryAdded`). While the
+log is in the pop-out window only the background fades.
 
 Entry points: `WGChatFadeUIController` (`Advance` moves the fade a step, for tests), `WGChatFade` (timing and
 arithmetic) and `WGChatFadeCVars`.

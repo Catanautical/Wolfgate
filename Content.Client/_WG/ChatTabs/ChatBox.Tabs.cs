@@ -43,10 +43,12 @@ public partial class ChatBox
             _controller.MessageAdded -= OnMessageAdded;
             _controller.MessageAdded += OnMessageAdded;
             _wgTabs.FilterChanged += WgApplyTab;
+            _wgTabs.CollapsedChanged += WgApplyCollapse;
             WgApplyTab();
 
             _wgTabBar!.PopoutButton.Visible = _wgPopout.Enabled || WgLogPoppedOut;
             _wgPopout.ChatEntered(this);
+            WgApplyCollapse();
         }
         catch (Exception e)
         {
@@ -60,7 +62,41 @@ public partial class ChatBox
 
         _controller.MessageAdded -= OnMessageAdded;
         _wgTabs.FilterChanged -= WgApplyTab;
+        _wgTabs.CollapsedChanged -= WgApplyCollapse;
         _wgPopout.ChatExited(this);
+    }
+
+    /// <summary>Whether this chat box collapses with the collapse button and key. Only the floating one does.</summary>
+    public virtual bool WgCanCollapse => false;
+
+    /// <summary>Whether the log is hidden by the collapse right now.</summary>
+    public bool WgCollapsed { get; private set; }
+
+    /// <summary>
+    /// Hides the log while the player has the chat collapsed, or shows it again. The tabs stay, with their unread
+    /// counts, and the input line stays. A log in the pop-out window is never hidden.
+    /// </summary>
+    protected void WgApplyCollapse()
+    {
+        if (_wgTabBar == null)
+            return;
+
+        var can = WgCanCollapse;
+        _wgTabBar.CollapseButton.Visible = can && !WgLogPoppedOut;
+        _wgTabBar.ShowCollapsed(_wgTabs.Collapsed);
+
+        var collapsed = can && !WgLogPoppedOut && _wgTabs.Collapsed;
+        if (collapsed == WgCollapsed)
+            return;
+
+        WgCollapsed = collapsed;
+        Contents.Visible = !collapsed;
+        WgCollapseChanged();
+    }
+
+    /// <summary>The log was just hidden by the collapse or shown again; the floating chat box fits itself to it.</summary>
+    protected virtual void WgCollapseChanged()
+    {
     }
 
     private void WgEnsureTabBar()
@@ -195,6 +231,9 @@ public partial class ChatBox
         if (WgLogPoppedOut)
             return;
 
+        // Popping the log out is asking to see it, so it comes back open when docked.
+        _wgTabs.SetCollapsed(false);
+
         _wgTabBar!.Orphan();
         Contents.Orphan();
         host.AddChild(_wgTabBar);
@@ -204,6 +243,7 @@ public partial class ChatBox
         _wgTabBar.PopoutButton.PoppedOut = true;
         _wgTabBar.PopoutButton.Visible = true;
         WgLogMoved(true);
+        WgApplyCollapse();
     }
 
     /// <summary>
@@ -230,6 +270,7 @@ public partial class ChatBox
 
         _wgTabBar.PopoutButton.PoppedOut = false;
         _wgTabBar.PopoutButton.Visible = _wgPopout.Enabled;
+        WgApplyCollapse();
     }
 
     /// <summary>

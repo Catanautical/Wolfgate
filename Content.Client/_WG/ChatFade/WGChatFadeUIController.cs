@@ -31,15 +31,14 @@ public sealed partial class WGChatFadeUIController : UIController
     private float _shownBackground;
     private float _shownWindow;
 
-    /// <summary>The step the log's text is faded to, and the first line of the log that is.</summary>
-    private int _textLevel;
-    private int _dimFrom;
+    /// <summary>The first line of the log that may carry a fade, or -1 while none does.</summary>
+    private int _fadedFrom = -1;
 
     /// <summary>The fade right now: 0 fully shown, 1 fully faded.</summary>
     public float Progress { get; private set; }
 
-    /// <summary>The step the log's unmatched lines are faded to; 0 while they are fully shown.</summary>
-    public int TextLevel => _textLevel;
+    /// <summary>How solid the log's unmatched lines are: 1 while they are fully shown.</summary>
+    public float TextAlpha { get; private set; } = 1;
 
     public override void Initialize()
     {
@@ -71,7 +70,7 @@ public sealed partial class WGChatFadeUIController : UIController
         if (_box is { Disposed: false } old)
         {
             old.WgEntryAdded -= OnEntryAdded;
-            Show(old, 0, false);
+            Show(old, 0);
         }
 
         _box = box;
@@ -79,8 +78,8 @@ public sealed partial class WGChatFadeUIController : UIController
         _awayFor = 0;
         _shownBackground = 0;
         _shownWindow = 0;
-        _textLevel = 0;
-        _dimFrom = 0;
+        TextAlpha = 1;
+        _fadedFrom = -1;
         if (box != null)
             box.WgEntryAdded += OnEntryAdded;
     }
@@ -100,7 +99,7 @@ public sealed partial class WGChatFadeUIController : UIController
 
         _awayFor = away ? _awayFor + deltaSeconds : 0;
         Progress = WGChatFade.Step(Progress, away, _awayFor, deltaSeconds);
-        Show(box, Progress, away);
+        Show(box, Progress);
     }
 
     /// <summary>
@@ -146,66 +145,73 @@ public sealed partial class WGChatFadeUIController : UIController
         return false;
     }
 
-    private void Show(ResizableChatBox box, float progress, bool away)
+    private void Show(ResizableChatBox box, float progress)
     {
+        var eased = WGChatFade.Ease(progress);
+
         // The background follows either option. The player's own opacity is its ceiling; the stock handler sets it
         // on this same style box, and on a new one when the setting changes, so it is set every frame of a fade.
-        if ((progress > 0 || _shownBackground > 0) && box.ChatWindowPanel.PanelOverride is StyleBoxFlat flat)
+        if ((eased > 0 || _shownBackground > 0) && box.ChatWindowPanel.PanelOverride is StyleBoxFlat flat)
         {
             flat.BackgroundColor = flat.BackgroundColor.WithAlpha(
-                WGChatFade.Background(_cfg.GetCVar(CCVars.ChatWindowOpacity), progress));
-            _shownBackground = progress;
+                WGChatFade.Background(_cfg.GetCVar(CCVars.ChatWindowOpacity), eased));
+            _shownBackground = eased;
         }
 
         // The rest only fades with the whole window, and not while its log is in the pop-out window.
-        var whole = _fadeAll && !box.WgLogPoppedOut ? progress : 0;
+        var whole = _fadeAll && !box.WgLogPoppedOut ? eased : 0;
+        var solid = WGChatFade.Window(whole);
         if (whole != _shownWindow)
         {
-            var solid = Color.White.WithAlpha(WGChatFade.Window(whole));
-            box.WgTabBar.Modulate = solid;
+            box.WgTabBar.Modulate = Color.White.WithAlpha(solid);
             // A refused message tints the input line itself while it flashes.
             if (!box.ChatInput.WgFlashing)
             {
-                box.ChatInput.Modulate = solid;
+                box.ChatInput.Modulate = Color.White.WithAlpha(solid);
                 _shownWindow = whole;
             }
         }
 
-        // Fading out goes in steps; coming back, the text is whole at once, as the player is already reading.
-        var level = away ? WGChatFade.TextLevel(whole) : 0;
-        if (level != _textLevel)
-            SetTextLevel(box.WgLog, level);
+        SetTextAlpha(box.WgLog, solid);
     }
 
     /// <summary>
-    /// Fades the log's newest lines to a step, or back. A line that matched a chat filter is left alone, so it stays
-    /// as bright as ever.
+    /// Fades the log's unmatched lines to <paramref name="alpha"/>. While the fade moves, only the newest lines that
+    /// can be on show follow it; the older ones catch up once it settles, fully faded or fully shown. A line that
+    /// matched a chat filter is left alone, so it stays as bright as ever.
     /// </summary>
-    private void SetTextLevel(OutputPanel log, int level)
+    private void SetTextAlpha(OutputPanel log, float alpha)
     {
-        if (_textLevel == 0)
+        var settled = alpha >= 1 || alpha <= WGChatFade.FadedWindow;
+        if (alpha == TextAlpha || !settled && MathF.Abs(alpha - TextAlpha) < WGChatFade.TextStep)
+            return;
+
+        if (_fadedFrom < 0)
         {
             // The newest lines are what is on show once the log follows the chat again.
             log.ScrollToBottom();
-            _dimFrom = Math.Max(0, log.EntryCount - WGChatFade.Tail);
+            _fadedFrom = Math.Max(0, log.EntryCount - WGChatFade.Tail);
         }
 
-        var ratio = WGChatFade.TextAlpha(level) / WGChatFade.TextAlpha(_textLevel);
-        _dimFrom = Math.Min(_dimFrom, log.EntryCount);
-        for (var i = _dimFrom; i < log.EntryCount; i++)
+        _fadedFrom = Math.Min(_fadedFrom, log.EntryCount);
+        var from = settled ? _fadedFrom : Math.Max(_fadedFrom, log.EntryCount - WGChatFade.VisibleLines(log.Height));
+        var restore = alpha >= 1;
+        for (var i = from; i < log.EntryCount; i++)
         {
             var line = log.GetMessage(i);
-            if (!WGChatFilterMatcher.IsHit(line))
-                log.SetMessage(i, WGChatFade.Scale(line, ratio), tagsAllowed: null);
+            if (restore ? WGChatFade.IsFaded(line) : !WGChatFilterMatcher.IsHit(line))
+                log.SetMessage(i, WGChatFade.Scale(line, alpha), tagsAllowed: null);
         }
 
-        _textLevel = level;
+        TextAlpha = alpha;
+        if (restore)
+            _fadedFrom = -1;
     }
 
-    /// <summary>A line that arrives while the text is faded is faded to the same step, unless it matched a filter.</summary>
+    /// <summary>A line that arrives while the text is faded is faded to match, unless it matched a filter.</summary>
     private void OnEntryAdded()
     {
-        if (_textLevel == 0 || _box is not { Disposed: false } box)
+        if (TextAlpha >= 1 || _box is not { Disposed: false } box)
             return;
 
         var log = box.WgLog;
@@ -214,10 +220,10 @@ public sealed partial class WGChatFadeUIController : UIController
 
         // The log was cleared and is being filled again: every line in it is new, and faded as it arrives.
         if (log.EntryCount == 1)
-            _dimFrom = 0;
+            _fadedFrom = 0;
 
         var line = log.GetMessage(^1);
         if (!WGChatFilterMatcher.IsHit(line))
-            log.SetMessage(^1, WGChatFade.Scale(line, WGChatFade.TextAlpha(_textLevel)), tagsAllowed: null);
+            log.SetMessage(^1, WGChatFade.Scale(line, TextAlpha), tagsAllowed: null);
     }
 }

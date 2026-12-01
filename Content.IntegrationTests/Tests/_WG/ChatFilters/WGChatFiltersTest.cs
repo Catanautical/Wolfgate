@@ -99,7 +99,7 @@ public sealed class WGChatFiltersTest
 
                 fade.Advance(box, true, 5f);
                 Assert.That(fade.Progress, Is.EqualTo(1f));
-                Assert.That(fade.TextLevel, Is.EqualTo(WGChatFade.TextSteps));
+                Assert.That(fade.TextAlpha, Is.EqualTo(WGChatFade.FadedWindow).Within(0.0001f));
                 Assert.That(LineAlpha(log.GetMessage(^1)), Is.EqualTo(WGChatFade.FadedWindow).Within(0.01f), "An unmatched line stayed bright.");
                 Assert.That(LineAlpha(log.GetMessage(^2)), Is.EqualTo(1f).Within(0.001f), "A matched line was faded.");
                 Assert.That(((StyleBoxFlat) box.ChatWindowPanel.PanelOverride!).BackgroundColor.A, Is.Zero);
@@ -114,10 +114,11 @@ public sealed class WGChatFiltersTest
                 // The cursor comes back: everything is as it was.
                 fade.Advance(box, false, 5f);
                 Assert.That(fade.Progress, Is.Zero);
-                Assert.That(fade.TextLevel, Is.Zero);
+                Assert.That(fade.TextAlpha, Is.EqualTo(1f));
                 for (var i = 1; i <= 4; i++)
                 {
                     Assert.That(LineAlpha(log.GetMessage(^i)), Is.EqualTo(1f).Within(0.001f), $"Line {i} from the end didn't come back.");
+                    Assert.That(WGChatFade.IsFaded(log.GetMessage(^i)), Is.False, $"Line {i} from the end still carries the fade.");
                 }
 
                 Assert.That(((StyleBoxFlat) box.ChatWindowPanel.PanelOverride!).BackgroundColor.A,
@@ -129,7 +130,7 @@ public sealed class WGChatFiltersTest
                 cfg.SetCVar(WGChatFadeCVars.FadeBackground, true);
                 fade.Advance(box, true, 5f);
                 Assert.That(((StyleBoxFlat) box.ChatWindowPanel.PanelOverride!).BackgroundColor.A, Is.Zero);
-                Assert.That(fade.TextLevel, Is.Zero);
+                Assert.That(fade.TextAlpha, Is.EqualTo(1f));
                 Assert.That(box.ChatInput.Modulate.A, Is.EqualTo(1f));
                 fade.Advance(box, false, 5f);
             }

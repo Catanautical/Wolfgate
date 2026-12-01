@@ -15,14 +15,23 @@ public static class WGChatFade
     /// <summary>How solid the tabs, the input line and the unmatched lines stay when the whole window is faded.</summary>
     public const float FadedWindow = 0.15f;
 
-    /// <summary>
-    /// The steps the log's text fades out in. A line's colour is part of its layout, so each step lays the lines out
-    /// again; the rest of the window fades every frame.
-    /// </summary>
-    public const int TextSteps = 3;
-
     /// <summary>The newest lines of the log that are faded: more than a chat window shows at once.</summary>
     public const int Tail = 150;
+
+    /// <summary>
+    /// The least change in the text's alpha worth laying lines out again for. A line's colour is part of its layout,
+    /// so the text follows the fade in steps this small; the rest of the window follows it every frame.
+    /// </summary>
+    public const float TextStep = 0.02f;
+
+    /// <summary>The shortest a line of the log can be, in UI pixels; small text sets the floor.</summary>
+    public const float ShortestLine = 10;
+
+    /// <summary>
+    /// The attribute a faded line's colour tags carry, holding the colour from before the fade. Every step is worked
+    /// out from it, so a line can go any way any number of times and come back exactly.
+    /// </summary>
+    public const string OriginalAttribute = "wgfade";
 
     /// <summary>
     /// The fade a frame later: 0 is fully shown and 1 fully faded. It rises once the cursor has been
@@ -36,48 +45,70 @@ public static class WGChatFade
         return awayFor < Delay ? progress : MathF.Min(1, progress + deltaSeconds / OutTime);
     }
 
+    /// <summary>The fade as it is shown: eased at both ends, so it starts and settles gently.</summary>
+    public static float Ease(float progress)
+    {
+        var p = Math.Clamp(progress, 0, 1);
+        return p * p * (3 - 2 * p);
+    }
+
     /// <summary>The background's opacity at a point of the fade, from the player's own setting down to nothing.</summary>
     public static float Background(float opacity, float progress)
     {
         return opacity * (1 - Math.Clamp(progress, 0, 1));
     }
 
-    /// <summary>How solid the tabs and the input line are at a point of the fade.</summary>
+    /// <summary>How solid the tabs, the input line and the unmatched lines are at a point of the fade.</summary>
     public static float Window(float progress)
     {
         return 1 + (FadedWindow - 1) * Math.Clamp(progress, 0, 1);
     }
 
-    /// <summary>The step of the text fade at a point of the fade, from 0 to <see cref="TextSteps"/>.</summary>
-    public static int TextLevel(float progress)
+    /// <summary>The most lines of a log <paramref name="height"/> tall that can be on show at once.</summary>
+    public static int VisibleLines(float height)
     {
-        return (int) MathF.Round(Math.Clamp(progress, 0, 1) * TextSteps);
+        return Math.Clamp((int) MathF.Ceiling(height / ShortestLine) + 1, 1, Tail);
     }
 
-    /// <summary>How solid an unmatched line's text is at a step of the text fade.</summary>
-    public static float TextAlpha(int level)
+    /// <summary>Whether a chat line carries a fade.</summary>
+    public static bool IsFaded(FormattedMessage message)
     {
-        return Window(Math.Clamp(level, 0, TextSteps) / (float) TextSteps);
+        foreach (var node in message.Nodes)
+        {
+            if (node.Name == "color" && node.Attributes.ContainsKey(OriginalAttribute))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
-    /// A copy of a chat line with every colour in it <paramref name="ratio"/> times as solid. Scaling by a step's
-    /// alpha and later by its inverse gives the line back, so nothing has to remember the original.
+    /// A copy of a chat line with every colour in it <paramref name="alpha"/> times as solid as before any fade. At 1
+    /// the line comes back as it was, without the fade's attribute.
     /// </summary>
-    public static FormattedMessage Scale(FormattedMessage message, float ratio)
+    public static FormattedMessage Scale(FormattedMessage message, float alpha)
     {
+        var restore = alpha >= 1;
         var scaled = new FormattedMessage(message.Count);
         foreach (var node in message.Nodes)
         {
-            if (node.Name == "color" && !node.Closing && node.Value.TryGetColor(out var color))
-            {
-                var faded = color.Value.WithAlpha(Math.Clamp(color.Value.A * ratio, 0, 1));
-                scaled.PushTag(new MarkupNode("color", new MarkupParameter(faded), node.Attributes));
-            }
-            else
+            if (node.Name != "color" || node.Closing || !node.Value.TryGetColor(out var shown))
             {
                 scaled.PushTag(node);
+                continue;
             }
+
+            var original = node.Attributes.TryGetValue(OriginalAttribute, out var kept) && kept.TryGetColor(out var keptColor)
+                ? keptColor.Value
+                : shown.Value;
+
+            var attributes = new Dictionary<string, MarkupParameter>(node.Attributes);
+            attributes.Remove(OriginalAttribute);
+            if (!restore)
+                attributes[OriginalAttribute] = new MarkupParameter(original);
+
+            var color = restore ? original : original.WithAlpha(Math.Clamp(original.A * alpha, 0, 1));
+            scaled.PushTag(new MarkupNode("color", new MarkupParameter(color), attributes));
         }
 
         return scaled;

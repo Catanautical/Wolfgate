@@ -470,8 +470,9 @@ public sealed partial class StyleWolfgate
                 .Prop(PanelContainer.StylePropertyPanel, chatPanel),
             Element<Button>().Class(StyleNano.StyleClassChatChannelSelectorButton)
                 .Prop(Button.StylePropertyStyleBox, pill),
-            Element<Button>().Class(ChatTabBar.StyleClassChatTab)
-                .Prop(Button.StylePropertyStyleBox, chatTab),
+            // The tabs, and the collapse button beside them, which holds an icon rather than a label
+            Element<ContainerButton>().Class(ChatTabBar.StyleClassChatTab)
+                .Prop(ContainerButton.StylePropertyStyleBox, chatTab),
             Element<ContainerButton>().Class(StyleNano.StyleClassChatFilterOptionButton)
                 .Prop(ContainerButton.StylePropertyStyleBox, pillBordered),
             Element<ContainerButton>().Class(StyleNano.StyleClassChatFilterOptionButton).Pseudo(ContainerButton.StylePseudoClassNormal)

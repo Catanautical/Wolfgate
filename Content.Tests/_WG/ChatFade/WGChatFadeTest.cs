@@ -59,16 +59,27 @@ public sealed class WGChatFadeTest
     }
 
     [Test]
-    public void TheTextFadesInSteps()
+    public void TheFadeEasesInAndOut()
     {
         Assert.Multiple(() =>
         {
-            Assert.That(WGChatFade.TextLevel(0), Is.Zero);
-            Assert.That(WGChatFade.TextLevel(1), Is.EqualTo(WGChatFade.TextSteps));
-            Assert.That(WGChatFade.TextLevel(0.5f), Is.InRange(1, WGChatFade.TextSteps - 1));
-            Assert.That(WGChatFade.TextAlpha(0), Is.EqualTo(1f));
-            Assert.That(WGChatFade.TextAlpha(WGChatFade.TextSteps), Is.EqualTo(WGChatFade.FadedWindow).Within(0.0001f));
-            Assert.That(WGChatFade.TextAlpha(1), Is.LessThan(1f).And.GreaterThan(WGChatFade.TextAlpha(2)));
+            Assert.That(WGChatFade.Ease(0), Is.Zero);
+            Assert.That(WGChatFade.Ease(1), Is.EqualTo(1f));
+            Assert.That(WGChatFade.Ease(0.5f), Is.EqualTo(0.5f).Within(0.0001f));
+            Assert.That(WGChatFade.Ease(0.1f), Is.LessThan(0.1f), "It should start gently.");
+            Assert.That(WGChatFade.Ease(0.9f), Is.GreaterThan(0.9f), "It should settle gently.");
+            Assert.That(WGChatFade.Ease(2), Is.EqualTo(1f));
+        });
+    }
+
+    [Test]
+    public void AsManyLinesFollowTheFadeAsCanBeOnShow()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(WGChatFade.VisibleLines(300), Is.GreaterThanOrEqualTo(300 / (int) WGChatFade.ShortestLine));
+            Assert.That(WGChatFade.VisibleLines(0), Is.EqualTo(1));
+            Assert.That(WGChatFade.VisibleLines(100_000), Is.EqualTo(WGChatFade.Tail));
         });
     }
 
@@ -81,16 +92,24 @@ public sealed class WGChatFadeTest
         line.Pop();
 
         var faded = WGChatFade.Scale(line, 0.25f);
-        var back = WGChatFade.Scale(faded, 1 / 0.25f);
+        var further = WGChatFade.Scale(faded, 0.5f);
+        var back = WGChatFade.Scale(further, 1);
 
         Assert.Multiple(() =>
         {
             Assert.That(faded.ToString(), Is.EqualTo(line.ToString()), "Fading changed the words.");
             Assert.That(faded.Count, Is.EqualTo(line.Count));
+            Assert.That(WGChatFade.IsFaded(faded), Is.True);
             Assert.That(Alpha(faded, 0), Is.EqualTo(0.25f).Within(0.001f));
             Assert.That(Alpha(faded, 1), Is.EqualTo(Alpha(line, 1) * 0.25f).Within(0.001f));
-            Assert.That(Alpha(back, 0), Is.EqualTo(1f).Within(0.001f));
-            Assert.That(Alpha(back, 1), Is.EqualTo(Alpha(line, 1)).Within(0.001f));
+
+            // Each step is from the colour before the fade, not from the last step.
+            Assert.That(Alpha(further, 0), Is.EqualTo(0.5f).Within(0.001f));
+            Assert.That(Alpha(further, 1), Is.EqualTo(Alpha(line, 1) * 0.5f).Within(0.001f));
+
+            Assert.That(WGChatFade.IsFaded(back), Is.False);
+            Assert.That(Alpha(back, 0), Is.EqualTo(1f));
+            Assert.That(Alpha(back, 1), Is.EqualTo(Alpha(line, 1)));
         });
     }
 

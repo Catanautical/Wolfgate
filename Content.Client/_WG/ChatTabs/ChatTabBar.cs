@@ -1,5 +1,7 @@
 using System.Numerics;
 using Content.Client._WG.UserInterface.WindowPopout;
+using Content.Client.Resources;
+using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
@@ -14,14 +16,25 @@ public sealed class ChatTabBar : BoxContainer
 {
     public const string StyleClassChatTab = "wgChatTab";
 
+    private const string CollapseTexture = "/Textures/Interface/Nano/inverted_triangle.svg.png";
+    private const string ExpandTexture = "/Textures/Interface/Nano/triangle_right.png";
+
+    [Dependency] private IResourceCache _cache = default!;
+
     private readonly ChatTabsUIController _tabs;
     private readonly BoxContainer _buttons;
-    private readonly ScrollContainer _scroll;
+    private readonly ChatTabStrip _strip;
     private readonly Button _addButton;
+    private readonly TextureRect _collapseIcon;
     private readonly ChatTabPopup _settings = new();
 
     private int _shownSelected = -1;
     private bool _scrollToSelected;
+
+    /// <summary>
+    /// Collapses the chat window to its tabs and input line, or opens it again. Only the floating chat box shows it.
+    /// </summary>
+    public readonly ContainerButton CollapseButton;
 
     /// <summary>
     /// Pops the chat log out into its own window, or docks it back.
@@ -35,11 +48,30 @@ public sealed class ChatTabBar : BoxContainer
 
     public ChatTabBar()
     {
+        IoCManager.InjectDependencies(this);
         _tabs = UserInterfaceManager.GetUIController<ChatTabsUIController>();
 
         Orientation = LayoutOrientation.Horizontal;
         SeparationOverride = 4;
         Margin = new Thickness(8, 6, 8, 0);
+
+        // Square, so the tabs don't shift when the icon turns between its two shapes.
+        _collapseIcon = new TextureRect
+        {
+            MinSize = new Vector2(12, 12),
+            Stretch = TextureRect.StretchMode.KeepCentered,
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+        };
+        CollapseButton = new ContainerButton
+        {
+            StyleClasses = { StyleClassChatTab },
+            Visible = false,
+            Children = { _collapseIcon },
+        };
+        CollapseButton.OnPressed += _ => _tabs.ToggleCollapsed();
+        AddChild(CollapseButton);
+        ShowCollapsed(false);
 
         _buttons = new BoxContainer
         {
@@ -47,16 +79,9 @@ public sealed class ChatTabBar : BoxContainer
             SeparationOverride = 2,
         };
 
-        // Scrolls sideways when the tabs don't fit; the add button gives the row its height.
-        _scroll = new ScrollContainer
-        {
-            HorizontalExpand = true,
-            HScrollEnabled = true,
-            VScrollEnabled = false,
-            HScrollBarHidden = true,
-            Children = { _buttons },
-        };
-        AddChild(_scroll);
+        // Clips the tabs and scrolls them sideways when they don't fit.
+        _strip = new ChatTabStrip(_buttons) { HorizontalExpand = true };
+        AddChild(_strip);
 
         _addButton = new Button
         {
@@ -111,6 +136,10 @@ public sealed class ChatTabBar : BoxContainer
 
             button.OnPressed += _ =>
             {
+                // The selected tab clicked again opens a collapsed chat.
+                if (index == _tabs.Selected && _tabs.Collapsed && CollapseButton.Visible)
+                    _tabs.SetCollapsed(false);
+
                 _tabs.Select(index);
                 Refresh();
             };
@@ -156,17 +185,18 @@ public sealed class ChatTabBar : BoxContainer
 
         // A new button has no size until the next layout.
         var button = _buttons.GetChild(_tabs.Selected);
-        if (button.Size.X <= 0)
+        if (button.Size.X <= 0 || _strip.Size.X <= 0)
             return;
 
         _scrollToSelected = false;
+        _strip.ScrollIntoView(button.Position.X, button.Position.X + button.Size.X);
+    }
 
-        var left = button.Position.X;
-        var right = left + button.Size.X;
-        if (left < _scroll.HScrollTarget)
-            _scroll.HScrollTarget = left;
-        else if (right > _scroll.HScrollTarget + _scroll.Size.X)
-            _scroll.HScrollTarget = right - _scroll.Size.X;
+    /// <summary>Shows the collapse button as collapsed, pointing right to open the chat, or as open, pointing down.</summary>
+    public void ShowCollapsed(bool collapsed)
+    {
+        _collapseIcon.Texture = _cache.GetTexture(collapsed ? ExpandTexture : CollapseTexture);
+        CollapseButton.ToolTip = Loc.GetString(collapsed ? "wg-chat-tabs-expand" : "wg-chat-tabs-collapse");
     }
 
     private void AddTab()
