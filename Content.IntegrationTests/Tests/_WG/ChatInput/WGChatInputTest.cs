@@ -1,7 +1,11 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client._WG.ChatInput;
+using Content.Client._WG.Subtle;
+using Content.Shared.Radio;
+using Robust.Shared.GameObjects;
 using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.Client.UserInterface.Systems.Chat.Controls;
@@ -84,6 +88,23 @@ public sealed class WGChatInputTest
             var strip = box.WgButtons;
             Assert.That(strip.SeparationOverride, Is.Zero);
             Assert.That(strip.Children.Select(c => c.Name), Is.EqualTo(new[] { "WGChatCompose", "WGChatHelp", "FilterButton" }));
+            foreach (var button in strip.Children)
+            {
+                Assert.That(button.ToolTip, Is.Not.Null.And.Not.Empty, $"{button.Name} doesn't say what it does.");
+            }
+
+            // The ✎ button is held down while a composer is open, and pressing it again closes the composer.
+            Assert.That(box.WgComposeButton.Pressed, Is.False);
+            box.WgToggleComposer();
+            Assert.That(box.WgComposer, Is.Not.Null, "The ✎ button didn't open the composer.");
+            Assert.That(box.WgComposeButton.Pressed, Is.True);
+            box.WgToggleComposer();
+            Assert.That(box.WgComposer, Is.Null, "Pressing ✎ again didn't close the composer.");
+            Assert.That(box.WgComposeButton.Pressed, Is.False);
+            box.WgOpenComposer();
+            Assert.That(box.WgComposeButton.Pressed, Is.True);
+            box.WgComposer!.Close();
+            Assert.That(box.WgComposeButton.Pressed, Is.False, "The ✎ button stayed down after the window was closed.");
 
             // A refused message flashes the box.
             Assert.That(box.WgFlashing, Is.False);
@@ -142,6 +163,71 @@ public sealed class WGChatInputTest
             composer.Editor.TextRope = Rope.Leaf.Empty;
             composer.Close();
             Assert.That(box.WgComposer, Is.Null);
+
+            // The people in view have their own part of the target list, which says so when there is nobody.
+            var subtleTargets = client.System<WGSubtleClientSystem>();
+            subtleTargets.SetTargets(new List<WGSubtleTarget>());
+            composer = new WGChatComposeWindow(box, subtle: true);
+            composer.OpenCentered();
+            var targets = composer.ReachPicker;
+            Assert.That(composer.Reaches.Count, Is.EqualTo(WGSubtleChoice.Ranges));
+            Assert.That(targets.ItemCount, Is.EqualTo(WGSubtleChoice.Ranges + 3), "Expected the ranges, a heading, a line for nobody and the way back.");
+            Assert.That(targets.IsItemDisabled(WGSubtleChoice.Ranges), Is.True, "The heading can't be picked.");
+            Assert.That(targets.IsItemDisabled(WGSubtleChoice.Ranges + 1), Is.True, "The line for nobody can't be picked.");
+
+            subtleTargets.SetTargets(new List<WGSubtleTarget> { new(new NetEntity(424242), "Ada"), new(new NetEntity(424243), "Ada (2)") });
+            Assert.That(composer.Reaches.Count, Is.EqualTo(WGSubtleChoice.Ranges + 2), "The people in view didn't reach the list.");
+            Assert.That(targets.ItemCount, Is.EqualTo(WGSubtleChoice.Ranges + 4));
+            Assert.That(targets.IsItemDisabled(WGSubtleChoice.Ranges), Is.True);
+            Assert.That(targets.IsItemDisabled(WGSubtleChoice.Ranges + 1), Is.False, "A person in view can't be picked.");
+            composer.PickReach(WGSubtleChoice.Ranges);
+            Assert.That(composer.Reach.Reach, Is.EqualTo(WGSubtlerReach.Person));
+            Assert.That(composer.Reach.Name, Is.EqualTo("Ada"));
+            Assert.That(composer.Reach.CommandWord, Is.EqualTo("424242"));
+
+            // Someone picked stays picked after walking out of view; the server has the last word when it is sent.
+            subtleTargets.SetTargets(new List<WGSubtleTarget>());
+            Assert.That(composer.Reach.Name, Is.EqualTo("Ada"));
+            Assert.That(composer.Reaches.Count, Is.EqualTo(WGSubtleChoice.Ranges + 1));
+            composer.Editor.TextRope = Rope.Leaf.Empty;
+            composer.Close();
+
+            // The composer lists the player's radio channels under Radio, in the channel selector's order, starts on
+            // the chat box's, and a draft sent on one comes back set to it.
+            var engineering = client.ProtoMan.Index<RadioChannelPrototype>("Engineering");
+            var medical = client.ProtoMan.Index<RadioChannelPrototype>("Medical");
+            chat.WgRadioChannelsOverride = new List<RadioChannelPrototype> { medical, engineering };
+            try
+            {
+                box.ChannelSelector.WgSelectRadio(engineering);
+                composer = new WGChatComposeWindow(box);
+                composer.OpenCentered();
+                Assert.That(composer.PickedChannel, Is.EqualTo(ChatSelectChannel.Radio));
+                Assert.That(composer.PickedRadio, Is.EqualTo(engineering), "The composer didn't start on the chat box's radio channel.");
+                Assert.That(composer.Channels.Select(e => (e.Channel, e.Radio)),
+                    Is.EqualTo(WGChatChannelOrder.Build(chat.SelectableChannels | ChatSelectChannel.Radio, new[] { "Engineering", "Medical" })
+                        .Select(e => (e.Channel, e.Radio))),
+                    "The composer's list isn't in the channel selector's order.");
+                composer.PickRadio("Medical");
+                Assert.That(composer.PickedRadio, Is.EqualTo(medical));
+                composer.PickChannel(ChatSelectChannel.Radio);
+                Assert.That(composer.PickedRadio, Is.Null, "Radio itself is the headset's main channel.");
+                composer.Close();
+
+                composer = new WGChatComposeWindow(box, draft: new WGComposeDraft(ChatSelectChannel.Radio, null, "Medical"));
+                composer.OpenCentered();
+                Assert.That(composer.PickedRadio, Is.EqualTo(medical), "A draft didn't come back on its radio channel.");
+                composer.Close();
+
+                Assert.That(ChannelSelectorButton.WgRadioPrefix(medical), Is.EqualTo($":{medical.KeyCode} "));
+                Assert.That(ChannelSelectorButton.WgRadioPrefix(null), Is.EqualTo(";"));
+            }
+            finally
+            {
+                chat.WgRadioChannelsOverride = null;
+                box.ChannelSelector.Select(ChatSelectChannel.Local);
+                box.Input.Clear();
+            }
 
             // A message the server refuses comes back to the composer it was sent from, which flashes.
             box.ChannelSelector.Select(ChatSelectChannel.OOC);

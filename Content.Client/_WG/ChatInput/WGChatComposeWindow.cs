@@ -7,6 +7,7 @@ using Content.Shared._WG.ChatInput;
 using Content.Shared._WG.ChatLimits;
 using Content.Shared._WG.Subtle;
 using Content.Shared.Chat;
+using Content.Shared.Radio;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -19,8 +20,11 @@ using Robust.Shared.Utility;
 
 namespace Content.Client._WG.ChatInput;
 
-/// <summary>How the composer was set when it sent a message: its channel, and the subtle reach if it was a subtle emote.</summary>
-public readonly record struct WGComposeDraft(ChatSelectChannel Channel, WGSubtleChoice? Subtle);
+/// <summary>
+/// How the composer was set when it sent a message: its channel, the subtle reach if it was a subtle emote, and the
+/// radio channel's id if one was picked under Radio.
+/// </summary>
+public readonly record struct WGComposeDraft(ChatSelectChannel Channel, WGSubtleChoice? Subtle, string? Radio = null);
 
 /// <summary>
 /// A larger editor for long messages, opened from beside the chat input. It picks its own channel, buttons apply the
@@ -40,6 +44,13 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
 
     /// <summary>The target list's entry that goes back to the channel list.</summary>
     private const int LeaveSubtleId = 100000;
+
+    /// <summary>The target list's heading over the people in view, and the line under it when there are none.</summary>
+    private const int PeopleHeaderId = 100001;
+    private const int NobodyId = 100002;
+
+    /// <summary>How often an open Subtle composer asks the server who is in view, in seconds.</summary>
+    private const float TargetRefreshInterval = 3f;
 
     private static readonly Color RefusedTint = Color.FromHex("#ff5a5a");
 
@@ -62,7 +73,13 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     /// <summary>The target list's entries, by their id in it.</summary>
     private readonly List<WGSubtleChoice> _reaches = new();
 
+    /// <summary>The channel list's entries, by their id in it, and the radio channels among them.</summary>
+    private readonly List<WGChannelEntry> _channels = new();
+    private readonly Dictionary<string, RadioChannelPrototype> _radios = new();
+
     private ChatSelectChannel _picked;
+    private RadioChannelPrototype? _pickedRadio;
+    private float _sinceTargets;
     private WGSubtleChoice _reach = WGSubtleChoice.Subtle;
     private bool _subtle;
     private bool _sent;
@@ -84,6 +101,15 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
 
     /// <summary>The channel picked in the channel list; a prefix typed at the start of the message still wins over it.</summary>
     public ChatSelectChannel PickedChannel => _picked;
+
+    /// <summary>The radio channel picked under Radio; null for the headset's main channel, or off Radio.</summary>
+    public RadioChannelPrototype? PickedRadio => _pickedRadio;
+
+    /// <summary>The channel list's entries, in order, for tests.</summary>
+    public IReadOnlyList<WGChannelEntry> Channels => _channels;
+
+    /// <summary>The target list, for tests.</summary>
+    public OptionButton ReachPicker => _reachPicker;
 
     /// <summary>The entry picked in the target list.</summary>
     public WGSubtleChoice Reach => _reach;
@@ -216,6 +242,11 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
             subtle = true;
 
         _picked = draft?.Channel ?? box.ChannelSelector.SelectedChannel;
+        if (draft == null)
+            _pickedRadio = _picked == ChatSelectChannel.Radio ? box.ChannelSelector.WgSelectedRadio : null;
+        else if (draft.Value.Radio is { } radioId && _prototypes.TryIndex<RadioChannelPrototype>(radioId, out var draftRadio))
+            _pickedRadio = draftRadio;
+
         FillChannels();
         if (draft?.Subtle is { } reach)
             _reach = reach;
@@ -250,7 +281,7 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
             args.Handle();
         };
         _send.OnPressed += _ => Send();
-        _channelPicker.OnItemSelected += args => PickChannel((ChatSelectChannel) args.Id);
+        _channelPicker.OnItemSelected += args => PickEntry(args.Id);
         _reachPicker.OnItemSelected += args => PickReach(args.Id);
         _refresh.OnPressed += _ => _subtleSystem?.RequestTargets();
         if (_subtleSystem != null)
@@ -276,6 +307,17 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
             _openedFrame = null;
             _text.GrabKeyboardFocus();
             _text.CursorPosition = new TextEdit.CursorPos(_text.TextLength, TextEdit.LineBreakBias.Top);
+        }
+
+        // People walk in and out of view while an emote is written.
+        if (_subtle && _subtleSystem != null)
+        {
+            _sinceTargets += args.DeltaSeconds;
+            if (_sinceTargets >= TargetRefreshInterval)
+            {
+                _sinceTargets = 0;
+                _subtleSystem.RequestTargets();
+            }
         }
 
         if (_flash < 0)
@@ -326,51 +368,95 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         Refresh();
     }
 
-    /// <summary>Lists the channels the player can send on, in the chat box's order, and shows the picked one.</summary>
+    /// <summary>
+    /// Lists the channels the player can send on and their radio channels under Radio, in the order the chat box's
+    /// channel list has them (<see cref="WGChatChannelOrder"/>), and shows the picked one.
+    /// </summary>
     private void FillChannels()
     {
         _channelPicker.Clear();
-        foreach (var channel in ChannelSelectorPopup.ChannelSelectorOrder)
+        _channels.Clear();
+        _radios.Clear();
+
+        var radioIds = new List<string>();
+        foreach (var radio in _chat.WgRadioChannels())
         {
-            // The chat box's channel is listed even if it can't be used now, as the chat box shows it too.
-            if ((_chat.SelectableChannels & channel) != 0 || channel == _picked)
-                _channelPicker.AddItem(ChannelSelectorButton.ChannelSelectorName(channel), (int) channel);
+            _radios[radio.ID] = radio;
+            radioIds.Add(radio.ID);
+        }
+
+        // A radio channel the headset no longer has falls back to its main one.
+        if (_pickedRadio != null && !_radios.ContainsKey(_pickedRadio.ID))
+            _pickedRadio = null;
+
+        // The chat box's channel is listed even if it can't be used now, as the chat box shows it too.
+        foreach (var entry in WGChatChannelOrder.Build(_chat.SelectableChannels | _picked, radioIds))
+        {
+            var name = entry.Radio != null && _radios.TryGetValue(entry.Radio, out var radio)
+                ? Loc.GetString("wg-chat-selector-radio-row", ("key", radio.KeyCode), ("name", Loc.GetString(radio.Name)))
+                : ChannelSelectorButton.ChannelSelectorName(entry.Channel);
+            _channelPicker.AddItem(name, _channels.Count);
+            _channels.Add(entry);
         }
 
         // Subtle has the target list instead, so the channel list never rests on it.
-        if (_picked != ChatSelectChannel.Subtle && _channelPicker.TrySelectId((int) _picked))
-            return;
-
-        foreach (var channel in ChannelSelectorPopup.ChannelSelectorOrder)
+        var picked = _picked == ChatSelectChannel.Subtle ? -1 : FindEntry(_picked, _pickedRadio?.ID);
+        if (picked < 0)
         {
-            if (channel == ChatSelectChannel.Subtle || !_channelPicker.TrySelectId((int) channel))
-                continue;
+            picked = _channels.FindIndex(entry => entry.Channel != ChatSelectChannel.Subtle);
+            if (picked < 0)
+                return;
 
-            _picked = channel;
-            return;
+            _picked = _channels[picked].Channel;
+            _pickedRadio = null;
         }
+
+        _channelPicker.SelectId(picked);
+    }
+
+    private int FindEntry(ChatSelectChannel channel, string? radio)
+    {
+        return _channels.FindIndex(entry => entry.Channel == channel && entry.Radio == radio);
     }
 
     /// <summary>Picks where the message goes. Subtle swaps the channel list for the target list.</summary>
     public void PickChannel(ChatSelectChannel channel)
     {
         if (channel == ChatSelectChannel.Subtle)
+            SetSubtle(true);
+        else
+            PickEntry(FindEntry(channel, null));
+    }
+
+    /// <summary>Picks Radio on one of the player's radio channels, by its prototype id.</summary>
+    public void PickRadio(string radio)
+    {
+        PickEntry(FindEntry(ChatSelectChannel.Radio, radio));
+    }
+
+    private void PickEntry(int id)
+    {
+        if (id < 0 || id >= _channels.Count)
+            return;
+
+        var entry = _channels[id];
+        if (entry.Channel == ChatSelectChannel.Subtle)
         {
             SetSubtle(true);
             return;
         }
 
-        if (!_channelPicker.TrySelectId((int) channel))
-            return;
-
-        _picked = channel;
+        _channelPicker.SelectId(id);
+        _picked = entry.Channel;
+        _pickedRadio = entry.Radio != null ? _radios.GetValueOrDefault(entry.Radio) : null;
         Refresh();
     }
 
     /// <summary>
-    /// Lists who a subtle emote can go to: a Subtle, a Subtler for the tiles around or the sender's own, and a Subtler
-    /// for each person the server says is in view. A person picked earlier stays listed after walking out of view, so
-    /// the choice never slides to a wider one; the server refuses the message if they are still gone when it is sent.
+    /// Lists who a subtle emote can go to: a Subtle, a Subtler for the tiles around or the sender's own, and under
+    /// their own heading a Subtler for each person the server says is in view, or a line saying there is nobody. A
+    /// person picked earlier stays listed after walking out of view, so the choice never slides to a wider one; the
+    /// server refuses the message if they are still gone when it is sent.
     /// </summary>
     private void FillReaches()
     {
@@ -393,15 +479,32 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
             picked = _reaches.Count - 1;
         }
 
+        // The ranges first, then the people under a heading of their own, so picking one person is easy to find.
         _reachPicker.Clear();
         for (var i = 0; i < _reaches.Count; i++)
         {
+            if (i == WGSubtleChoice.Ranges)
+                AddReachLabel("wg-subtle-reach-people", PeopleHeaderId);
+
             _reachPicker.AddItem(ReachName(_reaches[i]), i);
+        }
+
+        if (_reaches.Count == WGSubtleChoice.Ranges)
+        {
+            AddReachLabel("wg-subtle-reach-people", PeopleHeaderId);
+            AddReachLabel("wg-subtle-reach-nobody", NobodyId);
         }
 
         _reachPicker.AddItem(Loc.GetString("wg-subtle-reach-leave"), LeaveSubtleId);
         _reachPicker.SelectId(picked);
         _reach = _reaches[picked];
+    }
+
+    /// <summary>A line of the target list that only says something, and can't be picked.</summary>
+    private void AddReachLabel(string locId, int id)
+    {
+        _reachPicker.AddItem(Loc.GetString(locId), id);
+        _reachPicker.SetItemDisabled(_reachPicker.GetIdx(id), true);
     }
 
     private static string ReachName(WGSubtleChoice choice)
@@ -446,6 +549,7 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         if (subtle)
         {
             FillReaches();
+            _sinceTargets = 0;
             _subtleSystem?.RequestTargets();
         }
         else
@@ -475,35 +579,43 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     }
 
     /// <summary>The channel the message will go to and its text without a prefix; a subtle emote takes no prefix.</summary>
-    private ChatSelectChannel EffectiveChannel(string text, out string body, out bool overridden)
+    private ChatSelectChannel EffectiveChannel(string text, out string body, out bool overridden, out RadioChannelPrototype? radio)
     {
         overridden = false;
+        radio = null;
         if (_subtle)
         {
             body = text.Trim();
             return ChatSelectChannel.Subtle;
         }
 
-        var (prefixChannel, stripped, _, _) = _chat.SplitInputContents(text);
+        var (prefixChannel, stripped, prefixRadio, _) = _chat.SplitInputContents(text);
         body = stripped;
-        overridden = prefixChannel != ChatSelectChannel.None && prefixChannel != _picked;
-        return prefixChannel != ChatSelectChannel.None ? prefixChannel : _picked;
+        if (prefixChannel == ChatSelectChannel.None)
+        {
+            radio = _picked == ChatSelectChannel.Radio ? _pickedRadio : null;
+            return _picked;
+        }
+
+        radio = prefixRadio;
+        overridden = prefixChannel != _picked || prefixRadio != null && prefixRadio != _pickedRadio;
+        return prefixChannel;
     }
 
     private void Refresh()
     {
         var text = Text;
-        var channel = EffectiveChannel(text, out var body, out var overridden);
+        var channel = EffectiveChannel(text, out var body, out var overridden, out var radio);
         var remaining = WGChatLimits.MaxFor(_cfg, channel) - body.Length;
         _remaining.Text = Loc.GetString("wg-chat-compose-remaining", ("remaining", remaining));
         _remaining.FontColorOverride = remaining < 0 ? StyleNano.DangerousRedFore : null;
 
-        var channelName = ChannelSelectorButton.ChannelSelectorName(channel);
+        var channelName = radio != null ? Loc.GetString(radio.Name) : ChannelSelectorButton.ChannelSelectorName(channel);
         _override.Visible = overridden;
         if (overridden)
         {
             _override.Text = Loc.GetString("wg-chat-selector-override", ("name", channelName));
-            _override.FontColorOverride = _box.ChannelSelector.ChannelSelectColor(channel);
+            _override.FontColorOverride = radio?.Color ?? _box.ChannelSelector.ChannelSelectColor(channel);
         }
 
         var emphasis = WGChatPreview.TakesEmphasis(channel);
@@ -524,10 +636,10 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
             _note.Text = Loc.GetString(id, ("channel", channelName));
         }
 
-        ShowPreview(channel, body);
+        ShowPreview(channel, body, radio);
     }
 
-    private void ShowPreview(ChatSelectChannel channel, string body)
+    private void ShowPreview(ChatSelectChannel channel, string body, RadioChannelPrototype? radio)
     {
         var preview = new FormattedMessage();
         if (string.IsNullOrWhiteSpace(body))
@@ -541,7 +653,7 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         }
 
         // Laid out as the chat log lays a line out: the channel's colour around the wrapped message.
-        var color = WGChatPreview.ChannelColor(channel);
+        var color = radio?.Color ?? WGChatPreview.ChannelColor(channel);
         try
         {
             PreviewMarkup = WGChatPreview.Markup(channel, body, _entities, _player, _prototypes);
@@ -567,7 +679,7 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     /// </summary>
     public void Send()
     {
-        if (!_chat.WgSendComposed(_box, Text, _picked, _subtle ? _reach : null, out var refusal))
+        if (!_chat.WgSendComposed(_box, Text, _picked, _subtle ? _reach : null, out var refusal, _pickedRadio))
         {
             _refusal.Text = refusal;
             _refusal.Visible = true;
@@ -606,7 +718,18 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         }
 
         _box.Input.SetText(text);
-        if (_picked != _box.ChannelSelector.SelectedChannel && (_chat.SelectableChannels & _picked) != 0)
-            _box.ChannelSelector.Select(_picked);
+        if ((_chat.SelectableChannels & _picked) == 0)
+            return;
+
+        var selector = _box.ChannelSelector;
+        if (_picked != ChatSelectChannel.Radio)
+        {
+            if (_picked != selector.SelectedChannel)
+                selector.Select(_picked);
+        }
+        else if (selector.SelectedChannel != ChatSelectChannel.Radio || selector.WgSelectedRadio != _pickedRadio)
+        {
+            selector.WgSelectRadio(_pickedRadio);
+        }
     }
 }

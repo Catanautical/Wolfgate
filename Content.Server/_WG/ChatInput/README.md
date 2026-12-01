@@ -13,8 +13,10 @@ Beside the input:
 - while there is text in the box, the channel selector shows the characters left for the channel the message will go
   to in place of the channel's name, in the channel's colour, a warning within 200 of the limit and red past it
   (`ChatInputBox.WgUpdateCounter`, `ChannelSelectorButton.WgSetRemaining`, using `WGChatLimits.MaxFor`);
-- ✎ opens the composer, `WGChatComposeWindow`;
-- ? opens `WGChatHelpPopup`: the channel prefixes, radio keys, emphasis syntax and the input's keys.
+- ✎ opens the composer, `WGChatComposeWindow`. It is held down while a composer is open, and pressing it again closes
+  the composer, which keeps its draft (`ChatInputBox.WgToggleComposer`);
+- ? opens `WGChatHelpPopup`: the channel prefixes, radio keys, emphasis syntax and the input's keys;
+- the filter button has a tooltip.
 
 The ✎, ? and filter buttons are one strip (`ChatInputBox.WgButtons`): no gaps, each its icon and a 5 px margin, drawn
 as pieces of one bar with only the ends rounded (`WgStripBox`). The row is lined up in `ChatInputBox.WgEvenRow`: the
@@ -42,16 +44,20 @@ A message that isn't sent stays where it was typed, and that box flashes red and
 new line and Ctrl+Enter sends. It takes the chat box's draft when it opens and gives it back, with its channel, when
 closed without sending.
 
-- It picks its own channel from a list at the top right, starting on the chat box's. A prefix at the start of the
-  message still wins, and is shown beside the list.
+- It picks its own channel from a list at the top right, starting on the chat box's. The list has the player's radio
+  channels under Radio, in the channel selector's order, and a message sent on one goes out with its key
+  (`ChannelSelectorButton.WgRadioPrefix`). A prefix at the start of the message still wins, and is shown beside the
+  list.
 - Picking Subtle, or opening it for a subtle emote, swaps the channel list for the target list (see
-  `Content.Server/_WG/Subtle`): Subtle, Subtler for the tiles around or the same tile, a Subtler for each person in
-  view, and a way back to the channels. Refresh asks the server who is in view. A subtle draft is kept aside
+  `Content.Server/_WG/Subtle`): Subtle, Subtler for the tiles around or the same tile, then under a "People in view"
+  heading a Subtler for each person, or a line saying nobody is, and a way back to the channels. The composer asks the
+  server who is in view when it opens, every three seconds after that, and on Refresh. A subtle draft is kept aside
   (`ChatUIController.WgSubtleDraft`), never in the chat box, where it could go out on another channel.
-
 - Bold, Italic and Small buttons put the emphasis delimiters around the selection, take them off again, or start an
-  empty pair at the caret (`WGChatFormatEdit`, a pure helper with unit tests). They are off on channels that show the
-  delimiters as typed.
+  empty pair at the caret (`WGChatFormatEdit`, a pure helper with unit tests). They read the same spans the converter
+  does (`WGChatEmphasis.Spans`), so the result always nests: a selection that cuts through an emphasised stretch takes
+  all of it, the same emphasis inside a stretch is taken out of it, and one inside the selection is absorbed. They are
+  off on channels that show the delimiters as typed.
 - The preview shows the message as the chat log will, for the channel it is going to (`WGChatPreview`): the channel's
   own wrap, colour and font, built from the same Fluent strings the server uses, with new lines kept or joined as the
   channel does. Subtle, emotes, LOOC, SOOC, OOC, speech and whispers have their wraps; other channels show the text in
@@ -64,10 +70,21 @@ shows the result; formatting can't be drawn in the text box itself.
 
 The emphasis conversion lives in Shared (`WGChatEmphasis`), so the preview converts emphasis exactly as the server does.
 
-The channel selector opens a list down the screen, each channel with its prefix and a description tooltip
-(`wg-chat-channel-desc-*`), Collective Mind included when the body has one. Under Radio it lists the player's own radio
-channels, read from the headset in their ears slot and a borg's built-in radio (`ChatUIController.WgRadioChannels`).
-Picking one keeps Radio on that channel (`ChannelSelectorButton.WgSelectedRadio`), so messages go out with its key
+## The channel selector
+
+The channel selector opens a list in columns, each channel with its prefix and a description tooltip
+(`wg-chat-channel-desc-*`). The first column is Local, Whisper, Emotes and Subtle, then LOOC and SOOC, then OOC, Dead,
+Admin and Event. Beside it stands Radio with the player's own radio channels, read from the headset in their ears slot
+and a borg's built-in radio (`ChatUIController.WgRadioChannels`, sorted by name), and Collective Mind when the body has
+one. More than twelve rows of radio start another column. The list is drawn slightly see-through
+(`ChannelSelectorPopup.WgOpacity`) and opens below the button, or above it, moved as far as it takes to stay on the
+screen (`ChannelSelectorButton.WgPopupOrigin`).
+
+`WGChatChannelOrder` (Shared) is the one order for this list and the composer's: it turns the usable channels and
+radio channels into rows with a column and group. The upstream `ChannelSelectorOrder` is still what the cycle-channel
+keys step through.
+
+Picking a radio channel keeps Radio on it (`ChannelSelectorButton.WgSelectedRadio`), so messages go out with its key
 until another channel is chosen. When a typed prefix sends a message somewhere other than the selected channel, the
 button shows "→ channel" with a tooltip saying so.
 
@@ -84,6 +101,7 @@ button shows "→ channel" with a tooltip saying so.
 
 ### Shared
 
+- [`Content.Shared/_WG/ChatInput/WGChatChannelOrder.cs`](../../../Content.Shared/_WG/ChatInput/WGChatChannelOrder.cs)
 - [`Content.Shared/_WG/ChatInput/WGChatFlash.cs`](../../../Content.Shared/_WG/ChatInput/WGChatFlash.cs)
 - [`Content.Shared/_WG/ChatInput/WGChatFormatEdit.cs`](../../../Content.Shared/_WG/ChatInput/WGChatFormatEdit.cs)
 - [`Content.Shared/_WG/ChatInput/WGChatInputCVars.cs`](../../../Content.Shared/_WG/ChatInput/WGChatInputCVars.cs)
@@ -93,7 +111,7 @@ button shows "→ channel" with a tooltip saying so.
 
 - [`Content.Client/_WG/ChatInput/ChannelSelectorButton.Counter.cs`](../../../Content.Client/_WG/ChatInput/ChannelSelectorButton.Counter.cs)
 - [`Content.Client/_WG/ChatInput/ChannelSelectorButton.Radio.cs`](../../../Content.Client/_WG/ChatInput/ChannelSelectorButton.Radio.cs)
-- [`Content.Client/_WG/ChatInput/ChannelSelectorPopup.Radio.cs`](../../../Content.Client/_WG/ChatInput/ChannelSelectorPopup.Radio.cs)
+- [`Content.Client/_WG/ChatInput/ChannelSelectorPopup.Columns.cs`](../../../Content.Client/_WG/ChatInput/ChannelSelectorPopup.Columns.cs)
 - [`Content.Client/_WG/ChatInput/ChatInputBox.Extras.cs`](../../../Content.Client/_WG/ChatInput/ChatInputBox.Extras.cs)
 - [`Content.Client/_WG/ChatInput/ChatUIController.ChatInput.cs`](../../../Content.Client/_WG/ChatInput/ChatUIController.ChatInput.cs)
 - [`Content.Client/_WG/ChatInput/ChatUIController.Radio.cs`](../../../Content.Client/_WG/ChatInput/ChatUIController.Radio.cs)
@@ -110,6 +128,7 @@ button shows "→ channel" with a tooltip saying so.
 
 ### Unit tests
 
+- [`Content.Tests/_WG/ChatInput/WGChatChannelOrderTest.cs`](../../../Content.Tests/_WG/ChatInput/WGChatChannelOrderTest.cs)
 - [`Content.Tests/_WG/ChatInput/WGChatFlashTest.cs`](../../../Content.Tests/_WG/ChatInput/WGChatFlashTest.cs)
 - [`Content.Tests/_WG/ChatInput/WGChatFormatEditTest.cs`](../../../Content.Tests/_WG/ChatInput/WGChatFormatEditTest.cs)
 
@@ -136,9 +155,9 @@ button shows "→ channel" with a tooltip saying so.
 - [`Content.Client/UserInterface/Systems/Chat/Controls/ChannelSelectorPopup.cs`](../../../Content.Client/UserInterface/Systems/Chat/Controls/ChannelSelectorPopup.cs)
   - partial, for the radio channel rows
   - shown when the body has a collective mind
-  - a list down the screen, with room for descriptions and radio channels
-  - the radio channels the headset has now
-  - radio channel rows under Radio
+  - the row holds columns of channels, slightly see-through
+  - the channels come out of their columns to be counted again
+  - the channels go into columns, radio channels under Radio
 - [`Content.Client/UserInterface/Systems/Chat/Controls/ChatInputBox.xaml.cs`](../../../Content.Client/UserInterface/Systems/Chat/Controls/ChatInputBox.xaml.cs)
   - partial, for the counter, composer and help
   - a box that grows to a few lines, with Enter to send and Shift+Enter for a new line

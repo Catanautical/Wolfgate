@@ -8,6 +8,9 @@ namespace Content.Client._WG.Subtle;
 /// </summary>
 public readonly record struct WGSubtleChoice(bool Subtler, WGSubtlerReach Reach, NetEntity Target, string? Name)
 {
+    /// <summary>How many entries the target list starts with that are ranges; the people in view follow them.</summary>
+    public const int Ranges = 3;
+
     /// <summary>The plain Subtle: everyone next to the sender, and ghosts.</summary>
     public static readonly WGSubtleChoice Subtle = new(false, WGSubtlerReach.Near, NetEntity.Invalid, null);
 

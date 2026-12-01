@@ -1,7 +1,7 @@
 wg-subtle-verb = Subtle emote
 wg-subtle-verb-message = Do something that only the people right next to you notice.
 wg-subtle-cannot-emote = You can't do that right now.
-wg-subtler-target-lost = Your emote couldn't be sent to your target: too far away or out of sight.
+wg-subtler-target-lost = Your emote wasn't sent. That person is too far away or out of sight.
 
 ## the composer's target list
 wg-subtle-compose-title = Subtle emote
@@ -9,12 +9,14 @@ wg-subtle-reach-subtle = Subtle: 1-Tile Range, ghosts see it
 wg-subtle-reach-near = Subtler: 1-Tile Range
 wg-subtle-reach-tile = Subtler: Same Tile
 wg-subtle-reach-person = Subtler: { $name }
+wg-subtle-reach-people = People in view:
+wg-subtle-reach-nobody = { "  " }Nobody else is in view
 wg-subtle-reach-leave = Another channel...
-wg-subtle-reach-tooltip = Who sees this emote. Subtle reaches everyone next to you, and ghosts. Subtler is never shown to ghosts: pick everyone next to you, everyone on your tile, or one person in view.
+wg-subtle-reach-tooltip = Who sees this emote. Subtle goes to everyone next to you, and ghosts can see it. Subtler is hidden from ghosts: send it to everyone next to you, to everyone on your tile, or to one person from the list of people in view.
 wg-subtle-refresh = Refresh
-wg-subtle-refresh-tooltip = List the people in view again.
-wg-subtle-note = Only the people you pick see this. A person has to still be in view when you send it.
-wg-subtle-note-ghosts = Everyone next to you sees this, and so do ghosts. Pick a Subtler to keep it from ghosts.
+wg-subtle-refresh-tooltip = Check who is in view now. The list also updates every few seconds.
+wg-subtle-note = Only the people you pick see this. Someone you name has to be in view when you send it.
+wg-subtle-note-ghosts = Everyone next to you sees this, and ghosts do too. Pick a Subtler to hide it from ghosts.
 
 ## keybind
 ui-options-function-wg-open-subtle = Write a subtle emote

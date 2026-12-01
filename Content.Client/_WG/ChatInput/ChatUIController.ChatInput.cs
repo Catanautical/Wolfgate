@@ -5,6 +5,7 @@ using Content.Client.UserInterface.Systems.Chat.Widgets;
 using Content.Shared._WG.ChatLimits;
 using Content.Shared.CCVar;
 using Content.Shared.Chat;
+using Content.Shared.Radio;
 using Robust.Client.Console;
 using Robust.Shared.Utility;
 
@@ -98,10 +99,12 @@ public sealed partial class ChatUIController
 
     /// <summary>
     /// Sends what the composer holds: on <paramref name="picked"/> unless a prefix names another channel, or as a
-    /// subtle emote with the reach in <paramref name="subtle"/>. False when the client can tell it wouldn't go out,
-    /// with the reason; the composer keeps the text.
+    /// subtle emote with the reach in <paramref name="subtle"/>. On Radio it goes to <paramref name="radio"/>, the
+    /// channel picked in the composer, or the headset's main one for null. False when the client can tell it wouldn't
+    /// go out, with the reason; the composer keeps the text.
     /// </summary>
-    public bool WgSendComposed(ChatInputBox box, string raw, ChatSelectChannel picked, WGSubtleChoice? subtle, out string refusal)
+    public bool WgSendComposed(ChatInputBox box, string raw, ChatSelectChannel picked, WGSubtleChoice? subtle, out string refusal,
+        RadioChannelPrototype? radio = null)
     {
         refusal = string.Empty;
         var channel = ChatSelectChannel.Subtle;
@@ -133,12 +136,12 @@ public sealed partial class ChatUIController
             return false;
         }
 
-        // Radio goes through the say command, so it needs its key.
+        // Radio goes through the say command, so it needs its key, as the chat box gives it.
         if (!prefixed && channel == ChatSelectChannel.Radio)
-            text = box.ChannelSelector.WgRadioPrefix() + text;
+            text = ChannelSelectorButton.WgRadioPrefix(radio) + text;
 
         text = WgFoldNewlines(channel, text);
-        _wgLastSent = new WgSent(box, raw, _timing.RealTime, new WGComposeDraft(picked, subtle));
+        _wgLastSent = new WgSent(box, raw, _timing.RealTime, new WGComposeDraft(picked, subtle, radio?.ID));
 
         if (subtle is { Subtler: true } subtler)
             _wgConsole.ExecuteCommand($"subtler {subtler.CommandWord} \"{CommandParsing.Escape(text)}\"");

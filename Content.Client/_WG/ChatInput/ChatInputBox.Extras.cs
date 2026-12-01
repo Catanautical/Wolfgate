@@ -34,6 +34,9 @@ public partial class ChatInputBox
     /// <summary>The formatting and prefix help.</summary>
     public WGChatHelpButton WgHelpButton { get; private set; } = default!;
 
+    /// <summary>The ✎ button: it opens the composer, shows as pressed while one is open, and closes it when pressed again.</summary>
+    public Button WgComposeButton { get; private set; } = default!;
+
     /// <summary>The ✎, ? and filter buttons, joined into one strip at the end of the row.</summary>
     public BoxContainer WgButtons { get; private set; } = default!;
 
@@ -57,8 +60,12 @@ public partial class ChatInputBox
             Text = Loc.GetString("wg-chat-input-compose-button"),
             ToolTip = Loc.GetString("wg-chat-input-compose-tooltip"),
             StyleClasses = { StyleNano.StyleClassChatFilterOptionButton },
+            // Held down while a composer is open.
+            ToggleMode = true,
         };
-        compose.OnPressed += _ => WgOpenComposer();
+        compose.OnPressed += _ => WgToggleComposer();
+        WgComposeButton = compose;
+        FilterButton.ToolTip = Loc.GetString("wg-chat-input-filter-tooltip");
 
         WgHelpButton = new WGChatHelpButton
         {
@@ -237,12 +244,36 @@ public partial class ChatInputBox
         }
         else
         {
-            _wgComposer = new WGChatComposeWindow(this, subtle, text, draft);
-            _wgComposer.OnClose += () => _wgComposer = null;
-            _wgComposer.OpenCentered();
+            var composer = new WGChatComposeWindow(this, subtle, text, draft);
+            _wgComposer = composer;
+            composer.OnClose += () =>
+            {
+                // A refused message may have opened another by now.
+                if (_wgComposer == composer)
+                    _wgComposer = null;
+
+                WgComposeButton.Pressed = _wgComposer != null;
+            };
+            composer.OpenCentered();
         }
 
+        WgComposeButton.Pressed = true;
         if (refused)
             _wgComposer.FlashRefused();
+    }
+
+    /// <summary>
+    /// What the ✎ button does: opens the composer, or closes the open one, which keeps its draft as closing it any
+    /// other way does.
+    /// </summary>
+    public void WgToggleComposer()
+    {
+        if (_wgComposer != null)
+            _wgComposer.Close();
+        else
+            WgOpenComposer();
+
+        // The click toggled the button itself; it shows whether a composer is open, whatever the click did.
+        WgComposeButton.Pressed = _wgComposer != null;
     }
 }

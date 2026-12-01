@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.Shared._WG.Subtle;
 using Content.Shared.Chat;
@@ -65,8 +66,21 @@ public sealed partial class WGSubtleClientSystem : EntitySystem
 
     private void OnTargets(WGSubtleTargetsEvent ev)
     {
+        SetTargets(ev.Targets);
+    }
+
+    /// <summary>
+    /// Takes a new list of the people in view. An open composer asks every few seconds, so
+    /// <see cref="TargetsChanged"/> is only raised when the list differs, and its target list isn't rebuilt under the
+    /// cursor for nothing.
+    /// </summary>
+    public void SetTargets(List<WGSubtleTarget> targets)
+    {
+        if (_targets.SequenceEqual(targets))
+            return;
+
         _targets.Clear();
-        _targets.AddRange(ev.Targets);
+        _targets.AddRange(targets);
         TargetsChanged?.Invoke();
     }
 }

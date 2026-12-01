@@ -12,7 +12,9 @@ the target list stands where the channel list is, and picks between:
   - **Same Tile**: bodies on the sender's own tile;
   - a person: one living, player-controlled body within `SubtleSystem.ViewRange` with a clear view. The server lists
     them on request under the name the sender sees, made unique (`Name`, `Name (2)`), and checks again when the message
-    arrives: a target out of view by then is refused, the sender is told, and the composer keeps the text.
+    arrives: a target out of view by then is refused, the sender is told, and the composer keeps the text. The
+    composer shows them under a "People in view" heading and asks again every three seconds; with nobody to name, a
+    line there says so. NPCs and bodies with no player are never listed, as nobody would read the emote.
 
 Both use the chat emphasis, arrive on their own `ChatChannel.Subtle`, so they can be filtered, show as a tinted emote
 and are never recorded to replays. The admin log (Chat) keeps the text, the reach and who saw it. `/subtle <action>`
