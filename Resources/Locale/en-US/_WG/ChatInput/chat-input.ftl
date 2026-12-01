@@ -1,7 +1,7 @@
 wg-chat-input-compose-button = ✎
 wg-chat-input-compose-tooltip = Open a bigger editor for long messages. Click again to close it.
 wg-chat-input-help-tooltip = Prefixes, keys and formatting.
-wg-chat-input-filter-tooltip = Choose which channels this tab shows.
+wg-chat-input-filter-tooltip = Choose which channels this tab shows, and which words get a message highlighted.
 
 wg-chat-help-prefix-line = [bold]{ $prefix }[/bold]  { $channel }
 wg-chat-help-text =
