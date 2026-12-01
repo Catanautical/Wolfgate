@@ -9,6 +9,7 @@ using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
@@ -89,8 +90,30 @@ public sealed partial class WGCrewTest
         await WaitUntil(() => SEntMan.GetComponent<BuckleComponent>(pilot).BuckledTo == chair,
             60, () => $"The pilot should sit in the chair at the helm. {DescribePilot(pilot, helm)}");
         await RunTicks(60);
+
+        // Unbuckled by someone else, he waits out the 15 s on every path, then sits again on the next 3 s retry.
+        var timing = Server.ResolveDependency<IGameTiming>();
+        var unbuckledAt = TimeSpan.Zero;
         await Server.WaitAssertion(() =>
         {
+            Assert.That(Server.System<WGPilotDutySystem>().IsAtHelm(pilot), Is.True, DescribePilot(pilot, helm));
+            Server.System<SharedBuckleSystem>().Unbuckle(pilot, null);
+            unbuckledAt = timing.CurTime;
+        });
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<WGCrewSeatSystem>().TrySeat(pilot, helm), Is.False,
+                "The take operator's seating should wait out the unbuckle delay too.");
+            Assert.That(SEntMan.GetComponent<BuckleComponent>(pilot).BuckledTo, Is.Null);
+        });
+        await WaitUntil(() => SEntMan.GetComponent<BuckleComponent>(pilot).BuckledTo == chair,
+            30 * timing.TickRate, () => $"The pilot should sit again after the delay. {DescribePilot(pilot, helm)}");
+        await Server.WaitAssertion(() =>
+        {
+            var waited = timing.CurTime - unbuckledAt;
+            Assert.That(waited, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(15)), "He sat again before the 15 s delay.");
+            Assert.That(waited, Is.LessThan(TimeSpan.FromSeconds(19)), "He should sit again within a 3 s retry of the delay.");
             Assert.That(Server.System<WGPilotDutySystem>().IsAtHelm(pilot), Is.True, DescribePilot(pilot, helm));
             Server.System<WGPilotDutySystem>().ReleaseHelm(pilot);
         });
