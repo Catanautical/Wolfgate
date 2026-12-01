@@ -171,7 +171,7 @@ public sealed partial class WGScratchTicketSystem : EntitySystem
             return;
         }
 
-        var banked = Redeem((args.Used, ticket), args.User, Transform(ent).Coordinates, ToPrettyString(ent).ToString());
+        var banked = Redeem((args.Used, ticket), args.User, Transform(ent).Coordinates, ToPrettyString(ent.Owner).ToString());
         _popup.PopupEntity(Loc.GetString(banked ? "wg-scratch-ticket-atm-paid" : "wg-scratch-ticket-atm-paid-cash",
             ("amount", BankSystemExtensions.ToSpesoString(ticket.Prize))), ent, args.User);
         _audio.PlayPvs(ent.Comp.ConfirmSound, ent);
