@@ -447,12 +447,6 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         {
             // Save to database
             await _dbManager.DepositSafetyDepositBoxItems(boxComp.BoxId!.Value, entityDataList);
-
-            // Update nickname if one was set
-            if (nickname != null)
-            {
-                await _dbManager.UpdateSafetyDepositBoxNickname(boxComp.BoxId!.Value, nickname);
-            }
         }
         catch (Exception ex)
         {
@@ -468,6 +462,19 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
             ConsolePopup(player, Loc.GetString("safety-deposit-console-error-transaction-failed"));
             PlayDenySound(console);
             return;
+        }
+
+        // The contents are stored now, so the box is gone whatever happens to its label.
+        if (nickname != null)
+        {
+            try
+            {
+                await _dbManager.UpdateSafetyDepositBoxNickname(boxComp.BoxId!.Value, nickname);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Failed to save the nickname of safety deposit box {boxComp.BoxId}: {ex}");
+            }
         }
 
         // Delete the physical box

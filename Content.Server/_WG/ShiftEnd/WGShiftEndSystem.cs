@@ -96,8 +96,11 @@ public sealed partial class WGShiftEndSystem : EntitySystem
     private readonly Dictionary<ICommonSession, WGShiftEndEui> _open = new();
     private readonly Dictionary<EntityUid, List<SafetyDepositBoxInfo>> _boxCache = new();
 
-    /// <summary>The number of the latest box read started for each body, so an older read finishing late is dropped.</summary>
-    private readonly Dictionary<EntityUid, int> _boxReads = new();
+    /// <summary>The latest box read started for each body, so an older read finishing late is dropped.</summary>
+    private readonly Dictionary<EntityUid, long> _boxReads = new();
+
+    /// <summary>Numbers every box read; never reset, so a read from before a call-off can't match one after it.</summary>
+    private long _boxReadSeq;
     private TimeSpan _nextRefresh;
 
     public override void Initialize()
@@ -286,7 +289,7 @@ public sealed partial class WGShiftEndSystem : EntitySystem
     /// <summary>Reads the player's boxes again, then refreshes their panel. Only the latest read for a body is kept.</summary>
     private async void RefreshBoxes(EntityUid body)
     {
-        var read = _boxReads.GetValueOrDefault(body) + 1;
+        var read = ++_boxReadSeq;
         _boxReads[body] = read;
 
         try
