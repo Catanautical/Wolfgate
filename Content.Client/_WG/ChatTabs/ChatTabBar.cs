@@ -53,9 +53,10 @@ public sealed class ChatTabBar : BoxContainer
             HorizontalAlignment = HAlignment.Center,
             VerticalAlignment = VAlignment.Center,
         };
+        // A ContainerButton lacks the button class a Button has, which the stylesheet tints it by.
         CollapseButton = new ContainerButton
         {
-            StyleClasses = { StyleClassChatTab },
+            StyleClasses = { ContainerButton.StyleClassButton, StyleClassChatTab },
             Visible = false,
             Children = { _collapseIcon },
         };
