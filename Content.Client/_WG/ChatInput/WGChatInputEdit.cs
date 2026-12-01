@@ -27,6 +27,9 @@ public sealed class WGChatInputEdit : Control
 
     private const int HistoryCapacity = 100;
 
+    /// <summary>The least room around one line of text, split above and below it.</summary>
+    private const float MinPadding = 6;
+
     private readonly TextEdit _edit;
     private readonly List<string> _history = new();
 
@@ -36,6 +39,7 @@ public sealed class WGChatInputEdit : Control
     private string _draft = string.Empty;
     private bool _hadFocus;
     private int _shownLines;
+    private float _rowHeight;
 
     private readonly IGameTiming _timing;
 
@@ -74,6 +78,23 @@ public sealed class WGChatInputEdit : Control
 
     /// <summary>The text box inside, for styling.</summary>
     public TextEdit Edit => _edit;
+
+    /// <summary>
+    /// The height of the buttons beside the box. One line of text is as tall and sits level with their labels; more
+    /// lines grow the box upwards from there.
+    /// </summary>
+    public float RowHeight
+    {
+        get => _rowHeight;
+        set
+        {
+            if (MathHelper.CloseTo(_rowHeight, value))
+                return;
+
+            _rowHeight = value;
+            _shownLines = 0;
+        }
+    }
 
     /// <summary>The typed text. Setting it puts the cursor at the end and raises <see cref="OnTextChanged"/>.</summary>
     public string Text
@@ -261,7 +282,23 @@ public sealed class WGChatInputEdit : Control
 
         _shownLines = lines;
         var font = _edit.TryGetStyleProperty<Font>("font", out var styled) ? styled : UserInterfaceManager.ThemeDefaults.DefaultFont;
-        MinHeight = lines * font.GetLineHeight(UIScale) / UIScale + 6;
+        var lineHeight = font.GetLineHeight(UIScale) / UIScale;
+        var oneLine = MathF.Max(_rowHeight, lineHeight + MinPadding);
+        // The text starts where a single line is centred, so the last line stays level with the buttons below it.
+        _edit.Margin = new Thickness(0, MathF.Floor((oneLine - lineHeight) / 2), 0, 0);
+        MinHeight = oneLine + (lines - 1) * lineHeight;
         SetHeight = MinHeight;
+    }
+
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindDown(args);
+
+        // The strip above the text is part of the box: a click there focuses it too.
+        if (args.Handled || args.Function != EngineKeyFunctions.UIClick)
+            return;
+
+        _edit.GrabKeyboardFocus();
+        args.Handle();
     }
 }
