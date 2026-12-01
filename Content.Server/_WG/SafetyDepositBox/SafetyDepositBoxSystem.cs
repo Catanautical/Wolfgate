@@ -55,7 +55,6 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
     [Dependency] private MonoCoinsManager _coinBase = default!; // I had to.
     [Dependency] private ISharedPlayerManager _playerManager = default!;
     [Dependency] private WGShipServiceSystem _shipServices = default!;
-    [Dependency] private SharedContainerSystem _containers = default!;
 
     private readonly HashSet<Guid> _pendingBoxes = new();
 
@@ -440,8 +439,8 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         // Out of everyone's reach while the database writes, so nothing can be taken out of a box already saved.
         if (console is { } at)
             _itemSlots.TryEject(at, at.Comp.BoxSlot, null, out _);
-        if (_containers.TryGetContainingContainer(boxEntity, out var holder))
-            _containers.Remove(boxEntity, holder, force: true);
+        if (_container.TryGetContainingContainer(boxEntity, out var holder))
+            _container.Remove(boxEntity, holder, force: true);
         _transform.DetachEntity(boxEntity, Transform(boxEntity));
 
         try
