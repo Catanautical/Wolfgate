@@ -31,18 +31,24 @@ public sealed partial class ChannelSelectorButton
         return WgSelectedRadio is { } picked ? $":{picked.KeyCode} " : ";";
     }
 
-    /// <summary>Marks the button when what's typed goes somewhere other than the selected channel.</summary>
+    /// <summary>
+    /// Marks the button when what's typed goes somewhere other than the selected channel, then keeps what it shows so
+    /// the count of characters left can take its place while there is text; see <see cref="WgSetRemaining"/>.
+    /// </summary>
     private void WgMarkOverride(ChatSelectChannel channel, RadioChannelPrototype? radio)
     {
         var overridden = channel != SelectedChannel || radio != null && WgSelectedRadio != null && radio != WgSelectedRadio;
-        if (!overridden)
+        if (overridden)
+        {
+            Text = Loc.GetString("wg-chat-selector-override", ("name", Text ?? string.Empty));
+            ToolTip = Loc.GetString("wg-chat-selector-override-tooltip", ("selected", ChannelSelectorName(SelectedChannel)));
+        }
+        else
         {
             ToolTip = null;
-            return;
         }
 
-        Text = Loc.GetString("wg-chat-selector-override", ("name", Text ?? string.Empty));
-        ToolTip = Loc.GetString("wg-chat-selector-override-tooltip", ("selected", ChannelSelectorName(SelectedChannel)));
+        WgKeepLabel();
     }
 
     /// <summary>Below the button, as tall as the list, or above it when that would run off the screen.</summary>

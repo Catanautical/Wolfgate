@@ -1,5 +1,6 @@
 #nullable enable
 using System.Linq;
+using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Systems.Chat.Controls;
 using Content.Shared.Chat;
 using Content.Shared.Radio;
@@ -41,6 +42,32 @@ public sealed class WGChannelSelectorTest
 
             button.Select(ChatSelectChannel.Local);
             Assert.That(button.WgRadioPrefix(), Is.EqualTo(";"), "Leaving Radio forgets the picked channel.");
+
+            // The characters left take the channel's place on the button while there is text, and give it back.
+            button.UpdateChannelSelectButton(ChatSelectChannel.Local, null);
+            var name = button.Text;
+            var color = button.Modulate;
+            button.WgSetRemaining(ChannelSelectorButton.WgWarnRemaining + 1);
+            Assert.Multiple(() =>
+            {
+                Assert.That(button.Text, Is.EqualTo((ChannelSelectorButton.WgWarnRemaining + 1).ToString()));
+                Assert.That(button.Modulate, Is.EqualTo(color), "With room to spare the count keeps the channel's colour.");
+                Assert.That(button.ToolTip, Does.Contain(name!), "The tooltip should still name the channel.");
+            });
+            button.WgSetRemaining(ChannelSelectorButton.WgWarnRemaining);
+            Assert.That(button.Modulate, Is.EqualTo(StyleNano.ConcerningOrangeFore));
+            button.WgSetRemaining(-1);
+            Assert.That(button.Text, Is.EqualTo("-1"));
+            Assert.That(button.Modulate, Is.EqualTo(StyleNano.DangerousRedFore));
+
+            // A prefix typed meanwhile changes what the count stands in for, not the count.
+            button.UpdateChannelSelectButton(ChatSelectChannel.OOC, null);
+            Assert.That(button.Text, Is.EqualTo("-1"));
+            button.WgSetRemaining(null);
+            Assert.That(button.Text, Does.Contain(ChannelSelectorButton.ChannelSelectorName(ChatSelectChannel.OOC)));
+            button.UpdateChannelSelectButton(ChatSelectChannel.Local, null);
+            Assert.That(button.Text, Is.EqualTo(name));
+            Assert.That(button.Modulate, Is.EqualTo(color));
 
             // Every channel in the list says what it's for, and the list runs down the screen.
             foreach (var channel in ChannelSelectorPopup.ChannelSelectorOrder)

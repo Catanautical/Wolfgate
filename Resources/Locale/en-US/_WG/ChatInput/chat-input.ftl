@@ -1,4 +1,3 @@
-wg-chat-input-counter-tooltip = Characters left for this channel.
 wg-chat-input-compose-button = ✎
 wg-chat-input-compose-tooltip = Open a larger editor for a long message.
 wg-chat-input-help-tooltip = Prefixes, keys and formatting.
@@ -21,9 +20,10 @@ wg-chat-help-text =
     { "" }[color=#a0a0a0]Words in quotes in an emote are spoken: heard in your language and accent, garbled for those who don't share it.[/color]
 
 wg-chat-compose-title = Compose message
-wg-chat-compose-placeholder = Write a long message. The channel follows your chat box, or a prefix at the start.
+wg-chat-compose-placeholder = Write a long message. Pick where it goes at the top right; a prefix at the start still wins.
 wg-chat-compose-hint = Ctrl+Enter sends. Closing keeps your draft.
-wg-chat-compose-channel = To: { $channel }
+wg-chat-compose-to = To:
+wg-chat-compose-channel-tooltip = The channel this message goes to. It starts as your chat box's channel.
 wg-chat-compose-bold = Bold
 wg-chat-compose-bold-tooltip = Makes the selected text bold by putting + around it. With nothing selected, starts a pair to type inside.
 wg-chat-compose-italic = Italic
@@ -42,11 +42,15 @@ wg-chat-selector-radio-row = { "  " }:{ $key }  { $name }
 wg-chat-selector-radio-row-tooltip = Send on { $name } until you pick another channel.
 wg-chat-selector-override = → { $name }
 wg-chat-selector-override-tooltip = A prefix in your message sends it here instead of { $selected }.
+wg-chat-selector-remaining-tooltip = { $remaining } characters left on { $channel }.
+
+wg-chat-refused-channel = You can't send on { $channel } right now. Your message is still in the box.
+wg-chat-refused-empty = There is nothing to send.
 
 wg-chat-channel-desc-Local = Speak aloud to everyone who can hear you.
 wg-chat-channel-desc-Whisper = Speak quietly; only those right next to you hear it clearly.
 wg-chat-channel-desc-Emotes = Describe what your character does. Words in "quotes" are spoken.
-wg-chat-channel-desc-Subtle = An emote only the people right next to you see.
+wg-chat-channel-desc-Subtle = An emote for the people right next to you, written in the composer, where you pick who sees it.
 wg-chat-channel-desc-Radio = Talk over your headset. Pick a channel below, or start with its key.
 wg-chat-channel-desc-CollectiveMind = Speak to your collective mind.
 wg-chat-channel-desc-LOOC = Out-of-character talk with players nearby.
