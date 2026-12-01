@@ -27,7 +27,7 @@ public readonly record struct WGComposeDraft(ChatSelectChannel Channel, WGSubtle
 /// emphasis, and a preview shows the message as the chat log will. For a subtle emote the channel list gives way to a
 /// target list: a Subtle, or a Subtler for the people around, on the same tile, or one person in view.
 /// </summary>
-public sealed class WGChatComposeWindow : DefaultWindow
+public sealed partial class WGChatComposeWindow : DefaultWindow
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IEntityManager _entities = default!;
