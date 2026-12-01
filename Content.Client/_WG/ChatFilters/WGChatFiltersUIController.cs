@@ -103,8 +103,8 @@ public sealed partial class WGChatFiltersUIController : UIController
         _quick.Clear();
         _quick.UnionWith(WGChatQuickFilters.Parse(_cfg.GetCVar(WGChatFilterCVars.Quick)));
         _terms = WGChatFilterTerms.Parse(_cfg.GetCVar(WGChatFilterCVars.Terms));
-        _color = Color.TryFromHex(_cfg.GetCVar(CCVars.ChatHighlightsColor))
-                 ?? Color.FromHex(CCVars.ChatHighlightsColor.DefaultValue);
+        if (!Color.TryFromHex(_cfg.GetCVar(CCVars.ChatHighlightsColor), out _color))
+            _color = Color.FromHex(CCVars.ChatHighlightsColor.DefaultValue);
 
         Rebuild();
     }
