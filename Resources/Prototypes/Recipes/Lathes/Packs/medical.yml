@@ -107,6 +107,10 @@
   - SynthRightArm
   - SynthLeftHand
   - SynthRightHand
+  # WOLFGATE(Wolfmed) START: the kidneys and stomach were missing from the biofabricator
+  - WGSynthKidneys
+  - WGSynthStomach
+  # WOLFGATE END
   # WOLFGATE(Avali) START: Avali limbs
   - WGSynthAvaliHeadEmpty
   - WGSynthAvaliLeftArm
@@ -117,6 +121,13 @@
   - WGSynthAvaliRightLeg
   - WGSynthAvaliLeftFoot
   - WGSynthAvaliRightFoot
+  # WOLFGATE END
+  # WOLFGATE(Moyo) START: Moyo organs and a hollow Moyo head
+  - WGGrownMoyoMacrochondria
+  - WGGrownMoyoVent
+  - WGGrownMoyoStomach
+  - WGGrownMoyoEyes
+  - WGGrownMoyoHeadHollow
   # WOLFGATE END
 
 # Shitmed

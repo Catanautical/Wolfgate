@@ -29,6 +29,8 @@ wg-augments-confirm = Confirm purchase
 wg-augments-forfeit = {$name} never made it to cryo, so their cyberware was left behind with the body. You'll have to buy it again in the character creator.
 wg-augments-forfeit-dead = {$name} didn't make it through the round alive in their own body. Their cyberware is lost, and you'll have to buy it again in the character creator.
 wg-augments-stolen = Cyberware cut out of {$name} belongs to someone else now: {$augments}.
+wg-augments-severed = {$name} has lost a part carrying their cyberware: {$augments}. Get it reattached before the shift ends, or the cyberware is lost.
+wg-augments-destroyed = Cyberware cut out of {$name} was destroyed or sold off before it could be reattached: {$augments}. You'll have to buy it again in the character creator.
 
 wg-augment-slot-head = Head
 wg-augment-slot-chest = Chest
@@ -87,6 +89,7 @@ wg-shoulder-cannon-cooling = The cannon is still cooling down.
 wg-hand-shield-collapse = Your shield flickers out!
 wg-hand-shield-recharging = Your shield is still recharging.
 wg-hand-shield-other = Your other shield is already up.
+wg-optical-camo-strip = You feel something brush against your belongings.
 wg-optical-camo-off = You shimmer back into view.
 wg-optical-camo-blocked = Your camouflage won't start while something else is hiding you.
 wg-augment-adrenal-booster = TSF KR-14 "Ryvok" adrenal booster
