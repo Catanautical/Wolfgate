@@ -38,6 +38,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - only reset on a change
   - a merge left the old guard nested over the new one, so an empty beaker with a full buffer threw
   - fire on mouse down; every update rebuilds these buttons, so one between press and release ate the click
+- [`Content.Client/DisplacementMap/DisplacementMapSystem.cs`](../../Content.Client/DisplacementMap/DisplacementMapSystem.cs): wizden#34876, an unshaded layer stays unshaded once displaced
 - [`Content.Client/Drunk/DrunkOverlay.cs`](../../Content.Client/Drunk/DrunkOverlay.cs): restore the licence header removed by Kill Spdx
 - [`Content.Client/Guidebook/GuidebookDataSystem.cs`](../../Content.Client/Guidebook/GuidebookDataSystem.cs)
   - replays skip the guidebook data request
@@ -49,9 +50,10 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - start from the clicked label; Control is the last label any document built
 - [`Content.Client/Holopad/HolopadSystem.cs`](../../Content.Client/Holopad/HolopadSystem.cs)
   - post-shader flags are set through SpriteSystem since engine 291
-  - wizden#38042
+  - wizden#38042 and #34876, both displacement shaders
   - engine 291 ignores the sprite-wide RaiseShaderEvent; it is per post-shader now
 - [`Content.Client/Light/EntitySystems/SunShadowSystem.cs`](../../Content.Client/Light/EntitySystems/SunShadowSystem.cs): at round start the time can be negative or sit exactly on the first entry, which fell through to the throw; wrap it into the last span instead.
+- [`Content.Client/Light/RgbLightControllerSystem.cs`](../../Content.Client/Light/RgbLightControllerSystem.cs): wizden#34876, unshaded layers on displaced wearers
 - [`Content.Client/Lobby/LobbyUIController.cs`](../../Content.Client/Lobby/LobbyUIController.cs): unknown species falls back to the default
 - [`Content.Client/Lobby/UI/CharacterSetupGui.xaml.cs`](../../Content.Client/Lobby/UI/CharacterSetupGui.xaml.cs)
   - logs characters that can't be previewed
@@ -114,6 +116,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Content.Server/_Crescent/ShipShields/ShipShieldsSystem.Commands.cs`](../../Content.Server/_Crescent/ShipShields/ShipShieldsSystem.Commands.cs): restore the licence header removed by Kill Spdx
 - [`Content.Server/_Crescent/ShipShields/ShipShieldsSystem.Emitter.cs`](../../Content.Server/_Crescent/ShipShields/ShipShieldsSystem.Emitter.cs): restore the licence header removed by Kill Spdx
 - [`Content.Server/_DV/Mail/EntitySystems/DelayedItemSystem.cs`](../../Content.Server/_DV/Mail/EntitySystems/DelayedItemSystem.cs): a placeholder leaves its container as it is deleted; spawning onto it then logged an error
+- [`Content.Server/_EinsteinEngines/Medical/CPR/CPRTrainingComponent.cs`](../../Content.Server/_EinsteinEngines/Medical/CPR/CPRTrainingComponent.cs): was -6, which left patients slipping in and out of crit
 - [`Content.Server/_ES/TileFires/ESTileFireSystem.cs`](../../Content.Server/_ES/TileFires/ESTileFireSystem.cs): a grid deleted mid-explosion has no transform left to fire
 - [`Content.Server/_FarHorizons/Power/Generation/FissionGenerator/NuclearCentrifugeComponent.cs`](../../Content.Server/_FarHorizons/Power/Generation/FissionGenerator/NuclearCentrifugeComponent.cs): relabelled MIT as in HardLight b602e8d485
 - [`Content.Server/_FarHorizons/Power/Generation/FissionGenerator/NuclearCentrifugeSystem.cs`](../../Content.Server/_FarHorizons/Power/Generation/FissionGenerator/NuclearCentrifugeSystem.cs): relabelled MIT as in HardLight b602e8d485
@@ -374,7 +377,9 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - only worn magboots apply, so boots toggled in hand leave no alert behind
 - [`Content.Shared/Construction/Steps/ArbitraryInsertConstructionGraphStep.cs`](../../Content.Shared/Construction/Steps/ArbitraryInsertConstructionGraphStep.cs): step names may be loc keys or plain text
 - [`Content.Shared/Damage/Systems/DamageableSystem.cs`](../../Content.Shared/Damage/Systems/DamageableSystem.cs): restore the licence header removed by Kill Spdx
-- [`Content.Shared/DisplacementMap/DisplacementData.cs`](../../Content.Shared/DisplacementMap/DisplacementData.cs): wizden#38042, the stencil one draws nothing in UI sprite views
+- [`Content.Shared/DisplacementMap/DisplacementData.cs`](../../Content.Shared/DisplacementMap/DisplacementData.cs)
+  - wizden#38042, the stencil one draws nothing in UI sprite views
+  - wizden#34876, the shader for layers that were unshaded, as a layer can only have one
 - [`Content.Shared/DoAfter/SharedDoAfterSystem.Update.cs`](../../Content.Shared/DoAfter/SharedDoAfterSystem.Update.cs)
   - drifting doesn't interrupt work on yourself
   - a finishing do-after can start one on another entity, which added to the query mid-loop and threw
@@ -615,7 +620,9 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - gas leak event disabled
   - vent clog event disabled
 - [`Resources/Prototypes/_NF/Guidebook/rules.yml`](../../Resources/Prototypes/_NF/Guidebook/rules.yml): Frontier ruleset is unused, only MonolithRuleset is shown in-game and on Symphony
-- [`Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml`](../../Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml): Adds colorable station rep cap for vagrants
+- [`Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml`](../../Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml)
+  - Adds custom armor vest and armored labcoat for vagrants
+  - Adds colorable station rep cap for vagrants
 - [`Resources/Prototypes/_NF/Loadouts/mercenary_loadout_groups.yml`](../../Resources/Prototypes/_NF/Loadouts/mercenary_loadout_groups.yml): Adds colorable station rep cap for vagrants
 - [`Resources/Prototypes/_NF/Loadouts/pilot_loadout_groups.yml`](../../Resources/Prototypes/_NF/Loadouts/pilot_loadout_groups.yml): Adds colorable station rep cap for vagrants
 - [`Resources/Prototypes/_NF/Recipes/Lathes/misc.yml`](../../Resources/Prototypes/_NF/Recipes/Lathes/misc.yml): Add whistle to mercfab and vend

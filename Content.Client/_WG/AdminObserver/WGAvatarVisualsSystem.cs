@@ -14,7 +14,8 @@ namespace Content.Client._WG.AdminObserver;
 
 /// <summary>
 /// Draws a manifested observer as its avatar: an object or mob prototype's default sprite copied onto it, and its
-/// own sprite put back when it hides. The copy is the prototype's look as written; it does not animate with state.
+/// own sprite put back when it hides. The copy is the prototype's look as written; it does not animate with state,
+/// but for the rest pose of a prototype that has a <see cref="WGAvatarRestComponent"/>.
 /// </summary>
 public sealed partial class WGAvatarVisualsSystem : EntitySystem
 {
@@ -26,8 +27,9 @@ public sealed partial class WGAvatarVisualsSystem : EntitySystem
     [Dependency] private HandsSystem _hands = default!;
     [Dependency] private SpriteSystem _sprite = default!;
 
-    /// <summary>Layers with this shader are displacement maps, which must keep it to work.</summary>
+    /// <summary>Layers with these shaders are displacement maps, which must keep it to work.</summary>
     private const string DisplacementShader = "DisplacedDraw";
+    private const string UnshadedDisplacementShader = "WGMarkingGlowDisplaced";
 
     /// <summary>How often a character avatar's sprite is copied from its body again.</summary>
     private static readonly TimeSpan BodyRefresh = TimeSpan.FromSeconds(0.5);
@@ -40,7 +42,7 @@ public sealed partial class WGAvatarVisualsSystem : EntitySystem
         while (query.MoveNext(out var uid, out var manifested, out var sprite))
         {
             var hologram = TryComp<WGStaffMarkerComponent>(uid, out var marker) && (marker.Visuals & WGMarkerVisuals.Hologram) != 0;
-            var look = new WGAvatarLook(manifested.Kind, manifested.Prototype, manifested.Body, hologram);
+            var look = new WGAvatarLook(manifested.Kind, manifested.Prototype, manifested.Body, hologram, manifested.Resting);
             var visuals = EnsureComp<WGAvatarVisualsComponent>(uid);
 
             // A character's body can be dressed while it is shown, and may reach this client after the observer does.
@@ -89,6 +91,10 @@ public sealed partial class WGAvatarVisualsSystem : EntitySystem
             ForgetWorn(ent, strip: false);
             _sprite.CopySprite((EntityUid.Invalid, source), (ent.Owner, ent.Comp));
             visuals.Replaced = true;
+
+            // The copy is the standing look, so getting up is the copy alone; either way the animation starts over.
+            if (look.Resting && prototype.TryComp<WGAvatarRestComponent>(out var rest, _factory))
+                _sprite.LayerSetRsiState((ent.Owner, ent.Comp), rest.Layer, rest.RestState);
         }
         else if (look.Kind == WGAvatarKind.Character && TryComp<SpriteComponent>(look.Body, out var body))
         {
@@ -111,7 +117,7 @@ public sealed partial class WGAvatarVisualsSystem : EntitySystem
     {
         for (var i = 0; ent.Comp.TryGetLayer(i, out var layer); i++)
         {
-            if (layer.ShaderPrototype != DisplacementShader)
+            if (layer.ShaderPrototype != DisplacementShader && layer.ShaderPrototype != UnshadedDisplacementShader)
                 ent.Comp.LayerSetShader(i, "unshaded");
         }
     }

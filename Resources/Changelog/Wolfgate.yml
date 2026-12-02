@@ -9977,3 +9977,186 @@ Entries:
   id: 100636
   time: '2026-11-30T21:22:02.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/924
+- author: antanananat
+  changes:
+    - type: Tweak
+      message: >-
+        The SSY Echidna has been tweaked in a few ways, fixing some thrusters,
+        removing 57mm Dravons, making the Charon unlinkable, and others
+  id: 100637
+  time: '2026-11-30T23:58:39.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/931
+- author: antanananat
+  changes:
+    - type: Fix
+      message: CSEC Lightning's repair snapshot is correct now
+    - type: Fix
+      message: >-
+        VOX Vraktritaat? Varkreetat...Vraaa...the VOX ship. If you choose a crew
+        spawn it doesn't throw you into space anymore.
+  id: 100638
+  time: '2026-12-01T01:02:41.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/933
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Glowing parts of clothing and held items now glow on characters with
+        digitigrade legs and other reshaped bodies.
+    - type: Fix
+      message: >-
+        Jumpsuits keep their glowing parts when the sleeves are rolled up or the
+        top is rolled down.
+    - type: Fix
+      message: Glowing leg markings now fit digitigrade legs.
+  id: 100639
+  time: '2026-12-01T11:17:43.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/928
+- author: mnemosynium
+  changes:
+    - type: Add
+      message: >-
+        Trade goods and cargo trading crates can be strapped onto luggage
+        trolleys.
+    - type: Add
+      message: >-
+        Click a luggage trolley while holding or dragging a crate to strap it
+        on.
+    - type: Add
+      message: >-
+        Click a luggage tug or its last trolley while dragging a trolley to
+        couple it.
+    - type: Add
+      message: Alt-click a strapped crate to take it off.
+    - type: Tweak
+      message: Crates sit on top of luggage trolleys instead of covering them.
+    - type: Fix
+      message: Trade goods no longer turn sideways on a towed trolley.
+  id: 100640
+  time: '2026-12-01T11:18:20.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/922
+- author: Sushiburger
+  changes:
+    - type: Add
+      message: Armored Labcoat, Custom Armor Vest, Pilot Cap for Vagrants
+  id: 100641
+  time: '2026-12-01T12:28:06.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/925
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        Text typed in square brackets in speech, whispers and emotes now shows
+        as typed instead of changing how the message looks for everyone else.
+    - type: Fix
+      message: >-
+        A chat message that's too long is no longer erased; it stays in the box
+        so you can shorten it.
+  id: 100642
+  time: '2026-12-01T16:37:42.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/917
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Chat filters. Click the funnel beside the chat box and tick your name,
+        job, faction, company or ship, or add your own words, to highlight
+        messages that mention them. Old highlight keywords are kept.
+    - type: Add
+      message: >-
+        Chat window options under Options, Wolfgate, Chat: opacity, fading the
+        background when your cursor is away, and fading the whole window except
+        messages that match your filters.
+    - type: Remove
+      message: >-
+        The "Automatically fill highlights" option. The name and job filters
+        replace it.
+  id: 100643
+  time: '2026-12-01T16:43:18.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/936
+- author: ImogenOC
+  changes:
+    - type: Add
+      message: >-
+        Admins can call an emergency shift end. Everyone gets a panel to sell
+        their ship and vehicles from anywhere, bank their cash and tickets,
+        collect contract pay, use their deposit boxes and go to cryo before the
+        round ends.
+  id: 100644
+  time: '2026-12-01T21:16:29.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/934
+- author: Kepteyn
+  changes:
+    - type: Add
+      message: Added the Mayweather Cargo Tug cargo ship. replaces the Argent.
+  id: 100645
+  time: '2026-12-01T22:16:45.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/772
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: The Subtle composer now opens with the minus key by default.
+    - type: Tweak
+      message: >-
+        NPC pilots and gunners now sit and buckle in at their consoles, so rams
+        and explosions no longer knock them over.
+  id: 100646
+  time: '2026-12-01T23:37:32.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/938
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        Characters of every species, IPCs included, are now at least 18 years
+        old.
+  id: 100647
+  time: '2026-12-02T00:15:14.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/923
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        TSFMC and PDV portable uplinks only work on a grid with your faction's
+        requisition station.
+    - type: Fix
+      message: >-
+        A ship you hack with a hacking dart, NPC ships included, can no longer
+        fire on you, even by leading its shots.
+    - type: Fix
+      message: >-
+        Using a kit's autosurgeon no longer makes you lose a paid-for implant at
+        the end of the round.
+    - type: Tweak
+      message: >-
+        Stripping someone while under optical camouflage only gives them a
+        small, nameless message.
+    - type: Add
+      message: >-
+        Security and diagnostic cybernetic eyes have an action to switch their
+        HUD off and on.
+    - type: Tweak
+      message: Photos in a photo album no longer burn or get destroyed by explosions.
+    - type: Tweak
+      message: CPR heals a little more suffocation damage.
+    - type: Add
+      message: >-
+        Synthetic repair kits and hydraulic fluid packs are sold on the TSF and
+        PDV uplinks and the MMC kiosk.
+    - type: Remove
+      message: >-
+        Removed the unused :l Letoferol radio channel; chimeras use the +
+        hivemind.
+    - type: Add
+      message: Crayons can rotate what they draw.
+  id: 100648
+  time: '2026-12-02T10:07:34.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/942
+- author: Layla-Veridian
+  changes:
+    - type: Add
+      message: >-
+        Admins can manifest as a hardlight holo-fox, and lie it down with the
+        rest key.
+  id: 100649
+  time: '2026-12-02T10:08:55.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/941
