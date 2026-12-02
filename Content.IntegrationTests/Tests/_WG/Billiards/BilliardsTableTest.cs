@@ -263,7 +263,10 @@ public sealed class BilliardsTableTest
         var map = await pair.CreateTestMap();
         var em = server.EntMan;
 
+        var ui = em.System<SharedUserInterfaceSystem>();
+
         EntityUid table = default;
+        EntityUid alice = default;
         List<BilliardsBall> before = default!;
 
         await server.WaitAssertion(() =>
@@ -271,12 +274,23 @@ public sealed class BilliardsTableTest
             var maps = em.System<SharedMapSystem>();
             for (var x = -1; x <= 1; x++)
             {
-                maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(x, 0), map.Tile.Tile);
+                for (var y = 0; y <= 1; y++)
+                {
+                    maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
+                }
             }
 
             table = em.SpawnEntity("WGBilliardsTable", new EntityCoordinates(map.Grid.Owner, 0.5f, 0.5f));
+            alice = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid.Owner, 0.5f, 1.5f));
+            var cue = em.SpawnEntity("WGBilliardsCue", em.GetComponent<TransformComponent>(alice).Coordinates);
+            Assert.That(em.System<SharedHandsSystem>().TryPickupAnyHand(alice, cue), Is.True);
+
+            // A real game: Alice starts it, so she is seated and the rack waits for her break.
+            em.EventBus.RaiseLocalEvent(table, new ActivateInWorldEvent(alice, table, true));
+            ui.RaiseUiMessage(table, WGBilliardsUiKey.Key, new BilliardsNewGameMessage(BilliardsMode.Casual) { Actor = alice });
             var comp = em.GetComponent<WGBilliardsTableComponent>(table);
-            comp.Mode = BilliardsMode.Casual;
+            Assert.That(comp.Mode, Is.EqualTo(BilliardsMode.Casual));
+            Assert.That(comp.AwaitingBreak, Is.True);
             before = new List<BilliardsBall>(comp.Balls);
 
             var tooSoft = new Content.Server._WG.Billiards.WGGridJoltEvent(map.Grid.Owner, new Vector2(0.05f, 0f));
@@ -297,7 +311,7 @@ public sealed class BilliardsTableTest
             var comp = em.GetComponent<WGBilliardsTableComponent>(table);
             Assert.That(comp.ShotEnd, Is.Null, "The jolt should have settled.");
             Assert.That(comp.Jolt, Is.EqualTo(Vector2.Zero));
-            Assert.That(comp.AwaitingBreak, Is.False, "A jolt is not the break.");
+            Assert.That(comp.AwaitingBreak, Is.True, "A jolt used up Alice's break.");
 
             var moved = 0;
             for (var ball = 0; ball < BilliardsSimulation.BallCount; ball++)
@@ -307,6 +321,24 @@ public sealed class BilliardsTableTest
             }
 
             Assert.That(moved, Is.GreaterThan(1), "The jolt should move the balls.");
+
+            if (comp.BallInHand)
+            {
+                var spot = BilliardsSimulation.FreeSpot(comp.Balls, BilliardsSimulation.HeadSpot);
+                ui.RaiseUiMessage(table, WGBilliardsUiKey.Key, new BilliardsPlaceCueMessage(spot) { Actor = alice });
+            }
+
+            ui.RaiseUiMessage(table, WGBilliardsUiKey.Key, new BilliardsShootMessage(Vector2.UnitX, 1f) { Actor = alice });
+            Assert.That(comp.ShotEnd, Is.Not.Null, "Alice's break should be rolling.");
+        });
+
+        await pair.RunSeconds(BilliardsSimulation.MaxSeconds + 1f);
+
+        await server.WaitAssertion(() =>
+        {
+            var comp = em.GetComponent<WGBilliardsTableComponent>(table);
+            Assert.That(comp.ShotEnd, Is.Null);
+            Assert.That(comp.AwaitingBreak, Is.False, "Alice's shot after the jolt should count as the break.");
         });
 
         await pair.CleanReturnAsync();

@@ -102,8 +102,13 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
             return ent;
 
         CollectPieces(ent, _pieces);
-        var root = _pieces[0];
-        foreach (var piece in _pieces)
+        return RootOf(_pieces);
+    }
+
+    private static EntityUid RootOf(List<(EntityUid Uid, Vector2i Tile)> pieces)
+    {
+        var root = pieces[0];
+        foreach (var piece in pieces)
         {
             if (piece.Tile.Y < root.Tile.Y || piece.Tile.Y == root.Tile.Y && piece.Tile.X < root.Tile.X)
                 root = piece;
@@ -272,22 +277,26 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
     /// <summary>Whether this piece is the one holding the table's game. Messages to other pieces are ignored.</summary>
     private bool IsRoot(Entity<WGBilliardsTableComponent> ent)
     {
-        // A cluster pushed past the limit mid-game holds no game, so its pieces' open windows can't keep playing.
-        if (ent.Comp.MultiTile && !CollectPieces(ent, _pieces))
-            return false;
+        if (!ent.Comp.MultiTile)
+            return true;
 
-        return GetRoot(ent) == ent.Owner;
+        // A cluster pushed past the limit mid-game holds no game, so its pieces' open windows can't keep playing.
+        return CollectPieces(ent, _pieces) && RootOf(_pieces) == ent.Owner;
     }
 
-    /// <summary>Whether the target stands within range of any piece of the table. Never, for an oversized cluster.</summary>
+    /// <summary>
+    /// Whether the target stands within range of any piece of the table. Never, from a piece that no longer holds
+    /// the game (the table grew or joined another) or from an oversized cluster, so their windows close.
+    /// </summary>
     private bool NearTable(Entity<WGBilliardsTableComponent> ent, EntityUid target, float range)
     {
         if (!ent.Comp.MultiTile)
             return _transform.InRange(ent.Owner, target, range);
 
         var pieces = new List<(EntityUid Uid, Vector2i Tile)>();
-        if (!CollectPieces(ent, pieces))
+        if (!CollectPieces(ent, pieces) || RootOf(pieces) != ent.Owner)
             return false;
+
         var at = _transform.GetMapCoordinates(target);
         foreach (var piece in pieces)
         {
