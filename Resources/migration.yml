@@ -5298,3 +5298,9 @@ WGPoolCue: WGBilliardsCue
 WGPoolTableFlatpack: WGBilliardsTableFlatpack
 WGPoolTableKit: WGBilliardsTableKit
 # WOLFGATE END
+
+# WOLFGATE(Moyo) START: the Moyo gave its liver and kidneys up to the vent and the macrochondria
+# 2026-11-24
+WGOrganMoyoLiver: null
+WGOrganMoyoKidneys: null
+# WOLFGATE END
