@@ -154,8 +154,10 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
         if (table.Mode == BilliardsMode.Freeplay)
             return true;
 
+        var index = PlayerIndex(table, user);
         return table.Mode != BilliardsMode.Unselected
-               && !table.Finished && PlayerIndex(table, user) == table.Turn;
+               && !table.Finished && index >= 0 && index == table.Turn
+               && (table.Mode != BilliardsMode.Killer || table.Players[index].Score > 0);
     }
 
     public bool IsAiming(Entity<WGBilliardsTableComponent> ent)
@@ -220,6 +222,18 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
             if (table.Mode != BilliardsMode.Killer || table.Players[table.Turn].Score > 0)
                 return;
         }
+    }
+
+    /// <summary>In Killer, moves the turn off a player with no lives left. With nobody alive seated, the rack waits.</summary>
+    private static void TurnToLiving(WGBilliardsTableComponent table)
+    {
+        if (table.Mode != BilliardsMode.Killer || table.Finished || table.Players.Count == 0)
+            return;
+
+        if (table.Turn < table.Players.Count && table.Players[table.Turn].Score > 0)
+            return;
+
+        AdvanceTurn(table);
     }
 
     protected void Finish(Entity<WGBilliardsTableComponent> ent, int winner, EntityUid? user = null)
@@ -597,6 +611,7 @@ public abstract class SharedBilliardsTableSystem : EntitySystem
             score = StartingScore(table, table.Mode);
 
         table.Players.Add(new BilliardsPlayer(netActor, name, score));
+        TurnToLiving(table);
         table.LastActivity = Timing.CurTime;
         Dirty(ent);
         UpdateUi(ent);

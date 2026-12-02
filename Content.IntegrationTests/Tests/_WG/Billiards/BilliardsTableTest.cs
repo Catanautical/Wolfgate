@@ -256,6 +256,71 @@ public sealed class BilliardsTableTest
     }
 
     [Test]
+    public async Task EliminatedKillerPlayerCannotTakeTheTurnOnRejoining()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = em.System<SharedMapSystem>();
+            var ui = em.System<SharedUserInterfaceSystem>();
+            var hands = em.System<SharedHandsSystem>();
+            for (var x = -1; x <= 1; x++)
+            {
+                for (var y = 0; y <= 1; y++)
+                {
+                    maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(x, y), map.Tile.Tile);
+                }
+            }
+
+            var table = em.SpawnEntity("WGBilliardsTable", new EntityCoordinates(map.Grid.Owner, 0.5f, 0.5f));
+            var comp = em.GetComponent<WGBilliardsTableComponent>(table);
+            var players = new EntityUid[3];
+            for (var i = 0; i < players.Length; i++)
+            {
+                players[i] = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid.Owner, i - 0.5f, 1.5f));
+                var cue = em.SpawnEntity("WGBilliardsCue", em.GetComponent<TransformComponent>(players[i]).Coordinates);
+                Assert.That(hands.TryPickupAnyHand(players[i], cue), Is.True);
+                em.EventBus.RaiseLocalEvent(table, new ActivateInWorldEvent(players[i], table, true));
+            }
+
+            var (a, b, c) = (players[0], players[1], players[2]);
+            void Send(EntityUid actor, BoundUserInterfaceMessage message)
+            {
+                message.Actor = actor;
+                ui.RaiseUiMessage(table, WGBilliardsUiKey.Key, message);
+            }
+
+            Send(a, new BilliardsNewGameMessage(BilliardsMode.Killer));
+            Send(b, new BilliardsJoinMessage());
+            Send(c, new BilliardsJoinMessage());
+            Assert.That(comp.Players, Has.Count.EqualTo(3));
+
+            // A is out of lives; then everyone walks away from the unfinished rack.
+            comp.Players[0] = comp.Players[0] with { Score = 0 };
+            Send(a, new BilliardsLeaveMessage());
+            Send(b, new BilliardsLeaveMessage());
+            Send(c, new BilliardsLeaveMessage());
+            Assert.That(comp.Players, Is.Empty);
+            Assert.That(comp.Finished, Is.False);
+
+            Send(a, new BilliardsJoinMessage());
+            Send(a, new BilliardsShootMessage(Vector2.UnitX, 1f));
+            Assert.That(comp.ShotEnd, Is.Null, "A has no lives left and shot anyway.");
+
+            Send(b, new BilliardsJoinMessage());
+            Assert.That(comp.Players[comp.Turn].Entity, Is.EqualTo(em.GetNetEntity(b)), "The turn should pass to B, who is alive.");
+            Send(b, new BilliardsShootMessage(Vector2.UnitX, 1f));
+            Assert.That(comp.ShotEnd, Is.Not.Null, "B should be able to shoot.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task GridJoltRollsTheBallsWithoutTakingATurn()
     {
         await using var pair = await PoolManager.GetServerClient();
