@@ -88,7 +88,7 @@ public sealed partial class WGUndergroundBaseSystem : EntitySystem
     }
 
     /// <summary>During a raid window and the lockdown after it, the UndergroundVend sells nothing.</summary>
-    private void OnUiMessageAttempt(BoundUserInterfaceMessageAttempt args)
+    private void OnUiMessageAttempt(ref BoundUserInterfaceMessageAttempt args)
     {
         if (args.Cancelled
             || args.Message is not StoreBuyListingMessage
