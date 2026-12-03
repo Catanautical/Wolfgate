@@ -256,7 +256,9 @@ public sealed class WGChatInputEdit : Control
         // player's saved keybinds: it stops at the first one handled. Either sends, so the order doesn't matter.
         if (args.Function == EngineKeyFunctions.TextSubmit || args.Function == EngineKeyFunctions.TextNewline)
         {
-            if (!_submitHeld)
+            // A key goes to the control under the mouse when nothing has the keyboard, so an unfocused box still
+            // hears Enter; it neither sends nor takes the new line then.
+            if (!_submitHeld && _edit.HasKeyboardFocus())
             {
                 _submitHeld = true;
                 Submit();
@@ -268,7 +270,9 @@ public sealed class WGChatInputEdit : Control
 
         if (args.Function == ContentKeyFunctions.WGChatNewline)
         {
-            _edit.InsertAtCursor("\n");
+            if (_edit.HasKeyboardFocus())
+                _edit.InsertAtCursor("\n");
+
             args.Handle();
             return;
         }
@@ -381,7 +385,9 @@ public sealed class WGChatInputEdit : Control
         if (focused != _hadFocus)
         {
             _hadFocus = focused;
-            _submitHeld = false; // a key-up missed while the box was away must not block the next Enter
+            // A key-up missed while the box was away must not block the next Enter.
+            if (focused)
+                _submitHeld = false;
             var focusArgs = new WGChatInputEventArgs(this, Text);
             if (focused)
                 OnFocusEnter?.Invoke(focusArgs);

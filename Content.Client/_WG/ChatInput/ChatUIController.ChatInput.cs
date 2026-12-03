@@ -27,8 +27,18 @@ public sealed partial class ChatUIController
     /// <summary>A Subtle written but not sent; the next Subtle composer starts from it, and it never goes to the chat box.</summary>
     public string WgSubtleDraft { get; set; } = string.Empty;
 
-    /// <summary>The target the last subtle emote was sent to or set to; the next composer starts on it.</summary>
-    public WGSubtleChoice? WgLastSubtleChoice { get; set; }
+    /// <summary>The target the last subtle emote was set to, and the body it was set for.</summary>
+    private (EntityUid Owner, WGSubtleChoice Choice)? _wgLastSubtle;
+
+    /// <summary>
+    /// The target the last subtle emote was sent to or set to; the next composer starts on it. It belongs to the body
+    /// that picked it, so a new body or round starts over.
+    /// </summary>
+    public WGSubtleChoice? WgLastSubtleChoice
+    {
+        get => _wgLastSubtle is { } last && last.Owner == _player.LocalEntity ? last.Choice : null;
+        set => _wgLastSubtle = value is { } choice && _player.LocalEntity is { } owner ? (owner, choice) : null;
+    }
 
     /// <summary>The chat input, the text as typed, when it went, and how the composer was set if it came from there.</summary>
     private sealed record WgSent(ChatInputBox Box, string Text, TimeSpan At, WGComposeDraft? Composer);

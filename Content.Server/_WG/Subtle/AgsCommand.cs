@@ -10,7 +10,7 @@ namespace Content.Server._WG.Subtle;
 /// person in view. The chat composer sends it; the first argument is the reach: <c>near</c>, <c>tile</c> or the
 /// target's entity id.
 /// </summary>
-[AnyCommand]
+[AnyCommand, Virtual]
 public partial class AgsCommand : LocalizedEntityCommands
 {
     [Dependency] private SubtleSystem _subtle = default!;

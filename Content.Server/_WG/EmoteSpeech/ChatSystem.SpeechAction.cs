@@ -1,6 +1,7 @@
 using Content.Shared._WG.EmoteSpeech;
 using Content.Shared.Chat;
 using Content.Shared.Database;
+using Content.Shared.Radio.Components;
 using Robust.Shared.Player;
 
 namespace Content.Server.Chat.Systems;
@@ -18,7 +19,9 @@ public sealed partial class ChatSystem
     private void WgBeginSpeechAction(EntityUid source, ref string message, bool hideLog)
     {
         _wgSpeechAction = null;
-        if (!WGSpeechAction.TrySplit(message, out var action, out var speech))
+
+        // A radio speaker says again words whose action was already taken off; an asterisk left in them is text.
+        if (HasComp<RadioSpeakerComponent>(source) || !WGSpeechAction.TrySplit(message, out var action, out var speech))
             return;
 
         // The action is seen rather than heard, so it is never garbled or accented; the words are.

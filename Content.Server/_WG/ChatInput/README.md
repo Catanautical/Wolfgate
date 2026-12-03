@@ -11,7 +11,9 @@ spaces when the message is sent (`ChatUIController.WgFoldNewlines`).
 
 - **Enter.** Return is bound to both `TextNewline` and `TextSubmit` at the same priority. The engine tries a key's
   bindings in an order that depends on the player's saved keybinds and stops at the first one handled, so the input
-  sends on either; a held Enter sends once (`WGChatInputEdit.EditKeyBindDown`). Before this, a player whose keybinds put
+  sends on either; a held Enter sends once, and only a focused box sends (a key goes to the control under the mouse
+  when nothing has the keyboard) (`WGChatInputEdit.EditKeyBindDown`). A composer opened by that Enter, for a Subtle,
+  ignores its key repeats until it is let go. Before this, a player whose keybinds put
   `TextNewline` first couldn't send at all until they deleted their keybinds file.
 - **Ctrl+Backspace.** The engine's `TextEdit` deletes nothing with the caret at the end of the text (it checks
   `Index < TextLength` where it means `> 0`), so the input and the composer delete the word themselves, by the engine's

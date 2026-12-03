@@ -25,7 +25,8 @@ The other way round, an action typed before speech takes the speech verb's place
   `SendEntityWhisper` (the radio path) and holds it for that one message; `ChatSystem.WrapMessage` and
   `RadioSystem.WrapRadioMessage` use it as the verb. A whisper's wrap has "whispers" written into it rather than a verb,
   so a whisper with an action swaps to a wrap that takes the action there (`ChatSystem.WgWhisperActionWrap`,
-  `wg-emote-speech-whisper-action-wrap`).
+  `wg-emote-speech-whisper-action-wrap`). A radio speaker repeating what it hears takes no action of its own: the
+  sender's was already taken off, and an asterisk left in the words is text.
 - **Emotes:** typing `*sighs*Hey` with Local selected goes to the Emotes channel as `sighs*Hey`; an emote without quotes
   that splits this way has the words after the asterisk quoted, so it speaks them. The composer's preview shows both.
 

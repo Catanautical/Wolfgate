@@ -10,6 +10,7 @@ using Content.Shared.Chat;
 using Content.Shared.Input;
 using Content.Shared.Radio;
 using Robust.Client.Graphics;
+using Robust.Client.Input;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -38,6 +39,7 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IEntityManager _entities = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IInputManager _input = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
 
@@ -91,6 +93,12 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
 
     /// <summary>Whether this window has told the typing indicator the player is writing here.</summary>
     private bool _typingShown;
+
+    /// <summary>
+    /// Enter was down when the window opened, as when a Subtle sent from the chat box opens it. Its key repeats would
+    /// type new lines here, so they are ignored until it is let go.
+    /// </summary>
+    private bool _enterHeld;
 
     /// <summary>The colour of an AGS, in the chat log and around the editor.</summary>
     public static readonly Color AgsColor = Color.FromHex("#e3a3c7");
@@ -292,8 +300,15 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
             Refresh();
             ShowTyping();
         };
+        _enterHeld = EnterDown();
         _text.OnKeyBindDown += args =>
         {
+            if (_enterHeld && args.Function == EngineKeyFunctions.TextNewline)
+            {
+                args.Handle();
+                return;
+            }
+
             // Shift+Enter starts a new line here too, as it does in the chat box.
             if (args.Function == ContentKeyFunctions.WGChatNewline)
             {
@@ -337,11 +352,16 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     {
         base.FrameUpdate(args);
 
-        // Clicking away from the editor stops the typing indicator; the next key starts it again.
+        if (_enterHeld && !EnterDown())
+            _enterHeld = false;
+
+        // Clicking away from the editor stops the typing indicator; the next key starts it again. Moving to the chat
+        // box leaves it to the chat box, which has just said it is focused.
         if (_typingShown && !_text.HasKeyboardFocus())
         {
             _typingShown = false;
-            _chat.NotifyChatFocus(false);
+            if (!InChatBox(UserInterfaceManager.KeyboardFocused))
+                _chat.NotifyChatFocus(false);
         }
 
         // A key that opened the window types its own character this frame, so the text box is focused after it.
@@ -602,6 +622,33 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         return new WGSubtleChoice(true, WGAgsReach.Near, NetEntity.Invalid, null);
     }
 
+    /// <summary>Whether Enter is down, by either of the functions bound to it.</summary>
+    private bool EnterDown()
+    {
+        foreach (var function in new[] { EngineKeyFunctions.TextNewline, EngineKeyFunctions.TextSubmit })
+        {
+            foreach (var binding in _input.GetKeyBindings(function))
+            {
+                if (binding.State == BoundKeyState.Down)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="control"/> is part of the chat box this window writes for.</summary>
+    private bool InChatBox(Control? control)
+    {
+        for (var at = control; at != null; at = at.Parent)
+        {
+            if (at == _box)
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Shows the typing indicator while the player writes here, as the chat box does.</summary>
     private void ShowTyping()
     {
@@ -794,7 +841,8 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         if (_typingShown)
         {
             _typingShown = false;
-            _chat.NotifyChatFocus(false);
+            if (!InChatBox(UserInterfaceManager.KeyboardFocused))
+                _chat.NotifyChatFocus(false);
         }
 
         var text = Text;
