@@ -27,6 +27,9 @@ public sealed partial class ChatUIController
     /// <summary>A Subtle written but not sent; the next Subtle composer starts from it, and it never goes to the chat box.</summary>
     public string WgSubtleDraft { get; set; } = string.Empty;
 
+    /// <summary>The target the last subtle emote was sent to or set to; the next composer starts on it.</summary>
+    public WGSubtleChoice? WgLastSubtleChoice { get; set; }
+
     /// <summary>The chat input, the text as typed, when it went, and how the composer was set if it came from there.</summary>
     private sealed record WgSent(ChatInputBox Box, string Text, TimeSpan At, WGComposeDraft? Composer);
 
@@ -52,6 +55,8 @@ public sealed partial class ChatUIController
         if (channel == ChatSelectChannel.Console)
             return null;
 
+        // A ghost's Local goes to dead chat, as the server sends it.
+        channel = MapLocalIfGhost(channel);
         if ((CanSendChannels & channel) == 0)
         {
             return Loc.GetString("wg-chat-refused-channel",
@@ -142,9 +147,10 @@ public sealed partial class ChatUIController
 
         text = WgFoldNewlines(channel, text);
         _wgLastSent = new WgSent(box, raw, _timing.RealTime, new WGComposeDraft(picked, subtle, radio?.ID));
+        _typingIndicator?.ClientSubmittedChatText();
 
-        if (subtle is { Subtler: true } subtler)
-            _wgConsole.ExecuteCommand($"subtler {subtler.CommandWord} \"{CommandParsing.Escape(text)}\"");
+        if (subtle is { Ags: true } ags)
+            _wgConsole.ExecuteCommand($"ags {ags.CommandWord} \"{CommandParsing.Escape(text)}\"");
         else
             _manager.SendMessage(text, channel);
 

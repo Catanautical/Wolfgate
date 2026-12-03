@@ -1,4 +1,5 @@
 using Content.Shared._WG.EmoteSpeech;
+using Content.Shared.Chat;
 using Content.Shared.Database;
 using Robust.Shared.Player;
 
@@ -38,6 +39,23 @@ public sealed partial class ChatSystem
     public string? WgSpeechActionVerb(EntityUid source)
     {
         return _wgSpeechAction is { } held && held.Source == source ? held.Verb : null;
+    }
+
+    /// <summary>
+    /// A whisper's wrap has "whispers" written into it rather than a verb, so a whisper with an action swaps it for a
+    /// wrap that takes the action in its place. Any other wrap is left as it is.
+    /// </summary>
+    private LocId WgWhisperActionWrap(LocId wrapId, InGameICChatType chatType, EntityUid source)
+    {
+        if (chatType != InGameICChatType.Whisper || WgSpeechActionVerb(source) == null)
+            return wrapId;
+
+        return wrapId.Id switch
+        {
+            "chat-manager-entity-whisper-wrap-message" => "wg-emote-speech-whisper-action-wrap",
+            "chat-manager-entity-whisper-unknown-wrap-message" => "wg-emote-speech-whisper-unknown-action-wrap",
+            _ => wrapId,
+        };
     }
 
     /// <summary>

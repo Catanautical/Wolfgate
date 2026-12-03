@@ -7,7 +7,9 @@ using Content.Shared._WG.ChatInput;
 using Content.Shared._WG.ChatLimits;
 using Content.Shared._WG.Subtle;
 using Content.Shared.Chat;
+using Content.Shared.Input;
 using Content.Shared.Radio;
+using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -29,7 +31,7 @@ public readonly record struct WGComposeDraft(ChatSelectChannel Channel, WGSubtle
 /// <summary>
 /// A larger editor for long messages, opened from beside the chat input. It picks its own channel, buttons apply the
 /// emphasis, and a preview shows the message as the chat log will. For a subtle emote the channel list gives way to a
-/// target list: a Subtle, or a Subtler for the people around, on the same tile, or one person in view.
+/// target list: a Subtle, or an AGS for the people around, on the same tile, or one person in view.
 /// </summary>
 public sealed partial class WGChatComposeWindow : DefaultWindow
 {
@@ -83,6 +85,15 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     private WGSubtleChoice _reach = WGSubtleChoice.Subtle;
     private bool _subtle;
     private bool _sent;
+
+    /// <summary>The frame around the editor, drawn in the AGS colour while an AGS is picked.</summary>
+    private readonly StyleBoxFlat _agsFrame = new() { BorderThickness = new Thickness(2) };
+
+    /// <summary>Whether this window has told the typing indicator the player is writing here.</summary>
+    private bool _typingShown;
+
+    /// <summary>The colour of an AGS, in the chat log and around the editor.</summary>
+    public static readonly Color AgsColor = Color.FromHex("#e3a3c7");
 
     /// <summary>The frame the window opened in; the text box takes the focus a frame later, after the key that opened it.</summary>
     private uint? _openedFrame;
@@ -192,7 +203,13 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
             Children =
             {
                 toolbar,
-                _textPanel,
+                new PanelContainer
+                {
+                    VerticalExpand = true,
+                    SizeFlagsStretchRatio = 3,
+                    PanelOverride = _agsFrame,
+                    Children = { _textPanel },
+                },
                 _refusal,
                 _note,
                 new Label { Text = Loc.GetString("wg-chat-compose-preview"), StyleClasses = { StyleNano.StyleClassLabelSubText } },
@@ -250,6 +267,8 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         FillChannels();
         if (draft?.Subtle is { } reach)
             _reach = reach;
+        else if (_chat.WgLastSubtleChoice is { } last)
+            _reach = RememberedReach(last);
 
         // The composer takes the chat box's draft, and closing it gives the draft back. A subtle emote only takes it
         // from a chat box on Subtle: any other draft is bound for another channel, and stays where it is.
@@ -271,9 +290,26 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         {
             _refusal.Visible = false;
             Refresh();
+            ShowTyping();
         };
         _text.OnKeyBindDown += args =>
         {
+            // Shift+Enter starts a new line here too, as it does in the chat box.
+            if (args.Function == ContentKeyFunctions.WGChatNewline)
+            {
+                _text.InsertAtCursor("\n");
+                args.Handle();
+                return;
+            }
+
+            if (args.Function == EngineKeyFunctions.TextWordBackspace && WGChatInputEdit.WordBackspace(_text))
+            {
+                _refusal.Visible = false;
+                Refresh();
+                args.Handle();
+                return;
+            }
+
             if (args.Function != EngineKeyFunctions.MultilineTextSubmit)
                 return;
 
@@ -300,6 +336,13 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
+
+        // Clicking away from the editor stops the typing indicator; the next key starts it again.
+        if (_typingShown && !_text.HasKeyboardFocus())
+        {
+            _typingShown = false;
+            _chat.NotifyChatFocus(false);
+        }
 
         // A key that opened the window types its own character this frame, so the text box is focused after it.
         if (_openedFrame is { } opened && _timing.CurFrame != opened)
@@ -453,8 +496,8 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     }
 
     /// <summary>
-    /// Lists who a subtle emote can go to: a Subtle, a Subtler for the tiles around or the sender's own, and under
-    /// their own heading a Subtler for each person the server says is in view, or a line saying there is nobody. A
+    /// Lists who a subtle emote can go to: a Subtle, an AGS for the tiles around or the sender's own, and under
+    /// their own heading an AGS for each person the server says is in view, or a line saying there is nobody. A
     /// person picked earlier stays listed after walking out of view, so the choice never slides to a wider one; the
     /// server refuses the message if they are still gone when it is sent.
     /// </summary>
@@ -462,13 +505,13 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     {
         _reaches.Clear();
         _reaches.Add(WGSubtleChoice.Subtle);
-        _reaches.Add(new WGSubtleChoice(true, WGSubtlerReach.Near, NetEntity.Invalid, null));
-        _reaches.Add(new WGSubtleChoice(true, WGSubtlerReach.SameTile, NetEntity.Invalid, null));
+        _reaches.Add(new WGSubtleChoice(true, WGAgsReach.Near, NetEntity.Invalid, null));
+        _reaches.Add(new WGSubtleChoice(true, WGAgsReach.SameTile, NetEntity.Invalid, null));
         if (_subtleSystem != null)
         {
             foreach (var target in _subtleSystem.Targets)
             {
-                _reaches.Add(new WGSubtleChoice(true, WGSubtlerReach.Person, target.Entity, target.Name));
+                _reaches.Add(new WGSubtleChoice(true, WGAgsReach.Person, target.Entity, target.Name));
             }
         }
 
@@ -509,13 +552,13 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
 
     private static string ReachName(WGSubtleChoice choice)
     {
-        if (!choice.Subtler)
+        if (!choice.Ags)
             return Loc.GetString("wg-subtle-reach-subtle");
 
         return choice.Reach switch
         {
-            WGSubtlerReach.SameTile => Loc.GetString("wg-subtle-reach-tile"),
-            WGSubtlerReach.Person => Loc.GetString("wg-subtle-reach-person", ("name", choice.Name ?? string.Empty)),
+            WGAgsReach.SameTile => Loc.GetString("wg-subtle-reach-tile"),
+            WGAgsReach.Person => Loc.GetString("wg-subtle-reach-person", ("name", choice.Name ?? string.Empty)),
             _ => Loc.GetString("wg-subtle-reach-near"),
         };
     }
@@ -534,7 +577,41 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
 
         _reachPicker.SelectId(id);
         _reach = _reaches[id];
+        _chat.WgLastSubtleChoice = _reach;
         Refresh();
+    }
+
+    /// <summary>
+    /// The target the last subtle emote was set to, for a new one. A person no longer in view gives way to an AGS for
+    /// the tiles around, so the emote stays hidden from ghosts.
+    /// </summary>
+    private WGSubtleChoice RememberedReach(WGSubtleChoice last)
+    {
+        if (!last.Ags || last.Reach != WGAgsReach.Person)
+            return last;
+
+        if (_subtleSystem != null)
+        {
+            foreach (var target in _subtleSystem.Targets)
+            {
+                if (target.Entity == last.Target)
+                    return last;
+            }
+        }
+
+        return new WGSubtleChoice(true, WGAgsReach.Near, NetEntity.Invalid, null);
+    }
+
+    /// <summary>Shows the typing indicator while the player writes here, as the chat box does.</summary>
+    private void ShowTyping()
+    {
+        if (!_typingShown)
+        {
+            _typingShown = true;
+            _chat.NotifyChatFocus(true);
+        }
+
+        _chat.NotifyChatTextChange();
     }
 
     /// <summary>Turns the composer into a subtle emote's, with the target list where the channel list was, or back.</summary>
@@ -544,8 +621,6 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         _channelPicker.Visible = !subtle;
         _reachPicker.Visible = subtle;
         _refresh.Visible = subtle;
-        Title = Loc.GetString(subtle ? "wg-subtle-compose-title" : "wg-chat-compose-title");
-
         if (subtle)
         {
             FillReaches();
@@ -626,9 +701,15 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
 
         var folded = !WGChatPreview.KeepsNewlines(channel) && body.Contains('\n');
         _note.Visible = _subtle || !emphasis || folded;
+        // An AGS says so in the title and in a frame of its colour around the editor.
+        var ags = _subtle && _reach.Ags;
+        Title = Loc.GetString(ags ? "wg-ags-compose-title" : _subtle ? "wg-subtle-compose-title" : "wg-chat-compose-title");
+        _agsFrame.BorderColor = ags ? AgsColor : Color.Transparent;
+        _note.FontColorOverride = ags ? AgsColor : null;
+
         if (_subtle)
         {
-            _note.Text = Loc.GetString(_reach.Subtler ? "wg-subtle-note" : "wg-subtle-note-ghosts");
+            _note.Text = Loc.GetString(_reach.Ags ? "wg-subtle-note" : "wg-subtle-note-ghosts");
         }
         else if (_note.Visible)
         {
@@ -688,6 +769,9 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
         }
 
         _sent = true;
+        if (_subtle)
+            _chat.WgLastSubtleChoice = _reach;
+
         Close();
     }
 
@@ -706,6 +790,12 @@ public sealed partial class WGChatComposeWindow : DefaultWindow
     {
         if (_subtleSystem != null)
             _subtleSystem.TargetsChanged -= FillReaches;
+
+        if (_typingShown)
+        {
+            _typingShown = false;
+            _chat.NotifyChatFocus(false);
+        }
 
         var text = Text;
         if (_sent || text.Length == 0)

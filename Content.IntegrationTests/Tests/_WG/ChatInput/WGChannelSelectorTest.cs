@@ -5,10 +5,12 @@ using System.Numerics;
 using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.Client.UserInterface.Systems.Chat.Controls;
+using Content.Shared._WG.ChatInput;
 using Content.Shared.Chat;
 using Content.Shared.Radio;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Configuration;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 
@@ -48,31 +50,46 @@ public sealed class WGChannelSelectorTest
             button.Select(ChatSelectChannel.Local);
             Assert.That(button.WgRadioPrefix(), Is.EqualTo(";"), "Leaving Radio forgets the picked channel.");
 
-            // The characters left take the channel's place on the button while there is text, and give it back.
+            // With room to spare the button keeps the channel's name and only its bar moves; below a fifth of the
+            // limit the count takes the name's place, then turns red past it.
             button.UpdateChannelSelectButton(ChatSelectChannel.Local, null);
             var name = button.Text;
             var color = button.Modulate;
-            button.WgSetRemaining(ChannelSelectorButton.WgWarnRemaining + 1);
+            Assert.That(button.WgIconTexture, Is.Not.Null, "The button should show the channel's icon.");
+            button.WgSetRemaining(800, 1000);
             Assert.Multiple(() =>
             {
-                Assert.That(button.Text, Is.EqualTo((ChannelSelectorButton.WgWarnRemaining + 1).ToString()));
-                Assert.That(button.Modulate, Is.EqualTo(color), "With room to spare the count keeps the channel's colour.");
+                Assert.That(button.Text, Is.EqualTo(name), "With room to spare the name should stay.");
+                Assert.That(button.Modulate, Is.EqualTo(color));
                 Assert.That(button.ToolTip, Does.Contain(name!), "The tooltip should still name the channel.");
             });
-            button.WgSetRemaining(ChannelSelectorButton.WgWarnRemaining);
+            button.WgSetRemaining(199, 1000);
+            Assert.That(button.Text, Is.EqualTo("199"));
             Assert.That(button.Modulate, Is.EqualTo(StyleNano.ConcerningOrangeFore));
-            button.WgSetRemaining(-1);
+            button.WgSetRemaining(-1, 1000);
             Assert.That(button.Text, Is.EqualTo("-1"));
             Assert.That(button.Modulate, Is.EqualTo(StyleNano.DangerousRedFore));
 
             // A prefix typed meanwhile changes what the count stands in for, not the count.
             button.UpdateChannelSelectButton(ChatSelectChannel.OOC, null);
             Assert.That(button.Text, Is.EqualTo("-1"));
-            button.WgSetRemaining(null);
+            button.WgSetRemaining(null, 1000);
             Assert.That(button.Text, Does.Contain(ChannelSelectorButton.ChannelSelectorName(ChatSelectChannel.OOC)));
             button.UpdateChannelSelectButton(ChatSelectChannel.Local, null);
             Assert.That(button.Text, Is.EqualTo(name));
             Assert.That(button.Modulate, Is.EqualTo(color));
+
+            // The setting can show the count all the time, or never.
+            var cfg = client.ResolveDependency<IConfigurationManager>();
+            cfg.SetCVar(WGChatInputCVars.ShowRemaining, (int) WGChatRemainingMode.Always);
+            button.WgSetRemaining(800, 1000);
+            Assert.That(button.Text, Is.EqualTo("800"));
+            cfg.SetCVar(WGChatInputCVars.ShowRemaining, (int) WGChatRemainingMode.Never);
+            button.WgSetRemaining(100, 1000);
+            Assert.That(button.Text, Is.EqualTo(name));
+            Assert.That(button.Modulate, Is.EqualTo(StyleNano.ConcerningOrangeFore), "Never still warns in colour.");
+            cfg.SetCVar(WGChatInputCVars.ShowRemaining, (int) WGChatRemainingMode.BelowFifth);
+            button.WgSetRemaining(null, 1000);
 
             // Every channel in the list says what it's for.
             foreach (var channel in ChannelSelectorPopup.ChannelSelectorOrder)

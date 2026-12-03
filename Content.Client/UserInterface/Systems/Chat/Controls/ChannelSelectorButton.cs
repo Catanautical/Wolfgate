@@ -18,6 +18,7 @@ public sealed partial class ChannelSelectorButton : ChatPopupButton<ChannelSelec
 
         Popup.Selected += OnChannelSelected;
         Popup.WgRadioSelected += WgSelectRadio; // WOLFGATE(ChatInput): a radio channel picked under Radio
+        WgBuildFace(); // WOLFGATE(ChatInput): the channel's icon and the characters-left bar
 
         if (Popup.FirstChannel is { } firstSelector)
         {
@@ -112,6 +113,7 @@ public sealed partial class ChannelSelectorButton : ChatPopupButton<ChannelSelec
             Modulate = ChannelSelectColor(channel);
         }
 
+        WgSetIcon(channel, radio, collectiveMind);
         WgMarkOverride(channel, radio);
         // WOLFGATE END
     }

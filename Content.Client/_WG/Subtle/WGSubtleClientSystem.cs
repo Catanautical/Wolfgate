@@ -9,7 +9,7 @@ namespace Content.Client._WG.Subtle;
 
 /// <summary>
 /// The client's side of subtle emotes: the key and the verb open the Subtle composer, and the server's list of people
-/// a Subtler can name is kept here for the composer's target list.
+/// an AGS can name is kept here for the composer's target list.
 /// </summary>
 public sealed partial class WGSubtleClientSystem : EntitySystem
 {
@@ -17,7 +17,7 @@ public sealed partial class WGSubtleClientSystem : EntitySystem
 
     private readonly List<WGSubtleTarget> _targets = new();
 
-    /// <summary>The people in view a Subtler can name, as the server last listed them.</summary>
+    /// <summary>The people in view an AGS can name, as the server last listed them.</summary>
     public IReadOnlyList<WGSubtleTarget> Targets => _targets;
 
     /// <summary>The server sent a new list of targets.</summary>
