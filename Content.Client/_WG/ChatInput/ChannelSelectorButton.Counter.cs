@@ -46,8 +46,8 @@ public sealed partial class ChannelSelectorButton
     /// <summary>Puts the icon and divider before the button's label; the bar is drawn by <see cref="Draw"/>.</summary>
     private void WgBuildFace()
     {
+        // The setting is read each time the label changes, so a change shows from the next key typed.
         _wgCfg = IoCManager.Resolve<IConfigurationManager>();
-        _wgCfg.OnValueChanged(WGChatInputCVars.ShowRemaining, _ => WgShowLabel());
 
         var label = Label;
         RemoveChild(label);
