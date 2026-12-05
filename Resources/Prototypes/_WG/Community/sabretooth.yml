@@ -1,17 +1,16 @@
 # Vessel prototype made in mapping mode from "sabretooth". Check every field before it goes in the game.
 # Grid: put sabretooth.yml at Resources/SharedMaps/_WG/Community/sabretooth.yml
 # Prototype: put this file, sabretooth.vessel.yml, at Resources/Prototypes/_WG/Community/sabretooth.yml
-# Guessed from the grid (430 tiles), not set by the mapper: price, engine. Check them.
+# Guessed from the grid (458 tiles), not set by the mapper: price, engine. Check them.
 # Set by the mapper in the export wizard: name, description, category, class, group, access, requireCrew.
 
 - type: vessel
-  id: Sabretooth
+  id: WGSabretooth
   parent: BaseVessel
   name: 'Sabretooth'
-  description: 'Featuring three CYREXA 130mm and two Prometheus laser cannons, the Sabretooth attack corvette has been a mainstay of Federation central space protection for ages- A ship capable of incredibly fast response, the Sabretooth''s weapons have not grown dull with time. Instead, the Federation decided that this ship was well-fitted enough to bring up to modern TSF standards. Featuring its original three dual-cannon 130mm CYREXAs and two modern refit Prometheus laser cannons, the Sabretooth is capable of putting an incredible amount of firepower downrange. But everything comes with a cost- Fitted with a modern MS-250, the Sabretooth''s power system is struggling from being an older vessel, and its massive front armament means its sides and rear weapons leave much to be desired. Fortunately for you, the TSF have managed to fix quite a few of these craft for your use in the Colossus sector.'
-  purchasable: false #T2 Voucher
-  price: 170000 # appraised at 133821
-  category: Medium # 430 tiles
+  description: 'Featuring three CYREXA 130mm cannonades and three Prometheus laser cannons, the Sabretooth attack corvette has been a mainstay of Federation central space protection for ages- A ship capable of incredibly fast response, the Sabretooth''s weapons have not grown dull with time. Instead, the Federation decided that this ship was well-fitted enough to bring up to modern TSF standards. Featuring its original three dual-cannon 130mm CYREXAs and two modern refit Prometheus laser cannons, the Sabretooth is capable of putting an incredible amount of firepower downrange. But everything comes with a cost- Fitted with a modern MS-250, the Sabretooth''s power system is struggling from being an older vessel, and its massive front armament means its sides and rear weapons leave much to be desired. Fortunately for you, the TSF have managed to fix quite a few of these craft for your use in the Colossus sector.'
+  price: 195000 # appraised at 153247
+  category: Medium # 458 tiles
   group: Security
   access: Tsfmc
   shuttlePath: /SharedMaps/_WG/Community/sabretooth.yml
@@ -24,7 +23,7 @@
   - Plasma
 
 - type: gameMap
-  id: Sabretooth
+  id: WGSabretooth
   mapName: 'Sabretooth'
   mapPath: /SharedMaps/_WG/Community/sabretooth.yml
   minPlayers: 0
