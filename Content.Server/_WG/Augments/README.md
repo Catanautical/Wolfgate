@@ -32,6 +32,9 @@ A character gets an augment three ways:
   A purchase has one mark: a printed or cloned copy has none, is priced like any part and ends with the round; selling
   in the creator removes the mark from the part still in the body; and a character can't sell a part that has left
   its body. A body left behind by `ghostrespawn` keeps its marks for whoever loots it.
+  An upgrade in a torso or head comes out by the Extract Augment surgery (`WGSurgeryExtractAugment`,
+  `WGAugmentSystem.Extract.cs`): it is drawn out sealed in its own autosurgeon, spent, which takes the part's paid
+  mark and sells like a severed part; its owner is told (`wg-augments-extracted`).
 - **Buying it in a round** from the faction lathes, uplinks or loadouts, as before, and installing it. That
   hardware is unmarked, so it works for the round and is gone at its end: only paid-for hardware persists, so a
   printed J.W.L arm or an uplink Sandevistan can't stand in for the creator's price.
@@ -95,12 +98,14 @@ living, uncloaked mob in sight within twelve tiles that is nearest the cursor, w
 Wolfmed toxin load three times as fast (`WolfmedOrganComponent.ClearanceFactor`).
 
 The PD-VI OV-40 "Tapetum" eyes (`WGAugmentThermalTintEyes`, `WGThermalTintsSystem`) put White Dream's `ThermalVision`,
-Mono's `NightVision` and `WGThermalTintsComponent` on the body. Neither vision has a toggle of its own: one action steps
-through the bands in `implants.yml` and then switches off. The red band is thermal, with its body colour and wash; the
-others are night vision with the quad-tube goggles' settings, minus the tubes, each in its own phosphor. Each switch
-plays the goggles' click under a raised scanner chirp and a quarter-second glitch (`WGThermalGlitchOverlay`) in the new
-band's colour, with no text. The wash isn't in the thermal vision's network state, so `WGThermalTintsVisualsSystem`
-copies it from the band on every state. They keep eye protection but not flash immunity.
+Mono's `NightVision` and `WGThermalTintsComponent` on the body, and the two visions work at once. Thermal is set up like
+the PDV CV-82 helmet's: White Dream's `PulseThermalVision` action fires one pulse that fades over `pulseTime`, and a
+flash mid-pulse lasts twice as long. Night vision has no toggle of its own: the eyes' action steps it, with the
+quad-tube goggles' settings minus the tubes, through its `phosphors` and then off, each switch playing the goggles'
+click under a raised scanner chirp and a quarter-second glitch (`WGThermalGlitchOverlay`) in the new phosphor, with no
+text. The thermal vision is added at runtime and its network state leaves out its pulse length and wash, so the eyes
+mirror both (`ThermalPulseTime`, `ThermalTint`) and `WGThermalTintsVisualsSystem` copies them back on the client;
+without that the pulse would never show. They keep eye protection but not flash immunity.
 
 The cybernetic security and diagnostic eyes carry their HUD in `WGHudEyesComponent`: an action (`WGHudEyesSystem`)
 takes the HUD's components off the body and puts them back. It starts on, and comes back on after an EMP.
@@ -150,7 +155,13 @@ Four combat implants:
   Each hit drains its charge pool, which refills only while the shield is lowered. Drained, it collapses and can't be
   raised until it is full again (`WGDeployAttemptEvent`). The augment's `exclusive` group allows only one shield per
   body. Whether a shot is covered is decided in `SharedWGHandShieldSystem` on both sides, so the shooter's client stops
-  its predicted bullet at the shield; the server drains the charge.
+  its predicted bullet at the shield; the server drains the charge. A running energy field (`EnergyShield`) sits outside
+  it: a shot or beam the field would stop meets the field first (`WGEnergyShieldSystem.MeetsShot`), and the shield only
+  gets what the field lets through. A blow it soaks also costs stamina, as a held shield's
+  guard pays (`WGMeleeCombatSystem.TryShieldTake`), so in melee it tires its holder and not only its charge; a holder
+  who can't pay is broken through and exposed, and the blow lands. Stamina-only hits it soaks from the charge alone,
+  except a raised guard's own costs, which a guarding holder pays from stamina. Like a held shield (`BlockingSystem`), a raised
+  one refuses any carried gun without `CanShootWithShield`, so only sidearms and the Hotaru arm laser fire beside it.
 - **KG-9 "Kasumi" optical camouflage** (`WGOpticalCamoSystem`). An action that puts the implant's `Stealth` and
   `StealthOnMove` on the body for 20 seconds: gone at once and while still, fading back in on the move, like the MOD
   cloaking module but settling faster and giving less away per step. Attacking, shooting, firing the cannon, being hurt by someone else or an
@@ -169,7 +180,7 @@ Three more look after the body, each a component the autosurgeon puts on it. The
 still worth eating. The reviver (`WGReviverSystem`) is a defibrillator of its own: when the heart stops it charges
 for ten seconds and shocks through `WolfmedRevivalSystem`, so it is refused for what a medic's paddles are refused
 for and restarts the heart on their odds, and it heals no wound. While it charges it holds every bleed the way a
-stasis weave does (`WolfmedStasisHoldComponent`, until three minutes after the shock) and runs its 60u of blood in,
+stasis weave does (`WolfmedStasisHoldComponent`, until three minutes after the shock) and runs its 70u of blood in,
 towards Wolfmed's brain-safe line, so a body that bled out at the arrest line comes back at half its blood: awake,
 Downed, and with the hold's three minutes to dress its wounds before they bleed again. A hemophage gets that blood
 only with a wound that bleeds (dressed or held ones count), so the reviver never feeds a tumor that starved its host.
@@ -266,6 +277,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Server/_WG/Augments/WGAugmentScavengeSpawnerComponent.cs`](WGAugmentScavengeSpawnerComponent.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSpawnSlot.cs`](WGAugmentSpawnSlot.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.cs`](WGAugmentSystem.cs)
+- [`Content.Server/_WG/Augments/WGAugmentSystem.Extract.cs`](WGAugmentSystem.Extract.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Paid.cs`](WGAugmentSystem.Paid.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Persistence.cs`](WGAugmentSystem.Persistence.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Scavenge.cs`](WGAugmentSystem.Scavenge.cs)
@@ -293,6 +305,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Shared/_WG/Augments/WGAdrenalBoosterComponent.cs`](../../../Content.Shared/_WG/Augments/WGAdrenalBoosterComponent.cs)
 - [`Content.Shared/_WG/Augments/WGApplyAugmentsEvent.cs`](../../../Content.Shared/_WG/Augments/WGApplyAugmentsEvent.cs)
 - [`Content.Shared/_WG/Augments/WGAugmentChoice.cs`](../../../Content.Shared/_WG/Augments/WGAugmentChoice.cs)
+- [`Content.Shared/_WG/Augments/WGAugmentExtraction.cs`](../../../Content.Shared/_WG/Augments/WGAugmentExtraction.cs)
 - [`Content.Shared/_WG/Augments/WGAugmentLayout.cs`](../../../Content.Shared/_WG/Augments/WGAugmentLayout.cs)
 - [`Content.Shared/_WG/Augments/WGAugmentPlace.cs`](../../../Content.Shared/_WG/Augments/WGAugmentPlace.cs)
 - [`Content.Shared/_WG/Augments/WGAugmentPrototype.cs`](../../../Content.Shared/_WG/Augments/WGAugmentPrototype.cs)
@@ -313,6 +326,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Shared/_WG/Augments/WGOpticalCamoComponent.cs`](../../../Content.Shared/_WG/Augments/WGOpticalCamoComponent.cs)
 - [`Content.Shared/_WG/Augments/WGPainEditorComponent.cs`](../../../Content.Shared/_WG/Augments/WGPainEditorComponent.cs)
 - [`Content.Shared/_WG/Augments/WGPainEditorSystem.cs`](../../../Content.Shared/_WG/Augments/WGPainEditorSystem.cs)
+- [`Content.Shared/_WG/Augments/WGPartUpgradeKeysComponent.cs`](../../../Content.Shared/_WG/Augments/WGPartUpgradeKeysComponent.cs)
 - [`Content.Shared/_WG/Augments/WGReflexBoosterComponent.cs`](../../../Content.Shared/_WG/Augments/WGReflexBoosterComponent.cs)
 - [`Content.Shared/_WG/Augments/WGReflexBoosterSystem.cs`](../../../Content.Shared/_WG/Augments/WGReflexBoosterSystem.cs)
 - [`Content.Shared/_WG/Augments/WGReviverComponent.cs`](../../../Content.Shared/_WG/Augments/WGReviverComponent.cs)
@@ -358,6 +372,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentCyberChestTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentCyberChestTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentDropRetractTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentDropRetractTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentEditorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentEditorTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Augments/AugmentExtractionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentExtractionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHaloBurstTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHaloBurstTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHoloProjectorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHoloProjectorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHudEyesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHudEyesTest.cs)
@@ -374,6 +389,12 @@ scratch, so an unpicked augment comes off it.
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentTraitLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentTraitLimbsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentTraitOverlapTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentTraitOverlapTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentVitalImplantsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentVitalImplantsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Augments/AutosurgeonHostTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AutosurgeonHostTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Augments/ShadekinAugmentNightVisionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/ShadekinAugmentNightVisionTest.cs)
+
+### Unit tests
+
+- [`Content.Tests/_WG/Augments/AugmentImportKeepTest.cs`](../../../Content.Tests/_WG/Augments/AugmentImportKeepTest.cs)
 
 ### Prototypes
 
@@ -384,6 +405,7 @@ scratch, so an unpicked augment comes off it.
 - [`Resources/Prototypes/_WG/Augments/parts.yml`](../../../Resources/Prototypes/_WG/Augments/parts.yml)
 - [`Resources/Prototypes/_WG/Augments/shapes.yml`](../../../Resources/Prototypes/_WG/Augments/shapes.yml)
 - [`Resources/Prototypes/_WG/Augments/styles.yml`](../../../Resources/Prototypes/_WG/Augments/styles.yml)
+- [`Resources/Prototypes/_WG/Augments/surgery.yml`](../../../Resources/Prototypes/_WG/Augments/surgery.yml)
 - [`Resources/Prototypes/_WG/Augments/trait_slots.yml`](../../../Resources/Prototypes/_WG/Augments/trait_slots.yml)
 
 ### Localization
@@ -438,6 +460,7 @@ scratch, so an unpicked augment comes off it.
 
 ## Non-modular edits
 
+- [`Content.Client/_White/Overlays/ThermalVisionOverlay.cs`](../../../Content.Client/_White/Overlays/ThermalVisionOverlay.cs): every mob shows, body or not (NF mercenaries have none); smoke hides only who is in it
 - [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)
   - the doll shows the picked augments, client-side only
   - an augment's layer takes no markings
@@ -448,11 +471,17 @@ scratch, so an unpicked augment comes off it.
   - a trait with its own limbs claims those slots
   - a trait with its own limbs takes those slots
   - augments the new species can't take are dropped
+  - bought augments stay like the bank, or the import would sell them back
+  - compare with the saved slot, as kept unsaved augment picks can equal the old profile
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs): augments picked per slot (slot:augment[:style] entries) and priced ones paid for.
 - [`Content.Server/_Goobstation/PairedExtendable/PairedExtendableSystem.cs`](../../_Goobstation/PairedExtendable/PairedExtendableSystem.cs)
   - adds the part the extendable comes out of
   - a custom body's limb uses its own hand
 - [`Content.Server/_Goobstation/PairedExtendable/Systems/MantisBladesSystem.cs`](../../_Goobstation/PairedExtendable/Systems/MantisBladesSystem.cs): the blade comes out of its own arm's hand
+- [`Content.Server/_Goobstation/Sandevistan/SandevistanSystem.cs`](../../_Goobstation/Sandevistan/SandevistanSystem.cs)
+  - blood cost
+  - share of the user's full blood volume each burst costs
+  - a burst is paid for up front in blood, and can't start without enough of it
 - [`Content.Server/_Mono/Traits/Physical/BionicLegsSystem.cs`](../../_Mono/Traits/Physical/BionicLegsSystem.cs)
   - a custom body's legs are replaced one by one, once it has them
   - drawn to the species' own leg shape
@@ -462,6 +491,9 @@ scratch, so an unpicked augment comes off it.
   - drawn to the species' own arm shape
   - cut the old arm loose like an augment swap, so the body keeps its arm markings
 - [`Content.Server/_NF/Commands/GhostRespawnCommand.cs`](../../_NF/Commands/GhostRespawnCommand.cs): respawning instead of cryo loses the character's augments
+- [`Content.Server/_Starlight/Shadekin/ShadekinSystem.cs`](../../_Starlight/Shadekin/ShadekinSystem.cs)
+  - augment night vision outranks the light check
+  - night-vision eyes on a phosphor keep it on in the light
 - [`Content.Server/Chemistry/EntitySystems/SolutionInjectOnEventSystem.cs`](../../Chemistry/EntitySystems/SolutionInjectOnEventSystem.cs): a raised hand shield stops what a blocked bite injects
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs)
 - [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): the cyberware in the body
@@ -472,7 +504,10 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonComponent.cs`](../../../Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonComponent.cs): the part it upgraded, which takes its paid mark
 - [`Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonSystem.cs`](../../../Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonSystem.cs)
   - augments reapply and detect upgrades
+  - flesh-only implants refuse a synthetic part, as in the creator
   - of several limbs the first without the upgrade, which its paid mark goes on
+  - recheck the host on the part this completion actually upgrades; another kit may have taken the first
+  - OnAdd isn't networked; mirror its keys for the client's surgery checks
 - [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs): a part cut loose for an augment isn't lost
 - [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
   - who dealt it and with what, for the hand shield
@@ -480,9 +515,11 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs): swaps in the augmented parts and draws their styles
 - [`Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs`](../../../Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs): the cyberware in the body, for the organs tab
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): augments the species can't take are dropped
+- [`Resources/Prototypes/_Goobstation/Body/Organs/misc.yml`](../../../Resources/Prototypes/_Goobstation/Body/Organs/misc.yml): states the blood each burst costs
 - [`Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml`](../../../Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml)
   - was 14; one blade stays under an energy sword's DPS, a pair beats it
   - was 7
+- [`Resources/Prototypes/_Mono/Body/Organs/cybernetics.yml`](../../../Resources/Prototypes/_Mono/Body/Organs/cybernetics.yml): states the blood each burst costs
 - [`Resources/Prototypes/_NF/Entities/World/Debris/wrecks.yml`](../../../Resources/Prototypes/_NF/Entities/World/Debris/wrecks.yml): scavenged cyberware, the dearer the rarer
 - [`Resources/Prototypes/_Shitmed/Body/Organs/cybernetic.yml`](../../../Resources/Prototypes/_Shitmed/Body/Organs/cybernetic.yml): the HUD can be switched off with an action
 

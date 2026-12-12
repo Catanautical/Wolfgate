@@ -202,10 +202,11 @@ all of it, and `AerumnaBiomeTest` samples the whole surface for the tile set, ea
 Aerumna is the xenonids' homeworld. About 8% of its surface is hive (`WGAerumnaHive`, laid last so its ground wins where regions
 overlap): dark crust under wild weeds, with small resin chambers (a ring of resin walls with gaps and doors round a floor of weeds and
 eggs), dormant eggs in clusters inside them, and thicker drone, runner and spitter wildlife than the rest of the planet
-(`WGFaunaAerumnaHive`). The wild weeds (`WGXenoWeedsWild`, `_WG/Xenonids/Wild`) never spread and any hive's own weeds replace them. A wild
+(`WGFaunaAerumnaHive`), all wild xeno castes that ghosts may take (`WGPlanetWildlifeKeepsRole` keeps the ghost role
+`WGPlanetFaunaSystem` strips from other wildlife). The wild weeds (`WGXenoWeedsWild`, `_WG/Xenonids/Wild`) never spread and any hive's own weeds replace them. A wild
 egg (`WGXenoEggWild`) comes grown and opens for whoever walks up to it, like any egg, so it is the real infection; it never turns fragile.
-A small hive site, a hive core in a broken ring of resin with eggs and drones about it, is one of Aerumna's
-camps (`WGCampXenoHive` in `WGPoisAerumna`). Mouths to the cavern may open on hive ground but never through a wall, door or egg.
+Aerumna's living hives grow in its cavern, each by a mouth with a resin spire on its lip (`_WG/Xenonids/Wild`). Mouths to
+the cavern may open on hive ground but never through a wall, door or egg.
 
 Fervidus is black basalt cut by lava channels. Lava has a crust of cooled ash rock round it (the lava noise at a lower
 threshold), and about a third of the surface is ashfields: ash flats, scrub ground, sparse ash flowers, shrooms, cacti,
@@ -374,6 +375,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.Server/_WG/Planets/WGPlanetWeatherSystem.Seasons.cs`](WGPlanetWeatherSystem.Seasons.cs)
 - [`Content.Server/_WG/Planets/WGPlanetWeatherSystem.Storms.cs`](WGPlanetWeatherSystem.Storms.cs)
 - [`Content.Server/_WG/Planets/WGPlanetWildlifeComponent.cs`](WGPlanetWildlifeComponent.cs)
+- [`Content.Server/_WG/Planets/WGPlanetWildlifeKeepsRoleComponent.cs`](WGPlanetWildlifeKeepsRoleComponent.cs)
 - [`Content.Server/_WG/Planets/WGRoundStartHoldEvent.cs`](WGRoundStartHoldEvent.cs)
 - [`Content.Server/_WG/Planets/WGWorldFormingSystem.cs`](WGWorldFormingSystem.cs)
 
@@ -381,6 +383,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 
 - [`Content.Shared/_WG/Planets/Administration/PlanetControlEvents.cs`](../../../Content.Shared/_WG/Planets/Administration/PlanetControlEvents.cs)
 - [`Content.Shared/_WG/Planets/CESharedZLevelsSystem.Ghosts.cs`](../../../Content.Shared/_WG/Planets/CESharedZLevelsSystem.Ghosts.cs)
+- [`Content.Shared/_WG/Planets/CESharedZLevelsSystem.Riders.cs`](../../../Content.Shared/_WG/Planets/CESharedZLevelsSystem.Riders.cs)
 - [`Content.Shared/_WG/Planets/CESharedZLevelsSystem.Roofs.cs`](../../../Content.Shared/_WG/Planets/CESharedZLevelsSystem.Roofs.cs)
 - [`Content.Shared/_WG/Planets/CESharedZLevelsSystem.Terrain.cs`](../../../Content.Shared/_WG/Planets/CESharedZLevelsSystem.Terrain.cs)
 - [`Content.Shared/_WG/Planets/Flight/WGApcRepairDoAfterEvent.cs`](../../../Content.Shared/_WG/Planets/Flight/WGApcRepairDoAfterEvent.cs)
@@ -483,6 +486,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.IntegrationTests/Tests/_WG/Planets/KyphrusPlanetsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/KyphrusPlanetsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/LandingCrushTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/LandingCrushTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/LandingHoldTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/LandingHoldTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Planets/LiftoffPowerTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/LiftoffPowerTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/LiftoffTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/LiftoffTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/MerakHeatTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/MerakHeatTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Planets/OrbitalMobFallTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Planets/OrbitalMobFallTest.cs)
@@ -713,7 +717,31 @@ left dirty, and built again when someone comes near or a path is asked for acros
 
 ### Docs
 
+- [`Docs/_WG/Planets/OverhaulPRs/01-contract-site-cleanup.md`](../../../Docs/_WG/Planets/OverhaulPRs/01-contract-site-cleanup.md)
+- [`Docs/_WG/Planets/OverhaulPRs/02-expedition-site-hold.md`](../../../Docs/_WG/Planets/OverhaulPRs/02-expedition-site-hold.md)
+- [`Docs/_WG/Planets/OverhaulPRs/03-pda-board-choice.md`](../../../Docs/_WG/Planets/OverhaulPRs/03-pda-board-choice.md)
+- [`Docs/_WG/Planets/OverhaulPRs/04-field-data-terminal.md`](../../../Docs/_WG/Planets/OverhaulPRs/04-field-data-terminal.md)
+- [`Docs/_WG/Planets/OverhaulPRs/05-construction-kits.md`](../../../Docs/_WG/Planets/OverhaulPRs/05-construction-kits.md)
+- [`Docs/_WG/Planets/OverhaulPRs/06-board-variety.md`](../../../Docs/_WG/Planets/OverhaulPRs/06-board-variety.md)
+- [`Docs/_WG/Planets/OverhaulPRs/07-signals-and-waypoints.md`](../../../Docs/_WG/Planets/OverhaulPRs/07-signals-and-waypoints.md)
+- [`Docs/_WG/Planets/OverhaulPRs/08-mechanic-shop-air.md`](../../../Docs/_WG/Planets/OverhaulPRs/08-mechanic-shop-air.md)
+- [`Docs/_WG/Planets/OverhaulPRs/09-planetside-boards.md`](../../../Docs/_WG/Planets/OverhaulPRs/09-planetside-boards.md)
+- [`Docs/_WG/Planets/OverhaulPRs/10-drop-pods-and-beacons.md`](../../../Docs/_WG/Planets/OverhaulPRs/10-drop-pods-and-beacons.md)
+- [`Docs/_WG/Planets/OverhaulPRs/11-hazard-pay-and-streak.md`](../../../Docs/_WG/Planets/OverhaulPRs/11-hazard-pay-and-streak.md)
+- [`Docs/_WG/Planets/OverhaulPRs/12-planetary-warrants.md`](../../../Docs/_WG/Planets/OverhaulPRs/12-planetary-warrants.md)
+- [`Docs/_WG/Planets/OverhaulPRs/13-comms-restoration-bounty.md`](../../../Docs/_WG/Planets/OverhaulPRs/13-comms-restoration-bounty.md)
+- [`Docs/_WG/Planets/OverhaulPRs/14-expedition-flow.md`](../../../Docs/_WG/Planets/OverhaulPRs/14-expedition-flow.md)
+- [`Docs/_WG/Planets/OverhaulPRs/15-cavern-contracts.md`](../../../Docs/_WG/Planets/OverhaulPRs/15-cavern-contracts.md)
+- [`Docs/_WG/Planets/OverhaulPRs/16-road-sweep-contracts.md`](../../../Docs/_WG/Planets/OverhaulPRs/16-road-sweep-contracts.md)
+- [`Docs/_WG/Planets/OverhaulPRs/17-ecology-supply.md`](../../../Docs/_WG/Planets/OverhaulPRs/17-ecology-supply.md)
+- [`Docs/_WG/Planets/OverhaulPRs/18-short-chains.md`](../../../Docs/_WG/Planets/OverhaulPRs/18-short-chains.md)
+- [`Docs/_WG/Planets/OverhaulPRs/B1-gunship-aggro.md`](../../../Docs/_WG/Planets/OverhaulPRs/B1-gunship-aggro.md)
+- [`Docs/_WG/Planets/OverhaulPRs/B2-slime-latch.md`](../../../Docs/_WG/Planets/OverhaulPRs/B2-slime-latch.md)
+- [`Docs/_WG/Planets/OverhaulPRs/B3-chimera-medical-bounty.md`](../../../Docs/_WG/Planets/OverhaulPRs/B3-chimera-medical-bounty.md)
+- [`Docs/_WG/Planets/OverhaulPRs/B4-liftoff-power.md`](../../../Docs/_WG/Planets/OverhaulPRs/B4-liftoff-power.md)
+- [`Docs/_WG/Planets/OverhaulPRs/README.md`](../../../Docs/_WG/Planets/OverhaulPRs/README.md)
 - [`Docs/_WG/Planets/PLANET_ECOLOGY.md`](../../../Docs/_WG/Planets/PLANET_ECOLOGY.md)
+- [`Docs/_WG/Planets/PLANETARY_OVERHAUL_PLAN.md`](../../../Docs/_WG/Planets/PLANETARY_OVERHAUL_PLAN.md)
 - [`Docs/_WG/Planets/PLAYTEST_CHECKLIST.md`](../../../Docs/_WG/Planets/PLAYTEST_CHECKLIST.md)
 - [`Docs/_WG/Planets/SHIP_LANDING_ASSESSMENT.md`](../../../Docs/_WG/Planets/SHIP_LANDING_ASSESSMENT.md)
 - [`Docs/_WG/Planets/ship_landing_measurements.json`](../../../Docs/_WG/Planets/ship_landing_measurements.json)
@@ -758,7 +786,8 @@ left dirty, and built again when someone comes near or a path is asked for acros
   - sets level with each other met on an earlier tick.
   - partial landing-thruster lift slows the sink, and this is where lift lost begins.
   - the sink uses the lift-adjusted gravity.
-  - only a held descend sets a hull down on a planet's ground.
+  - no descending onto a building's upper floor, by the key or by settling
+  - only a held descend sets a hull down on a planet's ground, never on an upper floor.
   - no setting down on walls or rock.
   - a gentle set-down onto walls or rock holds just above them; a crash still comes down.
   - planetary landings can clear, land hard, break up or skid instead of only crashing.
@@ -866,6 +895,7 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Movement.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Movement.cs)
   - a roof one layer down is something to stand on, not to drop through.
   - planet terrain that isn't loaded is still ground
+  - riders buckled to a moving seat take its level too
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Update.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Update.cs)
   - z-motion carried off the z-network is cleared, not kept for the next planet.
   - a ghost never sticks to stairs or stays between levels
@@ -912,9 +942,11 @@ left dirty, and built again when someone comes near or a path is asked for acros
 - [`Resources/Prototypes/_Mono/Entities/Mobs/Chimera/biomass.yml`](../../../Resources/Prototypes/_Mono/Entities/Mobs/Chimera/biomass.yml): prevent action-spawned biomass from colonizing planets, too.
 - [`Resources/Prototypes/_NF/Guidebook/nf14.yml`](../../../Resources/Prototypes/_NF/Guidebook/nf14.yml): planet flight guide under piloting
 - [`Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml`](../../../Resources/Prototypes/_NF/Loadouts/contractor_loadout_groups.yml): planetary clock and weather HUD.
+- [`Resources/Prototypes/Entities/foldable.yml`](../../../Resources/Prototypes/Entities/foldable.yml): thrown folding chairs, body bags and tables fall through a planet's air layers like items.
 - [`Resources/Prototypes/Entities/Mobs/Species/moth.yml`](../../../Resources/Prototypes/Entities/Mobs/Species/moth.yml): z-level flight is back on, which Monolith#4812 turned off
 - [`Resources/Prototypes/Entities/Objects/Vehicles/buckleable.yml`](../../../Resources/Prototypes/Entities/Objects/Vehicles/buckleable.yml): vehicles and their riders leave temporary flight maps through normal z-level physics.
 - [`Resources/Prototypes/Entities/Structures/Machines/lathe.yml`](../../../Resources/Prototypes/Entities/Structures/Machines/lathe.yml): landing thruster kits and parachutes.
+- [`Resources/Prototypes/Entities/Structures/Storage/Closets/big_boxes.yml`](../../../Resources/Prototypes/Entities/Structures/Storage/Closets/big_boxes.yml): no BaseStructure parent, so the box never fell between z-levels
 - [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): weather forecast console board
 - [`Resources/ServerInfo/_Mono/Guidebook/StarSystem/Asclepiu.xml`](../../../Resources/ServerInfo/_Mono/Guidebook/StarSystem/Asclepiu.xml): Asclepiu is called Verda
 - [`Resources/ServerInfo/_Mono/Guidebook/StarSystem/Kyphrus.xml`](../../../Resources/ServerInfo/_Mono/Guidebook/StarSystem/Kyphrus.xml): Asclepiu is called Verda

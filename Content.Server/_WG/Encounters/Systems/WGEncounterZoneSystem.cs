@@ -42,6 +42,7 @@ public sealed partial class WGEncounterZoneSystem : EntitySystem
     [Dependency] private WGCrewStealthSystem _stealth = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
     [Dependency] private WGNpcDialogueSystem _dialogue = default!;
+    [Dependency] private WGPlayerShipSystem _playerShips = default!;
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan WarnCooldown = TimeSpan.FromSeconds(45);
@@ -342,7 +343,7 @@ public sealed partial class WGEncounterZoneSystem : EntitySystem
 
             if (!_crewed.TryGetValue(grid, out var crewed))
             {
-                if (!IsPlayerShip(grid) || _encounters.DockedAtStation(grid) || _stealth.ShipUnseen(grid))
+                if (!_playerShips.IsPlayerShip(grid) || _encounters.DockedAtStation(grid) || _stealth.ShipUnseen(grid))
                     continue;
 
                 crewed = _crewedPool.TryPop(out var spare) ? spare : new Crewed();
@@ -414,22 +415,6 @@ public sealed partial class WGEncounterZoneSystem : EntitySystem
     private string Colours(EntityUid grid)
     {
         return HasComp<WGCrewSeizedHullComponent>(grid) ? string.Empty : Company(grid);
-    }
-
-    /// <summary>
-    /// Whether a grid is a ship people fly: not a station, outpost or asteroid, and not one of an encounter's own
-    /// unless boarders have seized it.
-    /// </summary>
-    private bool IsPlayerShip(EntityUid grid)
-    {
-        if (HasComp<WGCrewSeizedHullComponent>(grid))
-            return true;
-
-        if (HasComp<WGEncounterGridComponent>(grid))
-            return false;
-
-        // Stations, outposts and asteroids are station members; a deed makes one a ship somebody owns.
-        return HasComp<ShuttleDeedComponent>(grid) || !HasComp<StationMemberComponent>(grid);
     }
 
     /// <summary>
@@ -775,8 +760,33 @@ public sealed partial class WGEncounterZoneSystem : EntitySystem
                     _dialogue.Left(encounter, ship, intruder, ship.Engaged.Contains(intruder));
                 Release(encounter, ship, intruder);
                 _alerts.EndZoneWarning(ship.Grid, intruder);
+                // Past the drawn warning ring the guns stop too, unless it fired or its side still holds it.
+                if (!HeldBySide(encounter, ship, intruder))
+                    _alerts.EndZoneThreat(ship.Grid, intruder);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether another ship still in the fight, of the side or of the ship's formation in any encounter, has a vessel
+    /// in its attack zone or under its warning shots: ending the threat clears it for the whole formation.
+    /// </summary>
+    private bool HeldBySide(WGEncounterComponent encounter, WGEncounterShipState ship, EntityUid intruder)
+    {
+        var formation = _escorts.GetFormation(ship.Grid);
+        var query = EntityQueryEnumerator<WGEncounterComponent>();
+        while (query.MoveNext(out var otherEncounter))
+        {
+            foreach (var other in otherEncounter.Ships.Values)
+            {
+                var ally = otherEncounter == encounter && other.Side == ship.Side || formation.Contains(other.Grid);
+                if (other != ship && ally && InFleet(other)
+                    && (other.Engaged.Contains(intruder) || _alerts.HasZoneWarning(other.Grid, intruder)))
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether an interrogating ship has cause to fire on a vessel: it declared itself a threat, fired on the ship, or is already engaged.</summary>
@@ -830,8 +840,8 @@ public sealed partial class WGEncounterZoneSystem : EntitySystem
         var reach = ship.AttackRange * ship.AttackRange;
         foreach (var shot in _shots)
         {
-            // The pass gathered the shots; a slice later in it reads where each one is now, or skips it if gone.
-            if (shot.Shooter == ship.Grid || TerminatingOrDeleted(shot.Shot))
+            // The pass gathered the shots; a slice later in it reads where each one is now, or skips it if it or its shooter is gone.
+            if (shot.Shooter == ship.Grid || TerminatingOrDeleted(shot.Shot) || TerminatingOrDeleted(shot.Shooter))
                 continue;
 
             var at = ShotPosition(shot.Shot);

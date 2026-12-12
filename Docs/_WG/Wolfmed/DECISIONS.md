@@ -1976,7 +1976,7 @@ thermal shutdown). Branch `Wolfmed-m4`, from `7baf456a14`.
   any range: "is smoking, too hot to touch". The alert `WolfmedOutCoreHeat`. Coming out: "Core temperature back under the
   line. Systems online.", or "… Still down: {cause}." when something else holds the chassis. The card's bar (for a
   player who turned the readout off) is what is left of the core.
-- **Organ data (plan §9.2).** Marked parent edits: A′ lungs (Feroxi, Harpy, Goblin, Hydrakin); B hearts (`OrganAnimalHeart`,
+- **Organ data (plan §9.2).** Marked parent edits: A′ lungs (Feroxi, Harpy, Goblin); B hearts (`OrganAnimalHeart`,
   `OrganArachnidHeart`) and the arachnid's `OrganAnimalLungs`; C brains, hearts and lungs (protogen, which covers every
   Proto- subspecies and ProtoThaven; skrell; the diona's nymph brain and lungs; the slime's `SentientSlimeCore` as its brain,
   and its gas sacs). **A balance change to announce:** moths, reptilians, vulpkanin, canines, felionoids, tajaran, rodentia,
@@ -3410,7 +3410,7 @@ Measured (`WolfmedMacheteTest`): organs held 15 under `wolfmed.organ_hit_cap` 5,
 died on the third of them. A human chest shares the reach damage across five organs by a roll, so three hits cost it
 the lungs and liver and left the heart at 7.7; a Skrell's torso carries Wolfmed data on its heart and lungs only, so
 the same damage fell on two organs at the full cap each and the heart went on hit 3. About eighty-five species organ
-prototypes (Vox, Thaven, Resomi, Shadekin, Hydrakin, Goblin, Avali, Arachnid, Dwarf, Yowie, Synth, the Protogen
+prototypes (Vox, Thaven, Resomi, Shadekin, Goblin, Avali, Arachnid, Dwarf, Yowie, Synth, the Protogen
 subspecies and more) lack the data the same way. The owner chose balance over parity: species are allowed to differ,
 but no torso should fall to three hits. The Wolfmed torso bases (`WGWolfmedOrganHeart`, `Lungs`, `Liver`, `Stomach`,
 `Kidneys`) now set 25, and `wolfmed.organ_hit_cap` is 3 (was 5), so a heavy hit needs nine of its kind to fail the
@@ -3623,7 +3623,7 @@ the centre of the species' part sprite and the human one over the four direction
 Only y is measured, because a layer offset applies in every direction and a sideways shift flips between south and
 north. All 41 round-start species are listed; 16 are zero, among them human, dwarf, goblin, oni, IPC, Rodentia,
 Vulpkanin and WGCanine. The largest shifts: Resomi (and ProtoResomi) head, chest and arms down 3, hands
-down 2; Diona arms down 3; Hydrakin arms and hands down 2, legs up 2; Thaven head up 2.
+down 2; Diona arms down 3; Thaven head up 2.
 ## Playtest 4, IV (2026-09-27)
 
 "We need to add IVs ... It should act exactly like the one on Nova code. SAM should also have a blood reservoir." Nova's
@@ -5134,6 +5134,53 @@ pain), blasts 107 / 411, thigh cut 50 / 109. Every revive held. Not yet re-measu
 Changed feel to watch in playtest: one thigh cut with an artery downs in about two minutes (was four), the artery now carrying the cut's
 severity; a blast still leaves three small wounds per part, one of each kind.
 
+## Chest compressions without lungs (2026-12-02)
+
+Kiki's rule: every species gives CPR, and lungs decide what it is worth, not whether it happens.
+`WolfmedRevivalSystem.GetCprKind(rescuer, body)` is the one place that says so. Rescue breaths need lungs at both
+ends (`Full`): a `Respirator` and at least one lung organ in the body, counted the way `WolfmedBreathingSystem` counts
+them, because a surgeon who takes the lungs out leaves the `Respirator` behind. With lungs missing at either end it is
+chest compressions alone (`Compressions`). A body with no lungs takes
+compressions when it was built with a heart and its brain runs the oxygenation clock: the Shadekin today, the Moyo when
+they land. A machine (IPC, Synth, a synthetic body) runs no such clock and a skeleton has no organs, so they take
+nothing (`None`) and the verb refuses. `CPRTraining` sits on `BaseMobSpecies` and `MobIPC` now, and the synthetic
+biotype no longer strips it. Monkey, kobold and the cyborg chassis picker are left without it.
+
+Compressions alone (`WolfmedCprComponent.BreathsEnd` not running), against CPR with breaths:
+
+- the arrest and blood drains run at `wolfmed.brain_cpr_compression_factor` (0.5, against 0.25);
+- the airway's drains (no air, damaged lungs, sedation) keep their rate, where breaths answer for them;
+- a living arrested brain is held at `wolfmed.brain_cpr_compression_floor` (0.25, against 0.4), under the damage line;
+- a corpse's brain refills in 180 s, against 90;
+- no Asphyxiation is healed, a covered mouth does not stop it, and off a wound host the upstream resuscitation roll is
+  halved.
+
+Two rescuers: breaths last as long as their giver's cycle, and a rescuer without lungs joining in does not take them
+away. The crew medic NPC follows the same rule.
+
+Measured in `WolfmedCompressionCprTest`, human and Shadekin alike, from a full brain with compressions from the stop:
+the damage line at 217 s (a bare arrest: 108 s), the hold at 270 s, blur and slur at 394 s, half the brain at 994 s,
+brain death at 1744 s, about 29 minutes (a bare arrest: 451 s).
+
+Organ health is a `FixedPoint2`, and `UpdateBrainDamage` hands it one second's loss at a time, which is cut down to
+hundredths. So tissue is lost in steps of 0.01 a second, and the hold line moves brain death in steps too: over 0.32
+nothing is lost, 0.25 to 0.32 is the 29 minutes, 0.17 to 0.24 is 1009 s (about 17 minutes), 0.09 to 0.16 is 773 s and
+0.08 or under 663 s. The same cut turns the bare arrest's 0.05 a second into 0.04. Left as it is: every clock test is
+calibrated on it.
+
+Review of the pull request, 2026-12-02, four points and all four held:
+
+- The rule read the `Respirator` alone, so a human with the lungs taken out was still given CPR with breaths, which
+  answered for an airway with no lungs behind it and healed Asphyxiation. The lung organs are counted now, at both
+  ends. Such a patient takes compressions, and the airway's drain keeps its rate under them, so they buy little.
+- A patient who stopped qualifying mid-cycle (a brain taken out) was still marked as under CPR when the cycle ended,
+  and the rescuer went on to the next one. `OnCPRDoAfter` ends there, as the start refuses.
+- `DrainRate` named the drain that was largest before the hands slowed it. Under compressions the airway's drain is
+  not slowed and can come out on top, and the hypoxia cause now names it (ruined lungs over a stopped heart: 0.005 a
+  second against the halved arrest's 0.0028).
+- `GetBrainDeathSeconds` summed the unrounded loss, so the analyzer said 723 s where the brain had 1354 s left under
+  compressions. It takes a second's loss cut to hundredths, as `UpdateBrainDamage` does.
+
 ## Arrest collapse (2026-11-17)
 
 A stopped heart no longer drops the patient at once. The arrest pressure climbs from 0 to 1 over
@@ -5241,3 +5288,51 @@ every species and every species' medicine already rests on Wolfmed. The Avali mo
 are an Avali shape, not general tissue, and are left as they are (owner, 2026-11-25). `MoyoTransplantTest` checks
 every marked prototype and that a bio-synthetic arm costs a Moyo nothing. Wolfmed's own `WGBioSynthKidneys` and
 `WGBioSynthStomach` (the biofabricator's, 2026-11-28) carry the marker too.
+
+## A concussion floors once, then gives a grace (2026-12-05)
+
+Complaint (melee playtest): a wielded breaching hammer kept a target on the floor with light swings. Every head blow
+that raised a concussion's severity knocked the patient down and refreshed the knockdown, and a Severe concussion's
+4 s outlasts the hammer's 2 s swing, so nobody got up; a truncheon at Moderate (2.5 s against 1 s) did the same.
+`WolfmedConcussionSystem` now skips the knockdown while the patient is already knocked down, and for 2 s after the
+one it gave ends (`WolfmedConcussionComponent.KnockdownGraceUntil`). The blow still raises the severity, so the blur,
+the slur and the pain still build. `WolfmedBluntWoundTest.ConcussionKnockdownHasAGraceTest` covers it.
+
+## A shock spasm gives a grace too (2026-12-05)
+
+Complaint (melee playtest): heavy swings from the VT-7 and Mieyo high-frequency blades spasm-stunned. The melee
+multipliers (heavy 1.75, Slash mode 1.08, riposte 1.3) lifted their Shock past the internal burn's 15, and every
+worsening of that burn paralyzed the patient and emptied their hands, with nothing between one spasm and the next.
+The blades were retuned in MeleeCombat (Shock 6 at most per hit, the rest moved to Heat). As a backstop for any
+other shock weapon, `WolfmedElectricalBurnSystem` skips the spasm while the patient is stunned and for 2 s after the
+one it gave ends (`WolfmedSpasmGraceComponent`), the same shape as the concussion knockdown's grace. The burn still
+worsens and the heart band still applies. `WolfmedBurnWoundTest.ShockSpasmHasAGraceTest` covers it.
+
+## Organs mend (2026-12-05)
+
+Complaint: organ damage only healed through surgery or a new organ, and cryogenics did nothing for it. This reverses
+§8.6-4 for flesh organs. `WolfmedOrganRecoverySystem` gives a living body's working flesh organs at or above
+`wolfmed.organ_recovery_above` (half) of their max `wolfmed.organ_recovery_rate` health a second, times
+`wolfmed.organ_recovery_rest_multiplier` asleep or in a healing bed (`WolfmedConcussionSystem.IsResting`). Below
+half an organ needs treatment: cryoxadone's `WolfmedMendOrgans` mends it at any damage while the patient is cold
+enough for the drug to work. Neither touches the brain (Mannitol and brain repair), a failed organ (the heal-organ
+surgeries), a cybernetic organ or a chassis. Internal bleeding stays surgery's. `WolfmedMedicalLoopPassTest` checks
+both.
+
+## Claws are Claw hits (2026-12-05)
+
+Complaint: since Wolfmed, xenonids and chimera barely put anyone down. RMC's claws were `Brute` group damage, split in
+three, so a ravager's 45 landed as 15 Slash, 15 Blunt and 15 Piercing: under the artery (Slash 22), tendon (16) and
+torso reach (Slash 18) lines, and its pain drained between swings at `wolfmed.pain_loose_recovery` because no wound held
+a floor. Xeno damage is now concentrated by type (claws 80% Slash and 20% Piercing, stabs Piercing; Xenonids README),
+higher castes and chimera claws carry armour penetration, and a new cause, `Claw`, declared on every xeno and on the
+chimera fleshbeast base, makes `WGWolfmedRuleClawLaceration` replace the plain cut with `WGWolfmedClawLacerationWound`:
+pain 1.2 per severity from 3, bleeding 0.3 to 0.6, infection risk 2, and `continue` so the artery and tendon rules still
+roll. It sits off every ladder so the artery the same swing opens is not folded into it. Headbite and the Finesse mark
+take a Downed body as RMC's critical one. Measured one claw a second (`XenoWolfmedDownTest`), hits to Downed now and
+with the old claws as unarmed hits, bare / M82c (T2) / M86 (T3): drone 7 (10) / 13 (16) / 15 (19); warrior 3 (6) / 7 (11) /
+9 (13); ravager 3 (5) / 4 (9) / 4 (10); chimera horror 8 (12) / 13 (25) / 14 (30), with the clawer's own AI off. Crew are nearly always armoured, so the
+armoured columns are the ones that matter: penetration and the artery line (a ravager's claw still clears Slash 22
+through a T3 suit, a warrior's does not) do most of the work there. A Downed body a xeno or fleshbeast is pulling can't
+struggle free (`WolfmedInescapableGripComponent` on the puller makes `WolfmedGrabResistSystem` refuse the struggle):
+the struggle's chance to break a grip let a downed marine slip a xeno dragging them to the nest.

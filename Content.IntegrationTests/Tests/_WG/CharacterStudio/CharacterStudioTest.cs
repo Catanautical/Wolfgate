@@ -143,6 +143,17 @@ public sealed class CharacterStudioTest : InteractionTest
         }
     }
 
+    /// <summary>As <see cref="WaitFor"/>, but for up to some real seconds: the server's save cooldowns run on real time, not ticks.</summary>
+    private async Task WaitForSeconds(Func<bool> done, double seconds)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (!done() && watch.Elapsed.TotalSeconds < seconds)
+        {
+            await RunTicks(5);
+            await Task.Delay(20);
+        }
+    }
+
     /// <summary>The wheel zooms the canvas in around a point of it. It can be moved about but not away, and zooms out to fit again.</summary>
     [Test]
     public async Task CanvasZooms([Values] bool large)
@@ -885,7 +896,9 @@ public sealed class CharacterStudioTest : InteractionTest
 
         await Client.WaitPost(() => _window.Release());
         await Click("_saveNewButton");
-        await WaitFor(() => Value("_saving") is false && Doc.BodyEntry != first, 400);
+        // The first save's cooldown may still be running; the studio waits it out on real time and tries again.
+        await WaitForSeconds(() => Value("_saving") is false && Doc.BodyEntry != first, 15);
+        Assert.That(Doc.BodyEntry, Is.Not.EqualTo(first), Control<Label>("_status").Text);
         var copy = bodies.Library!.SingleOrDefault(e => e.Id == Doc.BodyEntry);
         Assert.That(copy, Is.Not.Null, Control<Label>("_status").Text);
         Assert.That(copy!.Slot, Is.Null, "Saved after moving on, it is for every character.");
@@ -1127,10 +1140,14 @@ public sealed class CharacterStudioTest : InteractionTest
 
             var bodies = CEntMan.System<ClientBodyRigSystem>();
             foreach (var error in new[] { "parts", "holders", "segments", "movers", "budget", "crowded", "small", "small-core",
-                         "small-frame", "total-frames", "total-loop-frames", "loop-sheets", "small-loop", "redrawn", "size" })
+                         "small-frame", "total-frames", "total-loop-frames", "loop-sheets", "small-loop", "redrawn" })
             {
                 Assert.That(bodies.ErrorText($"wg-body-rig-error-{error}"), Does.Not.Contain("{").And.Not.Contain("wg-body-rig"), error);
             }
+
+            // Only the server finds a body too large, and its answer carries the size.
+            Assert.That(bodies.ErrorText(new BodyRigSaveResultEvent(0, null, "wg-body-rig-error-size", 900 * 1024)),
+                Does.Contain("900").And.Not.Contain("{").And.Not.Contain("wg-body-rig"));
         });
     }
 
@@ -1601,11 +1618,11 @@ public sealed class CharacterStudioTest : InteractionTest
         await Pick(StudioPick.Body);
         await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
         await Call("PickAnchor", (BodyRigAnchorSlot.Back, -1));
-        var pin = Pin();
+        var pin = await PinNow();
         foreach (var degrees in new[] { 90, 180, 10, 33, 77, -120, 0 })
         {
             await Call("TurnAnchor", degrees);
-            Assert.That((Pin() - pin).Length(), Is.LessThan(0.72f), $"Its middle stays at {degrees}.");
+            Assert.That((await PinNow() - pin).Length(), Is.LessThan(0.72f), $"Its middle stays at {degrees}.");
         }
 
         Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Back)!.IsEmpty, Is.True, "Turned back it is where it was.");
@@ -1620,22 +1637,22 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Anchors), "Items are placed in frames too.");
         Assert.That(Control<Control>("_posePanel").Visible, Is.True);
         Assert.That(Control<SpinBox>("_anchorTurn").Value, Is.Zero);
-        pin = Pin();
+        pin = await PinNow();
         await Call("TurnAnchor", 45);
-        Assert.That((Pin() - pin).Length(), Is.LessThan(0.72f));
+        Assert.That((await PinNow() - pin).Length(), Is.LessThan(0.72f));
         await Call("Arrow", 3, -2);
         await Call("EditAnchor", (Action<BodyRigAnchor>) (anchor => anchor.Hides[1] = true));
         var added = Frame().GetAnchor(BodyRigAnchorSlot.Back)!;
         Assert.That(added.Turn[0], Is.EqualTo(45));
         Assert.That(added.Hides, Is.EqualTo(new[] { false, true, false, false }));
-        Assert.That((Pin() - pin - new Vector2(3, -2)).Length(), Is.LessThan(0.72f));
+        Assert.That((await PinNow() - pin - new Vector2(3, -2)).Length(), Is.LessThan(0.72f));
         Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Back)!.Turn, Is.EqualTo(standing.Turn));
 
         // It moves along with its part besides, and a copied frame keeps it.
-        var before = Pin();
+        var before = await PinNow();
         var torso = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
         await Call("EditFrame", (Action<BodyRigData, BodyRigFrame>) ((_, frame) => frame.Ensure(torso).Y[0] = 4));
-        Assert.That(Pin() - before, Is.EqualTo(new Vector2(0, 4)));
+        Assert.That(await PinNow() - before, Is.EqualTo(new Vector2(0, 4)));
         await Click("_addPose");
         Assert.That(Frame().GetAnchor(BodyRigAnchorSlot.Back)!.Turn[0], Is.EqualTo(45));
         Assert.That(Control<Button>("_errorButton").Visible, Is.False, Control<Button>("_errorButton").Text);
@@ -1646,7 +1663,13 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Frame().Anchors, Is.Empty);
 
         BodyRigFrame Frame() => Doc.Body!.Frames(BodyRigTrigger.Pose)![(int) Value("_pose")!];
-        Vector2 Pin() => (Vector2) Invoke("PinOf", Doc.Body!, BodyRigAnchorSlot.Back, -1)!;
+        // On the client's thread, since the sprite may have to load.
+        async Task<Vector2> PinNow()
+        {
+            Vector2 at = default;
+            await Client.WaitPost(() => at = (Vector2) Invoke("PinOf", Doc.Body!, BodyRigAnchorSlot.Back, -1)!);
+            return at;
+        }
     }
 
     /// <summary>A player places the anatomy their character has, and only with adult content on.</summary>
@@ -1676,15 +1699,15 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Penis), Is.Null);
 
         // Seen from another side or flipped, its middle stays.
-        var pin = Pin();
+        var pin = await PinNow();
         foreach (var view in new[] { 3, 4, 1 })
         {
             await Call("Repivot", (Action<BodyRigAnchor>) (anchor => anchor.View[0] = view));
-            Assert.That((Pin() - pin).Length(), Is.LessThan(1.5f), $"From side {view}.");
+            Assert.That((await PinNow() - pin).Length(), Is.LessThan(1.5f), $"From side {view}.");
         }
 
         await Call("Repivot", (Action<BodyRigAnchor>) (anchor => anchor.Flips[0] = true));
-        Assert.That((Pin() - pin).Length(), Is.LessThan(1.5f));
+        Assert.That((await PinNow() - pin).Length(), Is.LessThan(1.5f));
         Assert.That(Control<CheckBox>("_anchorFlips").Pressed, Is.True);
         Assert.That(Control<OptionButton>("_anchorView").SelectedId, Is.EqualTo(1));
         var anchor = Doc.Body!.GetAnchor(BodyRigAnchorSlot.Penis)!;
@@ -1696,20 +1719,26 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(draft?.Body?.GetAnchor(BodyRigAnchorSlot.Penis)?.Part, Is.EqualTo(1));
 
         // It moves with its part, when that is arranged and in a frame.
-        pin = Pin();
+        pin = await PinNow();
         await Call("EditBody", (Action<BodyRigData>) (body =>
             StudioBody.Move(body, new List<int> { 1 }, new[] { new Vector2i(2, 1), default, default, default })));
-        Assert.That(Pin() - pin, Is.EqualTo(new Vector2(2, 1)));
+        Assert.That(await PinNow() - pin, Is.EqualTo(new Vector2(2, 1)));
         await Click("_newPose");
         Assert.That(Control<OptionButton>("_anchorPart").Disabled, Is.True);
         Assert.That(Control<Button>("_anchorOwn").Visible, Is.False);
-        pin = Pin();
+        pin = await PinNow();
         await Call("EditFrame", (Action<BodyRigData, BodyRigFrame>) ((_, frame) => frame.Ensure(1).Y[0] = 4));
         await Call("Arrow", 3, 0);
-        Assert.That(Pin() - pin, Is.EqualTo(new Vector2(3, 4)));
+        Assert.That(await PinNow() - pin, Is.EqualTo(new Vector2(3, 4)));
 
         IEnumerable<BodyRigAnchorSlot> Slots() => ((List<(BodyRigAnchorSlot Slot, int Part)>) Value("_anchorChoices")!).Select(choice => choice.Slot);
-        Vector2 Pin() => (Vector2) Invoke("PinOf", Doc.Body!, BodyRigAnchorSlot.Penis, -1)!;
+        // On the client's thread, since the sprite may have to load.
+        async Task<Vector2> PinNow()
+        {
+            Vector2 at = default;
+            await Client.WaitPost(() => at = (Vector2) Invoke("PinOf", Doc.Body!, BodyRigAnchorSlot.Penis, -1)!);
+            return at;
+        }
 
         async Task Rebuild()
         {
@@ -2510,6 +2539,26 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(_window.Recoverable, Is.Null);
     }
 
+    /// <summary>A draft of an unfinished body, which validation passes over, still has its items' sizes checked.</summary>
+    [Test]
+    public async Task DraftsCheckItemSizes()
+    {
+        await Click("_customButton");
+        await Client.WaitAssertion(() =>
+        {
+            var holds = typeof(StudioDraft).GetMethod("Holds", BindingFlags.Static | BindingFlags.NonPublic, new[] { typeof(BodyRigData) })!;
+            var body = StudioDocument.Copy(Doc.Body!);
+            body.Parts.Clear();
+            body.Anchors.Clear();
+            body.Animations.Clear();
+            var head = StudioBody.Anchor(body, BodyRigAnchorSlot.Head, -1);
+            head.Scale = BodyRigRules.MaxScale;
+            Assert.That(holds.Invoke(null, new object[] { body }), Is.True, "A stepped size holds.");
+            head.Scale = BodyRigRules.MaxScale + 1;
+            Assert.That(holds.Invoke(null, new object[] { body }), Is.False, "A size off the steps doesn't.");
+        });
+    }
+
     /// <summary>Work that waits to be recovered outlives what is drawn meanwhile, and a lost connection keeps what is open.</summary>
     [Test]
     public async Task DraftsAreNotLost()
@@ -2544,22 +2593,23 @@ public sealed class CharacterStudioTest : InteractionTest
             Doc.EditBody(body =>
             {
                 body.Parts.ForEach(part => part.Mount = string.Empty);
-                var walk = new BodyRigAnimation();
+                // The walk and as many poses as it takes, as no animation is longer than MaxFramesCap.
                 for (var i = 0; i < BodyRigRules.MaxRedrawn / 7 + 1; i++)
                 {
+                    if (i % BodyRigRules.MaxFramesCap == 0)
+                        body.Animations.Add(i == 0 ? new BodyRigAnimation() : new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = $"Pose {i}" });
+
                     var frame = new BodyRigFrame();
                     for (var part = 0; part < 7; part++)
                     {
                         frame.Parts.Add(new BodyRigFramePart { Part = part, Pixels = (byte[]) body.Parts[part].Pixels.Clone() });
                     }
 
-                    walk.Frames.Add(frame);
+                    body.Animations[^1].Frames.Add(frame);
                 }
-
-                body.Animations.Add(walk);
             });
             Assert.That(BodyRigRules.Validate(StudioDocument.Copy(Doc.Body!), BodyRigRules.Limits.Widest), Is.EqualTo("wg-body-rig-error-redrawn"));
-            Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "").Encode())?.Body?.Animations, Has.Count.EqualTo(1));
+            Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "").Encode())?.Body?.Animations, Has.Count.EqualTo(Doc.Body!.Animations.Count));
             Doc.Undo();
             _window.Abandon();
             _window = Open();

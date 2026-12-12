@@ -45,8 +45,9 @@ carry no markers; check them on an upstream merge:
   no contraband. An allowance with a `limit` lets in that many items, stacks counted, across the whole box. `refused`
   groups name launchers, bluespace storage, nuclear delivery beacons, warhead keys, dead-man switches, built-in, mech,
   magic and admin items, abstract bases included, and refuse everything inheriting from them whatever else lets them
-  in. An item's solutions may hold the `reagentGroups` (food and drink) freely, the `reagentLimits` groups (medicine)
-  past what it spawns with up to a total across the box, and other reagents only up to what its prototype spawns with.
+  in. An item's solutions may hold the `reagents` (welding fuel) and `reagentGroups` (food and drink) freely, the
+  `reagentLimits` groups (medicine) past what it spawns with up to a total across the box, and other reagents only up
+  to what its prototype spawns with.
   Living things, minds, plant analyzers, seeds, emags, body parts, organs and machine parts in raw form (boards,
   electronics, reactor parts, mech equipment, cyborg modules, vehicle hardpoints) joined the blacklist or the
   restricted list.
@@ -54,6 +55,12 @@ carry no markers; check them on an upstream merge:
   however deep, to the blacklist, the allow list and the limits, and hands back what fails. Stored items count first,
   so what goes over a limit comes out of the bags. A hardsuit's helmet is exempt, as it belongs to the suit. Inserting
   counts the same way, against what the box already holds.
+- `SafetyDepositBoxSystem.Layout.cs` is Wolfgate's own. On deposit each item is saved with its place in the grid
+  (`SafetyDepositSlotComponent`, removed again once saved); on withdrawal `PutBackStoredItems` puts each back in that
+  place, then anything without one largest first. Upstream filled the box first-fit in saved order, so small items
+  could take the room a suit or bag had, and it was dropped as refused.
+- Unopened drone blackbox recorders and rogue unit bundles (`RogueSiliconGiftBox`) are refused: they hold the stock
+  parts, boards and flatpacks the box refuses.
 - The guidebook lists the refused and allowed items from the box prototype (`SafetyDepositRefusedEmbed`,
   `List="Allowed"`). The implant string's key now matches its component, `SubdermalImplant`.
 
@@ -66,8 +73,10 @@ carry no markers; check them on an upstream merge:
 
 - [`Content.Server/_WG/SafetyDepositBox/BankSystem.Refresh.cs`](BankSystem.Refresh.cs)
 - [`Content.Server/_WG/SafetyDepositBox/SafetyDepositBoxSystem.cs`](SafetyDepositBoxSystem.cs)
+- [`Content.Server/_WG/SafetyDepositBox/SafetyDepositBoxSystem.Layout.cs`](SafetyDepositBoxSystem.Layout.cs)
 - [`Content.Server/_WG/SafetyDepositBox/SafetyDepositBoxSystem.Refused.cs`](SafetyDepositBoxSystem.Refused.cs)
 - [`Content.Server/_WG/SafetyDepositBox/SafetyDepositBoxSystem.Timers.cs`](SafetyDepositBoxSystem.Timers.cs)
+- [`Content.Server/_WG/SafetyDepositBox/SafetyDepositSlotComponent.cs`](SafetyDepositSlotComponent.cs)
 
 ### Shared
 

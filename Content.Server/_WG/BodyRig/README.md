@@ -23,6 +23,12 @@ the limbs that are missing. The biofabricator and the robotics fabricator make t
 segment is put back on it limb by limb. A head goes back on by its own surgery.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
 (a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move, turn, flip and hide rigid items, hair, held items, mounted gear and anatomy, per facing and per frame.
+A layer turned off the square is drawn through the `WGBodyRigInset` shader, which keeps its samples half a texel inside
+its own frame: its quad's edge otherwise drew the next frame in its sheet as a stray line. Layers with a shader of
+their own keep it, and veiled layers never get it, as a veiled layer would copy the shared instance.
+They also draw items larger or smaller, from 50% to 200% in steps of 25, in every facing and frame alike: helmets of
+any kind follow the head's. Hair and anatomy keep their size, and what can be a weapon (held items, the back, suit
+storage, the belt) is never made smaller.
 Anatomy can be on any part, shown from any side and drawn in front of or behind its part; a body that says nothing of it
 has it where its shape suggests (`BodyRigAnatomy`). Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
@@ -67,7 +73,8 @@ a new rule gets a line there and its strings under `wg-body-rig-stat` in `body-r
 nothing.
 
 What a body may cost in points is `wg.body_rig.budget` (0: anything), and what hands, legs and the large canvas cost is
-`Resources/Prototypes/_WG/BodyRig/costs.yml`, all zero until somebody sets it. An encoded body is at most 512 KB, and
+`Resources/Prototypes/_WG/BodyRig/costs.yml`, all zero until somebody sets it. An encoded body is at most `wg.body_rig.max_size_kib` (1024 KiB; refusals say how
+large it is), and
 its loops take at most 128 sheets. A client is sent at most 16 MB of bodies at once and 250 KB a second after that; what
 it doesn't get it asks for again. It keeps 192 MB of baked bodies and 128 MB of poses, and bakes one body a frame.
 
@@ -254,6 +261,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSpawnTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSpawnTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSplitTailTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSplitTailTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigStatsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigStatsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigUninitializedTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigUninitializedTest.cs)
 
 ### Unit tests
 
@@ -282,6 +290,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 ### Textures
 
 - [`Resources/Textures/_WG/BodyRig/fire.swsl`](../../../Resources/Textures/_WG/BodyRig/fire.swsl)
+- [`Resources/Textures/_WG/BodyRig/inset.swsl`](../../../Resources/Textures/_WG/BodyRig/inset.swsl)
 - [`Resources/Textures/_WG/BodyRig/poses.rsi/`](../../../Resources/Textures/_WG/BodyRig/poses.rsi/)
 - [`Resources/Textures/_WG/BodyRig/wounds.rsi/`](../../../Resources/Textures/_WG/BodyRig/wounds.rsi/)
 

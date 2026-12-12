@@ -24,6 +24,7 @@ public sealed partial class WGMoyoExertionSystem : EntitySystem
     [Dependency] private SharedGravitySystem _gravity = default!;
     [Dependency] private TemperatureSystem _temperature = default!;
     [Dependency] private ThirstSystem _thirst = default!;
+    [Dependency] private WGMoyoWaterFeedSystem _waterFeed = default!;
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
@@ -81,13 +82,13 @@ public sealed partial class WGMoyoExertionSystem : EntitySystem
 
     /// <summary>
     /// Whether the heat of running can leave the body, and whether the air is cold enough to take it without steam.
-    /// A sealed membrane sheds into vacuum; otherwise what the body wears has to let heat through, and the air must
-    /// not be hotter than the skin.
+    /// A sealed membrane sheds into vacuum and a suit's water carries the heat off anywhere; otherwise what the body
+    /// wears has to let heat through, and the air must not be hotter than the skin.
     /// </summary>
     private bool CanShed(Entity<WGMoyoExertionComponent> ent, TemperatureComponent temperature, out bool free)
     {
         free = false;
-        if (TryComp(ent, out WGSealedMembraneComponent? membrane) && membrane.Sealed)
+        if (TryComp(ent, out WGSealedMembraneComponent? membrane) && membrane.Sealed || _waterFeed.IsCooled(ent))
             return true;
 
         // The same probe the vent reads: a hardsuit and helmet let a thousandth through.
