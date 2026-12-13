@@ -143,6 +143,8 @@
     - Mercury
     - Spekter
     - Cinquedea
+    # WOLFGATE(Shipyard) START: New WG TSF T2 Ships
+    - WGSabretooth
     # WOLFGATE(OldVessels) START: classic ships returned at this tier
     - Aldebaran
     - Tarantula
